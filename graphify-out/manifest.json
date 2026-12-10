@@ -1,0 +1,362 @@
+{
+  ".claude/settings.json": {
+    "mtime": 1796912803.8520632,
+    "seen": 1796913670.2610369,
+    "ast_hash": "3ac995fbf93552a991ecab9b63f776aa",
+    "semantic_hash": ""
+  },
+  ".specify/init-options.json": {
+    "mtime": 1796911319.0736556,
+    "seen": 1796913670.2610426,
+    "ast_hash": "cd403875bc6ab24284cecd9735050b07",
+    "semantic_hash": ""
+  },
+  ".specify/integration.json": {
+    "mtime": 1796911318.7595236,
+    "seen": 1796913670.2610455,
+    "ast_hash": "00d7ac95780693e59cc37e677b58fa18",
+    "semantic_hash": ""
+  },
+  ".specify/integrations/copilot.manifest.json": {
+    "mtime": 1796911318.7525241,
+    "seen": 1796913670.261047,
+    "ast_hash": "a43fee67eafdafec5386ffe38d975808",
+    "semantic_hash": ""
+  },
+  ".specify/integrations/speckit.manifest.json": {
+    "mtime": 1796911319.0267532,
+    "seen": 1796913670.261048,
+    "ast_hash": "65d1964cda6402b623f429fda771e8d3",
+    "semantic_hash": ""
+  },
+  ".specify/memory/.constitution-template.json": {
+    "mtime": 1796911319.077685,
+    "seen": 1796913670.2610493,
+    "ast_hash": "7e3332a78cec1722b4351c6bf52dfc51",
+    "semantic_hash": ""
+  },
+  ".specify/scripts/powershell/check-prerequisites.ps1": {
+    "mtime": 1796911318.9280925,
+    "seen": 1796913670.2610507,
+    "ast_hash": "14e6a9d0a49c8dee7276cb697e18d0d4",
+    "semantic_hash": ""
+  },
+  ".specify/scripts/powershell/common.ps1": {
+    "mtime": 1796911318.9450912,
+    "seen": 1796913670.2610517,
+    "ast_hash": "fd09e10201fab5e4181d4ed5012bc511",
+    "semantic_hash": ""
+  },
+  ".specify/scripts/powershell/create-new-feature.ps1": {
+    "mtime": 1796911318.9601717,
+    "seen": 1796913670.2610528,
+    "ast_hash": "93f858f656c4c19f8193d49ad5d2b1a3",
+    "semantic_hash": ""
+  },
+  ".specify/scripts/powershell/resolve-template.ps1": {
+    "mtime": 1796911318.974656,
+    "seen": 1796913670.261054,
+    "ast_hash": "645ad018c6297df6e23949ac3e915749",
+    "semantic_hash": ""
+  },
+  ".specify/scripts/powershell/setup-plan.ps1": {
+    "mtime": 1796911318.9786608,
+    "seen": 1796913670.2610552,
+    "ast_hash": "d1fb3697610c8aa9ce97e00bcd073ae4",
+    "semantic_hash": ""
+  },
+  ".specify/scripts/powershell/setup-tasks.ps1": {
+    "mtime": 1796911318.9816725,
+    "seen": 1796913670.2610564,
+    "ast_hash": "9aa2f52ce7abece8476845b1f21a0ced",
+    "semantic_hash": ""
+  },
+  ".specify/workflows/speckit/workflow.yml": {
+    "mtime": 1789659359.8860457,
+    "seen": 1796913670.2610576,
+    "ast_hash": "e85bd795c8a1bad1168a223eec732604",
+    "semantic_hash": ""
+  },
+  ".specify/workflows/workflow-registry.json": {
+    "mtime": 1796911319.0716753,
+    "seen": 1796913670.2610586,
+    "ast_hash": "f2357c640c32a1b4b37cb86f7669ea2b",
+    "semantic_hash": ""
+  },
+  "package.json": {
+    "mtime": 1796913577.6922126,
+    "seen": 1796913670.2610595,
+    "ast_hash": "1cba529fc2f36f992211791543417208",
+    "semantic_hash": ""
+  },
+  "src/flight.js": {
+    "mtime": 1796914571.2338967,
+    "seen": 1796914609.5111861,
+    "ast_hash": "643138c3672d4413a023aee6d275f45b",
+    "semantic_hash": ""
+  },
+  "src/main.js": {
+    "mtime": 1796914571.2991552,
+    "seen": 1796914609.5111885,
+    "ast_hash": "39b61cd5eefed1aada8eb93fa9d091c6",
+    "semantic_hash": ""
+  },
+  "tests/flight.test.js": {
+    "mtime": 1796914552.609415,
+    "seen": 1796914609.511192,
+    "ast_hash": "2d58dceb8c2b9540b8ebc827d6592c2f",
+    "semantic_hash": ""
+  },
+  ".claude/CLAUDE.md": {
+    "mtime": 1796912803.8420627,
+    "seen": 1796913670.2610643,
+    "ast_hash": "9b31786b637be3c13978bec4c2330752",
+    "semantic_hash": ""
+  },
+  ".github/agents/graphify.agent.md": {
+    "mtime": 1796913331.834825,
+    "seen": 1796913670.2610655,
+    "ast_hash": "1b565bdb41fbb1083b248ac3abe930fc",
+    "semantic_hash": ""
+  },
+  ".github/skills/speckit-analyze/SKILL.md": {
+    "mtime": 1796911318.5621946,
+    "seen": 1796913670.2610664,
+    "ast_hash": "21b3a5f415b273ad9889fae6e7f90359",
+    "semantic_hash": ""
+  },
+  ".github/skills/speckit-checklist/SKILL.md": {
+    "mtime": 1796911318.6706421,
+    "seen": 1796913670.2610676,
+    "ast_hash": "c88e51b77290e657aed75ea370b148d2",
+    "semantic_hash": ""
+  },
+  ".github/skills/speckit-clarify/SKILL.md": {
+    "mtime": 1796911318.5830116,
+    "seen": 1796913670.2610695,
+    "ast_hash": "b5a1fe315c3983b6a735de5d9f21d502",
+    "semantic_hash": ""
+  },
+  ".github/skills/speckit-constitution/SKILL.md": {
+    "mtime": 1796911318.597035,
+    "seen": 1796913670.2610705,
+    "ast_hash": "ab5af80b8ecf7b0f0c072ac100be6de5",
+    "semantic_hash": ""
+  },
+  ".github/skills/speckit-converge/SKILL.md": {
+    "mtime": 1796911318.627134,
+    "seen": 1796913670.2610717,
+    "ast_hash": "97bcffe5b3c64605a21ec00a84db0525",
+    "semantic_hash": ""
+  },
+  ".github/skills/speckit-implement/SKILL.md": {
+    "mtime": 1796911318.6117518,
+    "seen": 1796913670.2610729,
+    "ast_hash": "291e745957ada55914bfae880178855b",
+    "semantic_hash": ""
+  },
+  ".github/skills/speckit-plan/SKILL.md": {
+    "mtime": 1796911318.6463888,
+    "seen": 1796913670.2610738,
+    "ast_hash": "ef90182cf3d7c605eed3638da1d2f6ed",
+    "semantic_hash": ""
+  },
+  ".github/skills/speckit-specify/SKILL.md": {
+    "mtime": 1796911318.6966453,
+    "seen": 1796913670.261075,
+    "ast_hash": "74c4d6d4ecb2b364c29e945e14430a23",
+    "semantic_hash": ""
+  },
+  ".github/skills/speckit-tasks/SKILL.md": {
+    "mtime": 1796911318.7142892,
+    "seen": 1796913670.2610762,
+    "ast_hash": "4b329e94b0ddfc0196c143e60d010ed7",
+    "semantic_hash": ""
+  },
+  ".github/skills/speckit-taskstoissues/SKILL.md": {
+    "mtime": 1796911318.7405229,
+    "seen": 1796913670.2610772,
+    "ast_hash": "ead7a1c3497c2f2ddef2869bc51ab906",
+    "semantic_hash": ""
+  },
+  ".specify/memory/constitution.md": {
+    "mtime": 1796911319.0756333,
+    "seen": 1796913670.2610786,
+    "ast_hash": "dcefb6b60e7cb3db2e966977b6f02f18",
+    "semantic_hash": ""
+  },
+  ".specify/templates/checklist-template.md": {
+    "mtime": 1796911318.9936674,
+    "seen": 1796913670.2610798,
+    "ast_hash": "5af23404f7e1314e93fab2bcfcfa5c23",
+    "semantic_hash": ""
+  },
+  ".specify/templates/constitution-template.md": {
+    "mtime": 1796911319.0006273,
+    "seen": 1796913670.2610807,
+    "ast_hash": "dcefb6b60e7cb3db2e966977b6f02f18",
+    "semantic_hash": ""
+  },
+  ".specify/templates/plan-template.md": {
+    "mtime": 1796911319.0036268,
+    "seen": 1796913670.261082,
+    "ast_hash": "311db0670c3d19d2f5b781de97529b79",
+    "semantic_hash": ""
+  },
+  ".specify/templates/spec-template.md": {
+    "mtime": 1796911319.0106869,
+    "seen": 1796913670.261083,
+    "ast_hash": "45ac8538bc1220324c9f0d610145b53f",
+    "semantic_hash": ""
+  },
+  ".specify/templates/tasks-template.md": {
+    "mtime": 1796911319.0136292,
+    "seen": 1796913670.2610838,
+    "ast_hash": "f8b4f62d384defa0a559bdbbaacb0540",
+    "semantic_hash": ""
+  },
+  "CLAUDE.md": {
+    "mtime": 1796912803.8510633,
+    "seen": 1796913670.261085,
+    "ast_hash": "67d88e9d0760c3ba54c75dfd9551c1c5",
+    "semantic_hash": ""
+  },
+  "index.html": {
+    "mtime": 1796913577.7859757,
+    "seen": 1796913670.261086,
+    "ast_hash": "2c6f25f2501b1bdc07f6f185c4ef772d",
+    "semantic_hash": ""
+  },
+  "specs/001-globe-flight/checklists/requirements.md": {
+    "mtime": 1796913464.8092773,
+    "seen": 1796913670.261087,
+    "ast_hash": "32dac993811251605f268c297d4046f0",
+    "semantic_hash": ""
+  },
+  "specs/001-globe-flight/contracts/interaction.md": {
+    "mtime": 1796913531.5867658,
+    "seen": 1796913670.2610884,
+    "ast_hash": "c2855054d6c5e71f1f227093d26a6b35",
+    "semantic_hash": ""
+  },
+  "specs/001-globe-flight/data-model.md": {
+    "mtime": 1796913531.5427585,
+    "seen": 1796913670.2610893,
+    "ast_hash": "e3850ce0300e34af30051133bb94d421",
+    "semantic_hash": ""
+  },
+  "specs/001-globe-flight/plan.md": {
+    "mtime": 1796913773.0640013,
+    "seen": 1796913787.9548075,
+    "ast_hash": "97cb804dc81a08d2f8f2b4558dac3bad",
+    "semantic_hash": ""
+  },
+  "specs/001-globe-flight/quickstart.md": {
+    "mtime": 1796913954.5048196,
+    "seen": 1796914609.5138135,
+    "ast_hash": "60c4b2e2849d76bcd9f6571f11954d04",
+    "semantic_hash": ""
+  },
+  "specs/001-globe-flight/research.md": {
+    "mtime": 1796913531.5000837,
+    "seen": 1796913670.2610931,
+    "ast_hash": "96facb80ab9426910196fe66713c4c51",
+    "semantic_hash": ""
+  },
+  "specs/001-globe-flight/spec.md": {
+    "mtime": 1796913464.7594755,
+    "seen": 1796913670.261094,
+    "ast_hash": "e9a8e40a8bf87b415227356e4341e5c6",
+    "semantic_hash": ""
+  },
+  "specs/001-globe-flight/tasks.md": {
+    "mtime": 1796913954.5108218,
+    "seen": 1796914609.51401,
+    "ast_hash": "3c06cae9808b6821802b5ba0210050d0",
+    "semantic_hash": ""
+  },
+  "public/earth.png": {
+    "mtime": 1796913592.4101174,
+    "seen": 1796913670.2610965,
+    "ast_hash": "7365f88cd2d73adcdb34f1ffe8ed4504",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1796914594.8402722,
+    "seen": 1796914609.5131829,
+    "ast_hash": "1a7d607dc395f28956b486ab63fd8ec1",
+    "semantic_hash": ""
+  },
+  "description.md": {
+    "mtime": 1796914594.844273,
+    "seen": 1796914609.5131845,
+    "ast_hash": "acf4ee7e85462fae1b342ebdb575ade7",
+    "semantic_hash": ""
+  },
+  "src/trail.js": {
+    "mtime": 1796914703.2935557,
+    "seen": 1796914711.4407923,
+    "ast_hash": "867bd29ddb6ecb6dda23610e665224ab",
+    "semantic_hash": ""
+  },
+  "tests/trail.test.js": {
+    "mtime": 1796914703.2965634,
+    "seen": 1796914711.4408998,
+    "ast_hash": "e208354de999f13eb77a0c1e31181574",
+    "semantic_hash": ""
+  },
+  "specs/002-continuous-flight/checklists/requirements.md": {
+    "mtime": 1796914410.1077337,
+    "seen": 1796914609.5140119,
+    "ast_hash": "efa433e0c437103132f32f7d38f5f2f0",
+    "semantic_hash": ""
+  },
+  "specs/002-continuous-flight/contracts/interaction.md": {
+    "mtime": 1796914449.8546162,
+    "seen": 1796914609.5140135,
+    "ast_hash": "b0a574b838a83f018346a163c9c677a3",
+    "semantic_hash": ""
+  },
+  "specs/002-continuous-flight/data-model.md": {
+    "mtime": 1796914449.8156154,
+    "seen": 1796914609.5140147,
+    "ast_hash": "59af58d0bec497a288d53711f9da21b5",
+    "semantic_hash": ""
+  },
+  "specs/002-continuous-flight/plan.md": {
+    "mtime": 1796914449.7285495,
+    "seen": 1796914609.514016,
+    "ast_hash": "bc8bfa643fd6912ab080ba804e66a3dc",
+    "semantic_hash": ""
+  },
+  "specs/002-continuous-flight/quickstart.md": {
+    "mtime": 1796914449.9006763,
+    "seen": 1796914609.5140183,
+    "ast_hash": "4fa7c35602131470de506d50b814d0e1",
+    "semantic_hash": ""
+  },
+  "specs/002-continuous-flight/research.md": {
+    "mtime": 1796914449.7726154,
+    "seen": 1796914609.5140195,
+    "ast_hash": "7705e11f4c2158a9c554cb060dc220cf",
+    "semantic_hash": ""
+  },
+  "specs/002-continuous-flight/spec.md": {
+    "mtime": 1796914410.0467372,
+    "seen": 1796914609.5140212,
+    "ast_hash": "d77f8a065e321d7e2c97ef9d2f051183",
+    "semantic_hash": ""
+  },
+  "specs/002-continuous-flight/tasks.md": {
+    "mtime": 1796914594.8482685,
+    "seen": 1796914609.5140224,
+    "ast_hash": "5c330422889b5999af05d6ff9e2b297a",
+    "semantic_hash": ""
+  },
+  "package-lock.json": {
+    "mtime": 1796914066.2281587,
+    "seen": 1796914609.514127,
+    "ast_hash": "28fe692d3385a23a1bbdb202a01a55b6",
+    "semantic_hash": ""
+  }
+}

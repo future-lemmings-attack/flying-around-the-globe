@@ -1,0 +1,209 @@
+import * as THREE from 'three';
+import { advanceFlight, createFlight, dissipateClouds, updateBank } from './flight.js';
+import { createTrail } from './trail.js';
+import './style.css';
+
+const RADIUS = 10;
+const ALTITUDE = 0.14;
+const controls = { forward: false, left: false, right: false };
+const keys = { KeyW: 'forward', KeyA: 'left', KeyD: 'right' };
+const app = document.querySelector('#app');
+const error = document.querySelector('#error');
+
+function showError(message, cause) {
+  console.error(message, cause);
+  error.textContent = message;
+  error.hidden = false;
+}
+
+function makePlane() {
+  const group = new THREE.Group();
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xffc926, roughness: 0.65 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x684817, roughness: 0.8 });
+  const box = (width, height, length, material, x, y, z) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, length), material);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+  };
+  box(0.10, 0.07, 0.63, yellow, 0, 0, 0);
+  box(0.78, 0.045, 0.15, yellow, 0, 0.02, 0.03);
+  box(0.32, 0.035, 0.09, yellow, 0, 0.03, -0.25);
+  box(0.06, 0.09, 0.10, yellow, 0, 0.07, -0.25);
+  box(0.075, 0.04, 0.13, dark, 0, 0.05, 0.10);
+  group.scale.setScalar(0.4);
+  return group;
+}
+
+function randomGenerator(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+function createClouds(scene, start) {
+  const random = randomGenerator(34);
+  const clouds = [];
+  const geo = new THREE.IcosahedronGeometry(1, 1);
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+  const count = 450;
+  const mesh = new THREE.InstancedMesh(geo, material, count);
+  const matrix = new THREE.Matrix4();
+  const quaternion = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  const point = new THREE.Vector3();
+  const centers = [];
+  for (let i = 0; i < 75; i++) {
+    if (i < 5) {
+      const axis = new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize();
+      centers.push(start.clone().applyAxisAngle(axis, 0.04 + random() * 0.16).normalize());
+    } else {
+      const y = random() * 2 - 1;
+      const theta = random() * Math.PI * 2;
+      const r = Math.sqrt(1 - y * y);
+      centers.push(new THREE.Vector3(r * Math.cos(theta), y, r * Math.sin(theta)));
+    }
+  }
+  let index = 0;
+  for (const center of centers) {
+    const tangent = new THREE.Vector3().crossVectors(center, new THREE.Vector3(0, 1, 0));
+    if (tangent.lengthSq() < 0.001) tangent.crossVectors(center, new THREE.Vector3(1, 0, 0));
+    tangent.normalize();
+    const bitangent = new THREE.Vector3().crossVectors(center, tangent).normalize();
+    for (let i = 0; i < 6; i++) {
+      const position = center.clone()
+        .addScaledVector(tangent, (random() - 0.5) * 0.035)
+        .addScaledVector(bitangent, (random() - 0.5) * 0.035)
+        .normalize();
+      const size = 0.045 + random() * 0.055;
+      clouds.push({ position, visible: true, size });
+      point.copy(position).multiplyScalar(RADIUS + ALTITUDE);
+      scale.set(size * 1.25, size * 0.75, size * 1.25);
+      quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), position);
+      matrix.compose(point, quaternion, scale);
+      mesh.setMatrixAt(index++, matrix);
+    }
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  scene.add(mesh);
+  return { clouds, mesh };
+}
+
+async function start() {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  app.appendChild(renderer.domElement);
+  renderer.domElement.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    showError('A grafikus megjelenítés megszakadt. Frissítsd az oldalt.', event);
+  });
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x071e31);
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 100);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9eb0, 2.0));
+  const light = new THREE.DirectionalLight(0xffffff, 1.3);
+  light.position.set(6, 12, 8);
+  scene.add(light);
+
+  const image = await new THREE.ImageLoader().loadAsync(`${import.meta.env.BASE_URL}earth.png`);
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('A Föld képének feldolgozása nem támogatott.');
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const r = pixels.data[i];
+    const g = pixels.data[i + 1];
+    const b = pixels.data[i + 2];
+    if (b > r * 1.5 && b > g * 1.3 && r < 30 && g < 30) {
+      pixels.data[i] = 10 + r;
+      pixels.data[i + 1] = 64 + g * 2;
+      pixels.data[i + 2] = 105 + b;
+    }
+  }
+  context.putImageData(pixels, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+  const earth = new THREE.Mesh(
+    new THREE.SphereGeometry(RADIUS, 96, 64),
+    new THREE.MeshBasicMaterial({ map: texture })
+  );
+  scene.add(earth);
+
+  const lat = THREE.MathUtils.degToRad(-30);
+  const lon = THREE.MathUtils.degToRad(26);
+  const position = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
+  const heading = new THREE.Vector3(0, 1, 0);
+  const flight = createFlight(position, heading);
+  const plane = makePlane();
+  scene.add(plane);
+  const trail = createTrail(scene);
+  const { clouds, mesh: cloudMesh } = createClouds(scene, flight.position);
+  const cameraPosition = new THREE.Vector3();
+  const lookAt = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const basis = new THREE.Matrix4();
+  const trailPosition = new THREE.Vector3();
+  const matrix = new THREE.Matrix4().makeScale(0, 0, 0);
+  let firstFrame = true;
+  let lastTime;
+  let bank = 0;
+
+  window.addEventListener('keydown', event => {
+    if (keys[event.code]) {
+      controls[keys[event.code]] = true;
+      event.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', event => {
+    if (keys[event.code]) controls[keys[event.code]] = false;
+  });
+  window.addEventListener('blur', () => {
+    controls.forward = false;
+    controls.left = false;
+    controls.right = false;
+  });
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  renderer.setAnimationLoop(time => {
+    const delta = lastTime === undefined ? 0 : Math.min((time - lastTime) / 1000, 0.05);
+    lastTime = time;
+    advanceFlight(flight, controls, delta);
+    plane.position.copy(flight.position).multiplyScalar(RADIUS + ALTITUDE + 0.08);
+    right.crossVectors(flight.position, flight.heading).normalize();
+    basis.makeBasis(right, flight.position, flight.heading);
+    plane.quaternion.setFromRotationMatrix(basis);
+    bank = updateBank(bank, controls, delta);
+    plane.rotateZ(-bank);
+    trailPosition.copy(plane.position).addScaledVector(flight.heading, -0.13);
+    trail.update(trailPosition, delta);
+
+    if (dissipateClouds(clouds, flight.position, 0.012)) {
+      clouds.forEach((cloud, index) => {
+        if (!cloud.visible) cloudMesh.setMatrixAt(index, matrix);
+      });
+      cloudMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    cameraPosition.copy(flight.position).multiplyScalar(RADIUS + 3.2);
+    const smoothing = firstFrame ? 1 : 1 - Math.exp(-5 * delta);
+    camera.position.lerp(cameraPosition, smoothing);
+    camera.up.copy(flight.heading);
+    lookAt.copy(flight.position).multiplyScalar(RADIUS + ALTITUDE);
+    camera.lookAt(lookAt);
+    firstFrame = false;
+    renderer.render(scene, camera);
+  });
+}
+
+start().catch(cause => showError('Az alkalmazás nem indítható el: a grafika vagy a Föld képe nem tölthető be.', cause));
