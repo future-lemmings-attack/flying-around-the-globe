@@ -3,4 +3,3 @@ dist/
 graphify-out/
 *.log
 .env
-package-lock.json
