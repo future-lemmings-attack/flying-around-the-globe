@@ -6,12 +6,25 @@
   "scripts": {
     "dev": "./start.sh",
     "build": "vite build",
-    "test": "node --test"
+    "test": "node --test",
+    "prepare": "husky"
   },
   "dependencies": {
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
     "vite": "^8.4.2"
+  },
+  "lint-staged": {
+    "*.{js,ts}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,css}": [
+      "prettier --write"
+    ]
   }
 }
