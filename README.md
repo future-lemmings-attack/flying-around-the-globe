@@ -20,3 +20,7 @@ npm run dev
 ```
 
 Nyisd meg a terminálban megjelenő címet. A repülő magától köröz; a **W** egyenes repülésre vált, az **A** és **D** balra, illetve jobbra fordít.
+
+## Ellenőrzés
+
+Az alkalmazás és a tesztek TypeScriptben készültek. A típusok ellenőrzése: `npm run typecheck`, a tesztek futtatása: `npm test`. Az `npm run build` típusellenőrzés után készíti el az éles buildet.

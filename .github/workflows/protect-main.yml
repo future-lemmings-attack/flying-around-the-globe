@@ -1,0 +1,22 @@
+name: Protect main
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, edited]
+
+jobs:
+  check-source-branch:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Allow only develop
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          if [[ "$HEAD_REF" != "develop" || "$SAME_REPO" != "true" ]]; then
+            echo "Only develop can be merged into main!"
+            exit 1
+          fi
