@@ -1,0 +1,41 @@
+[33mcommit 5735de1fe375cc342ef02644224019015e9583b1[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mpeti[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m
+Author: kovacsaronlaszlo <k.aron.laszlo@gmail.com>
+Date:   Fri Dec 11 11:23:39 2026 +0100
+
+    script
+
+[33mcommit ba83a2e102aba6f1567223a5951a6bb5a16e1f8d[m
+Author: kovacsaronlaszlo <k.aron.laszlo@gmail.com>
+Date:   Fri Dec 11 11:23:17 2026 +0100
+
+    docs: idea and grphify script have bben created
+
+[33mcommit 45de10f807f9fa98c3d6b0c61b4add11c6dcbf73[m
+Author: ptp <petrovpal2003@gmail.com>
+Date:   Fri Dec 11 10:48:58 2026 +0100
+
+    updated .gitignore; from now graphify is required
+
+[33mcommit f9e3bb8626586d41d53f676ba30401c118976678[m
+Author: ptp <petrovpal2003@gmail.com>
+Date:   Fri Dec 11 10:14:41 2026 +0100
+
+    updated .gitignore
+
+[33mcommit 361c845beeb947368769e19a8b4d066777142249[m[33m ([m[1;31morigin/develop[m[33m)[m
+Author: kovacsaronlaszlo <k.aron.laszlo@gmail.com>
+Date:   Thu Dec 10 21:36:22 2026 +0100
+
+    docs: ideas have been created for decision purpose
+
+[33mcommit 57f20f27852286b995c46118837bf16991980eb0[m
+Author: kovacsaronlaszlo <k.aron.laszlo@gmail.com>
+Date:   Thu Dec 10 18:58:01 2026 +0100
+
+    .gitignore has been overridden
+
+[33mcommit 9655696c1505d2aad23c69a15e9a19ffe3d8a750[m
+Author: Pál Petrov-Todorov <petrovpal2003@gmail.com>
+Date:   Thu Dec 10 17:26:29 2026 +0100
+
+    first commit

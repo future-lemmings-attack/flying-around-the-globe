@@ -6,6 +6,11 @@ NC='\033[0m'
 
 cd "$(dirname "$0")" || exit 1
 
+if ! command -v graphify >/dev/null 2>&1; then
+  printf '%b\n' "${RED}A Graphify nem érhető el. Telepítsd: pipx install graphifyy, majd ellenőrizd, hogy a graphify parancs elérhető a PATH-ban.${NC}" >&2
+  exit 1
+fi
+
 # nvm egy shell függvény, ezért be kell tölteni a scriptjét
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 if [ -s "$NVM_DIR/nvm.sh" ]; then
