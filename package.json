@@ -4,11 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "./start.sh",
-    "build": "npm run typecheck && vite build",
-    "test": "vitest run",
-    "prepare": "husky",
-    "typecheck": "tsc --noEmit"
+    "test": "node --test",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
   },
   "dependencies": {
     "three": "^0.187.0"
