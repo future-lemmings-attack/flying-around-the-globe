@@ -1,0 +1,16 @@
+if [ "$3" != "1" ]; then
+  exit 0
+fi
+
+echo "Graphify: graf frissitese elkezdodott."
+if ! command -v graphify >/dev/null 2>&1; then
+  echo "Graphify hiba: a graphify parancs nem talalhato a PATH-ban." >&2
+  exit 1
+fi
+
+if graphify update . --force; then
+  echo "Graphify: a graf sikeresen frissult."
+else
+  echo "Graphify hiba: a graf frissitese sikertelen; az agvaltas mar megtortent." >&2
+  exit 1
+fi

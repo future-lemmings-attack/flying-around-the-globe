@@ -25,6 +25,12 @@ Nyisd meg a terminálban megjelenő címet. A repülő magától köröz; a **W*
 
 Az alkalmazás és a tesztek TypeScriptben készültek. A típusok ellenőrzése: `npm run typecheck`, a tesztek futtatása: `npm test`. Az `npm run build` típusellenőrzés után készíti el az éles buildet.
 
+## Graphify ágváltáskor
+
+Az `npm install` által aktivált Husky post-checkout hook minden ágváltás után automatikusan futtatja a `graphify update . --force` parancsot. Ez a `git checkout` és `git switch` használatakor, új ág létrehozásakor és azonos commitra mutató ágak között is megtörténik; egyes fájlok checkoutja nem indít frissítést. A `--force` a törölt források miatt kisebb gráf mentését is megengedi.
+
+A hookhoz a Graphify parancsnak a hook környezetében is elérhetőnek kell lennie. A frissítés a helyi munkakönyvtár kódját AST-alapon dolgozza fel, és szükség esetén létrehozza a kódgráfot; a dokumentumok és képek szemantikus újrafeldolgozásához külön Graphify-frissítés szükséges. A hook jelzi a kezdést, a sikert és a hibát. Hiba esetén az ágváltás már megtörtént: ellenőrizd a Graphify telepítését, a PATH-ot és a hibaüzenetet, majd javítás után futtasd a `graphify update . --force` parancsot.
+
 ## Commitüzenetek
 
 Az `npm install` automatikusan aktiválja a Husky hookokat. Commitoláskor a Commitlint ellenőrzi az üzenetet a [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) alapján; hiba esetén a commit nem jön létre, és az ellenőrző megjeleníti a hiba okát. A meglévő commit és push előtti ellenőrzések továbbra is működnek.
