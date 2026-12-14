@@ -1,1 +1,30 @@
-npx lint-staged
+branch=$(git symbolic-ref --quiet --short HEAD) || {
+  echo "Commit blocked: unable to determine the current branch (detached HEAD or Git error)." >&2
+  echo "Switch to a feature/<name> or bugfix/<name> branch." >&2
+  exit 1
+}
+
+case "$branch" in
+  main|develop)
+    echo "Commit blocked: direct commits to '$branch' are not allowed." >&2
+    echo "Switch to a feature/<name> or bugfix/<name> branch." >&2
+    exit 1
+    ;;
+  feature/?*|bugfix/?*)
+    ;;
+  *)
+    echo "Commit blocked: invalid branch name '$branch'." >&2
+    echo "Use feature/<name> or bugfix/<name>, with a non-empty name." >&2
+    exit 1
+    ;;
+esac
+
+npx lint-staged || {
+  echo "Commit blocked: lint-staged checks failed." >&2
+  exit 1
+}
+
+npm run lint || {
+  echo "Commit blocked: lint failed. Fix the errors above and try again." >&2
+  exit 1
+}
