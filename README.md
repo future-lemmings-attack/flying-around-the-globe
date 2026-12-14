@@ -25,12 +25,12 @@ Nyisd meg a terminálban megjelenő címet. A repülő magától köröz; a **W*
 
 Az alkalmazás és a tesztek TypeScriptben készültek. A típusok ellenőrzése: `npm run typecheck`, a tesztek futtatása: `npm test`. Az `npm run build` típusellenőrzés után készíti el az éles buildet.
 
-<<<<<<< Updated upstream
-=======
 
 Az `npm install` a Husky Git hookokat is aktiválja. Commit előtt a `lint-staged` ellenőrzi és formázza a stage-elt fájlokat, majd az `npm run lint` a teljes projektet ellenőrzi. Hiba esetén a commit leáll; javítás után ismételd meg. Push előtt az `npm test` és az `npm run typecheck` fut le; sikertelen ellenőrzés esetén a push leáll.
 
 For the complete English guide, see [Git hooks and Husky](docs/HUSKY.md).
+
+Az `npm install` a Husky Git hookokat is aktiválja. Commit előtt a `lint-staged` ellenőrzi és formázza a stage-elt fájlokat, majd az `npm run lint` a teljes projektet ellenőrzi. Hiba esetén a commit leáll; javítás után ismételd meg. Push előtt az `npm test` és az `npm run typecheck` fut le; sikertelen ellenőrzés esetén a push leáll.
 
 Commit csak `feature/<név>` vagy `bugfix/<név>` nevű ágon engedélyezett, nem üres névvel. A `main`, `develop` és a detached HEAD állapot tiltott. A commitüzenetet a Commitlint ellenőrzi a Conventional Commits szabályai szerint, például `feat: új funkció` vagy `fix(api): hibajavítás`. Az automatikus merge- és revertüzenetekre is érvényes az ellenőrzés.
 
@@ -43,8 +43,6 @@ Ezek a helyi ellenőrzések megkerülhetők, ezért a távoli repository védelm
 A `main` és a `develop` branchekre közvetlenül nem szabad commitolni. Fejlesztéshez használj `feature/<név>` vagy `bugfix/<név>` nevű branchet; a prefix után nem üres név szükséges. Például: `feature/user-authentication`, `bugfix/PROJ-456-validation`.
 
 Az `npm install` telepíti a Husky hookokat. A `pre-commit` hook commit előtt ellenőrzi a branch nevét, majd érvényes branch esetén futtatja a meglévő `lint-staged` ellenőrzést. Detached HEAD állapotban a commit szintén tiltott. A hook helyi védelem, megkerülhető, ezért önmagában nem helyettesíti a szerveroldali branchvédelmet.
-
-> > > > > > > Stashed changes
 
 ## Graphify ágváltáskor
 
