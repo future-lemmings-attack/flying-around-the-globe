@@ -25,6 +25,10 @@ Nyisd meg a terminálban megjelenő címet. A repülő magától köröz; a **W*
 
 Az alkalmazás és a tesztek TypeScriptben készültek. A típusok ellenőrzése: `npm run typecheck`, a tesztek futtatása: `npm test`. Az `npm run build` típusellenőrzés után készíti el az éles buildet.
 
+Az `npm install` a Husky Git hookokat is aktiválja. Commit előtt a `lint-staged` ellenőrzi és formázza a stage-elt fájlokat, majd az `npm run lint` a teljes projektet ellenőrzi. Hiba esetén a commit leáll; javítás után ismételd meg. Push előtt az `npm test` és az `npm run typecheck` fut le; sikertelen ellenőrzés esetén a push leáll.
+
+Ezek a helyi ellenőrzések megkerülhetők, ezért a távoli repository védelméhez szerveroldali ellenőrzések is szükségesek.
+
 ## Graphify ágváltáskor
 
 Az `npm install` által aktivált Husky post-checkout hook minden ágváltás után automatikusan futtatja a `graphify update . --force` parancsot. Ez a `git checkout` és `git switch` használatakor, új ág létrehozásakor és azonos commitra mutató ágak között is megtörténik; egyes fájlok checkoutja nem indít frissítést. A `--force` a törölt források miatt kisebb gráf mentését is megengedi.
