@@ -53,6 +53,10 @@ function withRepository(
       join(repo, ".husky", "pre-commit"),
     );
     copyFileSync(join(root, "package.json"), join(repo, "package.json"));
+    copyFileSync(
+      join(root, "eslint.config.js"),
+      join(repo, "eslint.config.js"),
+    );
     symlinkSync(
       join(root, "node_modules"),
       join(repo, "node_modules"),

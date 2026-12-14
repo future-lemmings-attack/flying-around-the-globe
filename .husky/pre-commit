@@ -19,7 +19,6 @@ case "$branch" in
     ;;
 esac
 
-npx lint-staged
 npx lint-staged || {
   echo "Commit blocked: lint-staged checks failed." >&2
   exit 1
