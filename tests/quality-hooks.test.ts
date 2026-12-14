@@ -196,7 +196,7 @@ test("refreshes Graphify on branch switches, but not file checkouts", () => {
     env.GRAPHIFY_STATUS = "1";
     const failed = run("git", ["switch", "feature/test"], repo, env);
     assert.notEqual(failed.status, 0);
-    assert.match(failed.stderr, /Graphify hiba/);
+    assert.match(failed.stderr, /Graphify error/);
     const branch = run("git", ["branch", "--show-current"], repo, env);
     assert.equal(branch.stdout.trim(), "feature/test");
   });

@@ -84,11 +84,11 @@ test("checkout, switch, and new branches refresh even at the same commit", () =>
   const checkout = git("checkout", "same");
   assert.match(
     checkout.stdout + checkout.stderr,
-    /Graphify: graf frissitese elkezdodott/,
+    /Graphify: graph update started/,
   );
   assert.match(
     checkout.stdout + checkout.stderr,
-    /Graphify: a graf sikeresen frissult/,
+    /Graphify: graph updated successfully/,
   );
   git("switch", "same-too");
   git("switch", "different");
@@ -107,8 +107,11 @@ test("file checkout does not refresh the graph", () => {
 test("a failed refresh reports the error without undoing the branch switch", () => {
   const result = run("git", ["switch", "same"], { GRAPHIFY_STATUS: "23" });
   assert.notEqual(result.status, 0);
-  assert.match(result.stdout + result.stderr, /Graphify.*(hiba|sikertelen)/i);
-  assert.doesNotMatch(result.stdout + result.stderr, /sikeresen/i);
+  assert.match(
+    result.stdout + result.stderr,
+    /Graphify error: graph update failed/i,
+  );
+  assert.doesNotMatch(result.stdout + result.stderr, /updated successfully/i);
   assert.equal(git("branch", "--show-current").stdout.trim(), "same");
   assert.deepEqual(calls(), ["update . --force"]);
 });
@@ -129,6 +132,6 @@ test("a missing Graphify command reports a useful error", () => {
   assert.notEqual(result.status, 0);
   assert.match(
     result.stdout + result.stderr,
-    /Graphify.*(hiba|nem érhető el|nem található)/i,
+    /Graphify error: the graphify command was not found in PATH/i,
   );
 });
