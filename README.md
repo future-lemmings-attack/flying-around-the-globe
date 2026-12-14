@@ -25,6 +25,14 @@ Nyisd meg a terminálban megjelenő címet. A repülő magától köröz; a **W*
 
 Az alkalmazás és a tesztek TypeScriptben készültek. A típusok ellenőrzése: `npm run typecheck`, a tesztek futtatása: `npm test`. Az `npm run build` típusellenőrzés után készíti el az éles buildet.
 
+Az `npm install` a Husky Git hookokat is aktiválja. Commit előtt a `lint-staged` ellenőrzi és formázza a stage-elt fájlokat, majd az `npm run lint` a teljes projektet ellenőrzi. Hiba esetén a commit leáll; javítás után ismételd meg. Push előtt az `npm test` és az `npm run typecheck` fut le; sikertelen ellenőrzés esetén a push leáll.
+
+Commit csak `feature/<név>` vagy `bugfix/<név>` nevű ágon engedélyezett, nem üres névvel. A `main`, `develop` és a detached HEAD állapot tiltott. A commitüzenetet a Commitlint ellenőrzi a Conventional Commits szabályai szerint, például `feat: új funkció` vagy `fix(api): hibajavítás`. Az automatikus merge- és revertüzenetekre is érvényes az ellenőrzés.
+
+Ágváltás után a Graphify hook automatikusan futtatja a `graphify update . --force` parancsot; egyes fájlok checkoutja nem indítja el. Hiba esetén az ágváltás már megtörtént: ellenőrizd a Graphify telepítését és a PATH-ot, majd futtasd újra a parancsot.
+
+Ezek a helyi ellenőrzések megkerülhetők, ezért a távoli repository védelméhez szerveroldali ellenőrzések is szükségesek.
+
 ## Branchkezelés
 
 A `main` és a `develop` branchekre közvetlenül nem szabad commitolni. Fejlesztéshez használj `feature/<név>` vagy `bugfix/<név>` nevű branchet; a prefix után nem üres név szükséges. Például: `feature/user-authentication`, `bugfix/PROJ-456-validation`.

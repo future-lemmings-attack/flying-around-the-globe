@@ -19,4 +19,12 @@ case "$branch" in
     ;;
 esac
 
-npx lint-staged
+npx lint-staged || {
+  echo "Commit blocked: lint-staged checks failed." >&2
+  exit 1
+}
+
+npm run lint || {
+  echo "Commit blocked: lint failed. Fix the errors above and try again." >&2
+  exit 1
+}
