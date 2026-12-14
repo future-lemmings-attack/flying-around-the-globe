@@ -28,7 +28,10 @@ function run(
   return result;
 }
 
-function withRepository(check: (repo: string, env: NodeJS.ProcessEnv) => void) {
+function withRepository(
+  check: (repo: string, env: NodeJS.ProcessEnv) => void,
+  branch = "feature/test",
+) {
   const repo = mkdtempSync(join(tmpdir(), "flight-quality-hooks-"));
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -52,7 +55,7 @@ function withRepository(check: (repo: string, env: NodeJS.ProcessEnv) => void) {
       join(repo, "node_modules"),
       "junction",
     );
-    const init = run("git", ["init", "-b", "feature/test"], repo, env);
+    const init = run("git", ["init", "-b", branch], repo, env);
     assert.equal(init.status, 0, init.stderr);
     const prepare = run("npm", ["run", "prepare"], repo, env);
     assert.equal(prepare.status, 0, prepare.stderr);
@@ -103,6 +106,99 @@ test("allows commits after staged checks and the project linter pass", () => {
       readFileSync(join(repo, "calls"), "utf8"),
       "npx lint-staged\nnpm run lint\n",
     );
+  });
+});
+
+test.each(["main", "develop", "hotfix/test"])(
+  "blocks commits on %s before running quality checks",
+  (branch) => {
+    withRepository((repo, env) => {
+      const result = commit(repo, env);
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /commit blocked/i);
+      assert.equal(readFileSync(join(repo, "calls"), "utf8"), "");
+    }, branch);
+  },
+);
+
+test("allows a bugfix branch and blocks detached HEAD", () => {
+  withRepository((repo, env) => {
+    assert.equal(commit(repo, env).status, 0);
+    const checkout = run("git", ["checkout", "--detach"], repo, env);
+    assert.equal(checkout.status, 0, checkout.stderr);
+    writeFileSync(join(repo, "calls"), "");
+    const result = commit(repo, env);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /detached HEAD/);
+    assert.equal(readFileSync(join(repo, "calls"), "utf8"), "");
+  }, "bugfix/test");
+});
+
+test("validates commit messages alongside the real linter", () => {
+  withRepository((repo, env) => {
+    env.PATH = process.env.PATH;
+    for (const file of ["eslint.config.js", "commitlint.config.js"]) {
+      copyFileSync(join(root, file), join(repo, file));
+    }
+    copyFileSync(
+      join(root, ".husky", "commit-msg"),
+      join(repo, ".husky", "commit-msg"),
+    );
+    const rejected = run(
+      "git",
+      ["commit", "--allow-empty", "-m", "invalid message"],
+      repo,
+      env,
+    );
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stdout + rejected.stderr, /type-empty/);
+    const accepted = commit(repo, env);
+    assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr);
+  });
+});
+
+test("refreshes Graphify on branch switches, but not file checkouts", () => {
+  withRepository((repo, env) => {
+    assert.equal(commit(repo, env).status, 0);
+    copyFileSync(
+      join(root, ".husky", "post-checkout"),
+      join(repo, ".husky", "post-checkout"),
+    );
+    const graphify = join(repo, "bin", "graphify");
+    writeFileSync(
+      graphify,
+      '#!/bin/sh\necho "$*" >> "$HOME/graphify-calls"\nexit "${GRAPHIFY_STATUS:-0}"\n',
+    );
+    chmodSync(graphify, 0o755);
+    writeFileSync(join(repo, "example.txt"), "example\n");
+    assert.equal(run("git", ["add", "example.txt"], repo, env).status, 0);
+    assert.equal(commit(repo, env).status, 0);
+
+    const fileCheckout = run(
+      "git",
+      ["checkout", "--", "example.txt"],
+      repo,
+      env,
+    );
+    assert.equal(fileCheckout.status, 0, fileCheckout.stderr);
+    const branchCheckout = run(
+      "git",
+      ["switch", "-c", "bugfix/other"],
+      repo,
+      env,
+    );
+    assert.equal(branchCheckout.status, 0, branchCheckout.stderr);
+    assert.equal(
+      readFileSync(join(repo, "graphify-calls"), "utf8"),
+      "update . --force\n",
+    );
+
+    env.GRAPHIFY_STATUS = "1";
+    const failed = run("git", ["switch", "feature/test"], repo, env);
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.stderr, /Graphify hiba/);
+    const branch = run("git", ["branch", "--show-current"], repo, env);
+    assert.equal(branch.stdout.trim(), "feature/test");
   });
 });
 
