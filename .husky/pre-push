@@ -1,6 +1,1 @@
-npm test || {
-  echo "Push blocked: tests failed. Fix the errors above and try again." >&2
-  exit 1
-}
-
-npm run typecheck
+npm test && npm run typecheck
