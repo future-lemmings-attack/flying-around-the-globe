@@ -39,11 +39,7 @@ beforeAll(() => {
   for (const file of ["pre-commit", "pre-push", "commit-msg"]) {
     copyFileSync(join(root, ".husky", file), join(repo, ".husky", file));
   }
-  for (const file of [
-    "package.json",
-    "commitlint.config.js",
-    "eslint.config.js",
-  ]) {
+  for (const file of ["package.json", "commitlint.config.js"]) {
     copyFileSync(join(root, file), join(repo, file));
   }
   symlinkSync(
@@ -51,7 +47,7 @@ beforeAll(() => {
     join(repo, "node_modules"),
     "junction",
   );
-  git("init", "-q", "-b", "feature/commit-message-test");
+  git("init", "-q");
   git("config", "user.name", "Commit Test");
   git("config", "user.email", "commit-test@example.invalid");
   const prepare = run("npm", ["run", "prepare"]);
