@@ -25,6 +25,12 @@ Nyisd meg a terminálban megjelenő címet. A repülő magától köröz; a **W*
 
 Az alkalmazás és a tesztek TypeScriptben készültek. A típusok ellenőrzése: `npm run typecheck`, a tesztek futtatása: `npm test`. Az `npm run build` típusellenőrzés után készíti el az éles buildet.
 
+## Branchkezelés
+
+A `main` és a `develop` branchekre közvetlenül nem szabad commitolni. Fejlesztéshez használj `feature/<név>` vagy `bugfix/<név>` nevű branchet; a prefix után nem üres név szükséges. Például: `feature/user-authentication`, `bugfix/PROJ-456-validation`.
+
+Az `npm install` telepíti a Husky hookokat. A `pre-commit` hook commit előtt ellenőrzi a branch nevét, majd érvényes branch esetén futtatja a meglévő `lint-staged` ellenőrzést. Detached HEAD állapotban a commit szintén tiltott. A hook helyi védelem, megkerülhető, ezért önmagában nem helyettesíti a szerveroldali branchvédelmet.
+
 ## Graphify ágváltáskor
 
 Az `npm install` által aktivált Husky post-checkout hook minden ágváltás után automatikusan futtatja a `graphify update . --force` parancsot. Ez a `git checkout` és `git switch` használatakor, új ág létrehozásakor és azonos commitra mutató ágak között is megtörténik; egyes fájlok checkoutja nem indít frissítést. A `--force` a törölt források miatt kisebb gráf mentését is megengedi.
