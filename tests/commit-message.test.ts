@@ -51,7 +51,7 @@ beforeAll(() => {
     join(repo, "node_modules"),
     "junction",
   );
-  git("init", "-q", "-b", "feature/commit-message-test");
+  git("init", "-q");
   git("config", "user.name", "Commit Test");
   git("config", "user.email", "commit-test@example.invalid");
   const prepare = run("npm", ["run", "prepare"]);
