@@ -9,12 +9,15 @@
     "test": "vitest run",
     "prepare": "husky",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.0.0",
     "@types/three": "^0.187.0",
