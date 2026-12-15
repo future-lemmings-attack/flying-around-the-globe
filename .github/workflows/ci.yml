@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -37,3 +39,23 @@ jobs:
         with:
           name: dist
           path: dist/
+
+      - name: Measure logic coverage
+        shell: bash
+        run: |
+          echo '## Logic coverage' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          set +e
+          npm run test:coverage 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          statuses=("${PIPESTATUS[@]}")
+          set -e
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ "${statuses[1]}" -ne 0 ]; then
+            exit "${statuses[1]}"
+          fi
+          exit "${statuses[0]}"
+
+      - name: Check coverage threshold ratchet
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/check-coverage-ratchet.mjs "$BASE_SHA"
