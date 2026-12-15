@@ -25,6 +25,25 @@ Nyisd meg a terminálban megjelenő címet. A repülő magától köröz; a **W*
 
 Az alkalmazás és a tesztek TypeScriptben készültek. A típusok ellenőrzése: `npm run typecheck`, a tesztek futtatása: `npm test`. Az `npm run build` típusellenőrzés után készíti el az éles buildet.
 
+## Kiadás
+
+A verziót kézzel kell meghatározni; azt a commitok típusa nem befolyásolja. A kiadási workflow csak a `vX.Y.Z` formátumú, a `package.json` verziójával egyező tageket fogadja el.
+
+1. A `develop` ágra szánt változtatásban állítsd be a kívánt verziót a `package.json`-ban, majd futtasd az `npm install --package-lock-only` parancsot a lockfile szinkronizálásához. Commitold és merge-öld a változtatást a `develop` ágra.
+2. Sikeres ellenőrzések után merge-öld a `develop` → `main` PR-t.
+3. Frissítsd a helyi `main` ágat, és hozz létre a kiadandó commiton a verzióval megegyező taget. Példa `1.2.3` verzióra:
+
+   ```bash
+   git switch main
+   git pull --ff-only origin main
+   git tag v1.2.3
+   git push origin v1.2.3
+   ```
+
+4. Ellenőrizd a GitHub Actions Release workflow eredményét, majd a GitHub Releases oldalon a generált release notes és a letölthető `dist.zip` fájl meglétét.
+
+A workflow `npm ci` után teszteli és buildeli a taget, majd csak siker esetén publikálja a release-t. A release nem indít külön Vercel deploymentet.
+
 ## Graphify ágváltáskor
 
 Az `npm install` által aktivált Husky post-checkout hook minden ágváltás után automatikusan futtatja a `graphify update . --force` parancsot. Ez a `git checkout` és `git switch` használatakor, új ág létrehozásakor és azonos commitra mutató ágak között is megtörténik; egyes fájlok checkoutja nem indít frissítést. A `--force` a törölt források miatt kisebb gráf mentését is megengedi.
