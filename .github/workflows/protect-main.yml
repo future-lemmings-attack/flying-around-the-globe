@@ -1,3 +1,4 @@
+
 name: Protect main
 
 on:
@@ -11,6 +12,16 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Debug branch protection
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          echo "HEAD_REF: $HEAD_REF"
+          echo "BASE_REF: $BASE_REF"
+          echo "SAME_REPO: $SAME_REPO"
+
       - name: Allow only develop
         env:
           HEAD_REF: ${{ github.head_ref }}
