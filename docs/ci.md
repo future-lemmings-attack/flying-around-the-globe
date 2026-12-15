@@ -76,9 +76,36 @@ npm run build
 
 After a successful build, `dist/` is uploaded as an artifact named `dist`. It can be downloaded from the run summary page in GitHub.
 
+## Dependabot
+
+`.github/dependabot.yml` checks the root npm dependencies and GitHub Actions weekly.
+Version-update PRs target `develop` and use the `chore` Conventional Commits
+prefix. npm version updates are limited to direct dependencies; `three` and
+`vite` have separate groups. Transitive dependencies may change in the lockfile
+when a direct dependency is updated.
+
+Dependabot PRs use the existing CI and PR-title workflows and receive no
+automatic merge or ruleset bypass. The `develop` ruleset must require at least
+one approving review and the intended checks, including for Dependabot. The
+current GitHub ruleset has zero required approving reviews; a repository
+administrator must update it.
+
+Dependabot security updates are a separate GitHub feature and must be enabled
+in repository settings. They can update vulnerable transitive dependencies and
+target the default branch rather than the configured version-update branch.
+When `main` is the default branch, the existing `Protect main` workflow
+accepts only PRs from `develop`, so a security fix must be carried through
+`develop` rather than bypassing that protection. The non-default target
+configuration does not customize security-update PR messages.
+
+GitHub reads the Dependabot configuration from the default branch. The
+configuration therefore takes effect after it reaches that branch; inspect
+Dependabot's update logs and an actual PR to verify operation.
+
 ## Related files
 
 - `.github/workflows/ci.yml`: the workflow
+- `.github/dependabot.yml`: dependency update settings
 - `.nvmrc`: Node.js version
 - `.prettierignore`: files excluded from the format check
 - `docs/stories/01-ci-finomitas.md`: the story behind this workflow
