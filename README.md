@@ -53,7 +53,7 @@ A hookhoz a Graphify parancsnak a hook környezetében is elérhetőnek kell len
 
 Az `npm install` automatikusan aktiválja a Husky hookokat. Commitoláskor a Commitlint ellenőrzi az üzenetet a [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) alapján; hiba esetén a commit nem jön létre, és az ellenőrző megjeleníti a hiba okát. A meglévő commit és push előtti ellenőrzések továbbra is működnek.
 
-Az automatikusan generált merge- és revertüzenetekre is érvényesek ezek a szabályok; szükség esetén a commit véglegesítése előtt módosítsd az üzenetet.
+A GitHub által generált merge commit üzeneteket a Commitlint kihagyja az ellenőrzésből. A feature ágakról a `develop` ágra nyitott PR-ok címét a `PR title` workflow ellenőrzi; squash merge esetén ez a cím lesz a commit üzenete. A `develop` rulesetben a `PR title` checket kötelező státuszellenőrzésként kell beállítani, hogy hibás cím ne legyen merge-elhető. A `main` rulesetben a `checks` CI-jobnak és a Protect main workflow `check-source-branch` jobjának kell kötelezőnek lennie; a PR-cím workflow nem fut a `develop` → `main` PR-okra.
 
 A fejléc formátuma: `<type>(<opcionális scope>): <description>`. A scope elhagyható, a leírás nem lehet üres. A megengedett típusok:
 
