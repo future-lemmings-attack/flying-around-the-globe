@@ -29,8 +29,6 @@ Az `npm install` a Husky Git hookokat is aktiválja. Commit előtt a `lint-stage
 
 For the complete English guide, see [Git hooks and Husky](docs/HUSKY.md).
 
-Az `npm install` a Husky Git hookokat is aktiválja. Commit előtt a `lint-staged` ellenőrzi és formázza a stage-elt fájlokat, majd az `npm run lint` a teljes projektet ellenőrzi. Hiba esetén a commit leáll; javítás után ismételd meg. Push előtt az `npm test` és az `npm run typecheck` fut le; sikertelen ellenőrzés esetén a push leáll.
-
 Commit csak `feature/<név>` vagy `bugfix/<név>` nevű ágon engedélyezett, nem üres névvel. A `main`, `develop` és a detached HEAD állapot tiltott. A commitüzenetet a Commitlint ellenőrzi a Conventional Commits szabályai szerint, például `feat: új funkció` vagy `fix(api): hibajavítás`. Az automatikus merge- és revertüzenetekre is érvényes az ellenőrzés.
 
 Ágváltás után a Graphify hook automatikusan futtatja a `graphify update . --force` parancsot; egyes fájlok checkoutja nem indítja el. Hiba esetén az ágváltás már megtörtént: ellenőrizd a Graphify telepítését és a PATH-ot, majd futtasd újra a parancsot.
@@ -42,6 +40,25 @@ Ezek a helyi ellenőrzések megkerülhetők, ezért a távoli repository védelm
 A `main` és a `develop` branchekre közvetlenül nem szabad commitolni. Fejlesztéshez használj `feature/<név>` vagy `bugfix/<név>` nevű branchet; a prefix után nem üres név szükséges. Például: `feature/user-authentication`, `bugfix/PROJ-456-validation`.
 
 Az `npm install` telepíti a Husky hookokat. A `pre-commit` hook commit előtt ellenőrzi a branch nevét, majd érvényes branch esetén futtatja a meglévő `lint-staged` ellenőrzést. Detached HEAD állapotban a commit szintén tiltott. A hook helyi védelem, megkerülhető, ezért önmagában nem helyettesíti a szerveroldali branchvédelmet.
+
+## Kiadás
+
+A verziót kézzel kell meghatározni; azt a commitok típusa nem befolyásolja. A kiadási workflow csak a `vX.Y.Z` formátumú, a `package.json` verziójával egyező tageket fogadja el.
+
+1. A `develop` ágra szánt változtatásban állítsd be a kívánt verziót a `package.json`-ban, majd futtasd az `npm install --package-lock-only` parancsot a lockfile szinkronizálásához. Commitold és merge-öld a változtatást a `develop` ágra.
+2. Sikeres ellenőrzések után merge-öld a `develop` → `main` PR-t.
+3. Frissítsd a helyi `main` ágat, és hozz létre a kiadandó commiton a verzióval megegyező taget. Példa `1.2.3` verzióra:
+
+   ```bash
+   git switch main
+   git pull --ff-only origin main
+   git tag v1.2.3
+   git push origin v1.2.3
+   ```
+
+4. Ellenőrizd a GitHub Actions Release workflow eredményét, majd a GitHub Releases oldalon a generált release notes és a letölthető `dist.zip` fájl meglétét.
+
+A workflow `npm ci` után teszteli és buildeli a taget, majd csak siker esetén publikálja a release-t. A release nem indít külön Vercel deploymentet.
 
 ## Graphify ágváltáskor
 
