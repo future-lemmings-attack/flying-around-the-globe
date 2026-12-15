@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+graphify-out
+package-lock.json
+.specify
+.claude
+.github/agents
+.github/skills
+.vscode
+specs
+CLAUDE.md
