@@ -225,6 +225,18 @@ async function start() {
   let firstFrame = true;
   let lastTime: number | undefined;
   let bank = 0;
+  let renderedFrames = 0;
+
+  if (import.meta.env.MODE === "smoke") {
+    Object.defineProperty(window, "__flightSmoke", {
+      configurable: true,
+      value: () => ({
+        controls: { ...controls },
+        bank,
+        frames: renderedFrames,
+      }),
+    });
+  }
 
   window.addEventListener("keydown", (event) => {
     if (keys[event.code]) {
@@ -277,6 +289,7 @@ async function start() {
     camera.lookAt(lookAt);
     firstFrame = false;
     renderer.render(scene, camera);
+    if (import.meta.env.MODE === "smoke") renderedFrames++;
   });
 }
 
