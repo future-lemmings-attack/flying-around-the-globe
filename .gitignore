@@ -6,5 +6,9 @@ test-results/
 graphify-out/
 *.log
 .env
+.env.*
+.vercel/
 package-lock.json
 docs/stories
+.vercel
+.env*

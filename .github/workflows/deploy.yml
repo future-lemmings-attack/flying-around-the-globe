@@ -1,0 +1,73 @@
+name: Deploy
+
+on:
+  workflow_call:
+    secrets:
+      VERCEL_TOKEN:
+        required: true
+      VERCEL_ORG_ID:
+        required: true
+      VERCEL_PROJECT_ID:
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Deploy to Vercel
+        id: vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$VERCEL_TOKEN" || -z "$VERCEL_ORG_ID" || -z "$VERCEL_PROJECT_ID" ]]; then
+            echo "::error::Vercel deployment secrets are required."
+            exit 1
+          fi
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            url=$(npx --yes vercel@69.2.0 --prod --yes --token "$VERCEL_TOKEN")
+          else
+            url=$(npx --yes vercel@69.2.0 --yes --token "$VERCEL_TOKEN")
+          fi
+          if [[ ! "$url" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then
+            echo "::error::Vercel did not return a valid deployment URL."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Comment on pull request
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        env:
+          PREVIEW_URL: ${{ steps.vercel.outputs.url }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pull_number = context.issue.number;
+            const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number });
+            if (pull.head.sha !== process.env.EXPECTED_HEAD || pull.base.sha !== process.env.EXPECTED_BASE || pull.state !== "open") {
+              core.notice("Pull request changed or closed; skipping stale preview comment.");
+              return;
+            }
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: pull_number,
+              body: `Preview: ${process.env.PREVIEW_URL}\n\nChecked revision: ${context.sha}`,
+            });

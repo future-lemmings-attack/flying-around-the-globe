@@ -76,6 +76,28 @@ npm run build
 
 After a successful build, `dist/` is uploaded as an artifact named `dist`. It can be downloaded from the run summary page in GitHub.
 
+## Vercel deployment
+
+The CI workflow calls `.github/workflows/deploy.yml` only after `checks` succeeds. Internal pull requests to `main` or `develop` must also pass `browser-smoke`; a successful deployment receives a preview URL comment. A `develop` to `main` preview is the release review environment. Fork previews and a separate staging environment are not supported. Successful pushes to `main` deploy to production; other pushes do not deploy.
+
+The deployment uses the same revision checked by CI. If a pull request changes or closes before the comment is posted, the stale comment is skipped. Deployment and comment failures fail the job. Vercel's Git deployments are disabled in `vercel.json`; ensure no separately configured Git integration or other automation deploys independently of CI.
+
+### One-time administrator setup
+
+1. Create or link a Vercel project and set its Node.js version to **24.x** in the project settings. The repository uses `.nvmrc` for CI and requires Node.js `>=24` in `package.json`.
+2. Set the Vercel framework preset to Vite, build command to `npm run build`, and output directory to `dist` (also recorded in `vercel.json`).
+3. Add repository Actions secrets named `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`. Obtain the token from Vercel and the IDs from the project settings or the local `.vercel/project.json` created by `vercel link`. Never commit these values or `.vercel/`.
+4. Confirm Vercel Git auto-deployment is disabled. A Hobby plan is suitable only when the project and its usage meet Vercel's non-commercial plan terms.
+
+The checkout does not include ignored local `.env` files; `.vercelignore` also excludes `.env` and `.env.*` from deployment uploads. Do not commit environment files or embed their values into source or public assets. The workflow does not download Vercel environment files. Configure any separately required build-time environment values in Vercel, not in the repository; public client-side values must not contain secrets.
+
+### Verify
+
+- Open internal PRs against both target branches; after both checks pass, open the URL in each PR comment.
+- Fail or cancel a required check and confirm that no deployment job starts.
+- Push to `main`, confirm `checks` succeeds and verify the corresponding production deployment. Do not use a destructive test against production.
+- Confirm Node.js 24.x and the three secret names in the respective service settings; secret values cannot be read back from GitHub.
+
 ## Related files
 
 - `.github/workflows/ci.yml`: the workflow
