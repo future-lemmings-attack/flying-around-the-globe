@@ -50,7 +50,7 @@ As a contributor, I want a separate smoke-test result on relevant pull requests 
 
 1. **Given** a pull request targeting `main` or `develop`, **When** the existing checks succeed, **Then** the dedicated smoke job runs and publishes its result in CI.
 2. **Given** a push, a pull request targeting another branch, or failed existing checks, **When** CI evaluates the smoke job, **Then** it does not run.
-3. **Given** existing unit tests and CI checks, **When** smoke testing is added, **Then** their existing behavior and visible status remain unchanged.
+3. **Given** existing unit tests and CI checks, **When** smoke testing is added, **Then** their existing behavior remains unchanged and the base check reports as `checks`.
 
 ### User Story 4 - Run tests locally (Priority: P2)
 
@@ -77,7 +77,7 @@ As a contributor, I want clear local setup and test instructions so I can reprod
 - **FR-002**: Start the application, verify successful initialization and a visible canvas with a working graphics context, and report console and unhandled runtime errors.
 - **FR-003**: Verify the W, A, and D keypress and release states and their corresponding flight effects.
 - **FR-004**: Run the smoke suite in a separate CI job with `needs: checks`, only for pull requests targeting `main` or `develop`.
-- **FR-005**: Preserve existing CI checks, their visible status, and unit tests; smoke tests supplement them.
+- **FR-005**: Preserve existing CI checks and unit tests; smoke tests supplement them, and the base check reports as `checks`.
 - **FR-006**: Make smoke test outcomes available through the CI job and document local execution.
 - **FR-007**: If screenshot comparison is used, make the camera and random seed deterministic; screenshot testing is otherwise out of scope.
 - **FR-008**: Do not add Lighthouse or performance monitoring.
@@ -99,7 +99,7 @@ As a contributor, I want clear local setup and test instructions so I can reprod
 
 ## Assumptions
 
-- Existing CI provides the base checks; its visible status name must remain stable if its internal job identifier changes.
+- Existing CI provides the base checks; its visible status is `checks` to match the required check observed on the pull request.
 - The smoke suite tests the locally served application, not an external deployment; Vercel integration is a related dependency but is not present in the current repository.
 - A test-only observation interface may be explicitly gated to smoke mode so production behavior remains unchanged.
 - No screenshot comparison is introduced, so fixed-camera snapshot infrastructure is unnecessary.

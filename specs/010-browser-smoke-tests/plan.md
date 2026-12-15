@@ -4,7 +4,7 @@
 
 ## Summary
 
-Add a Playwright Chromium smoke suite that starts the application in an explicit smoke mode, verifies SwiftShader WebGL rendering, catches browser errors, and exercises W/A/D flight behavior. Run it in a separate PR-only CI job after the existing check, without renaming its visible status.
+Add a Playwright Chromium smoke suite that starts the application in an explicit smoke mode, verifies SwiftShader WebGL rendering, catches browser errors, and exercises W/A/D flight behavior. Run it in a separate PR-only CI job after the existing check, which reports as `checks`.
 
 ## Technical Context
 
@@ -15,7 +15,7 @@ Add a Playwright Chromium smoke suite that starts the application in an explicit
 **Target Platform**: GitHub-hosted Ubuntu and local supported Chromium environments.
 **Project Type**: Existing Vite/TypeScript WebGL application.
 **Performance Goals**: Small smoke suite; no performance benchmarking.
-**Constraints**: `needs: checks`; PRs to `main` and `develop` only; no screenshots or Lighthouse; preserve existing check name.
+**Constraints**: `needs: checks`; PRs to `main` and `develop` only; no screenshots or Lighthouse; report the base check as `checks`.
 **Scale/Scope**: One browser project and basic startup/keyboard behavior.
 
 ## Constitution Check

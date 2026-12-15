@@ -27,7 +27,7 @@
 
 **Independent test**: Verify the smoke job depends on successful checks and only targets PRs to `main` and `develop`.
 
-- [x] T006 [US3] Preserve the existing displayed check name and add a conditional `needs: checks` job in `.github/workflows/ci.yml`.
+- [x] T006 [US3] Report the base check as `checks` and add a conditional `needs: checks` job in `.github/workflows/ci.yml`.
 
 ## Phase 6: User Story 4 - Run tests locally (P2)
 

@@ -2,9 +2,9 @@
 
 ## CI dependency and scope
 
-- **Decision**: Rename the internal existing job identifier to `checks` while setting its displayed name to the prior `test-build`, then add a separate `needs: checks` smoke job conditional on pull requests to `main` or `develop`.
-- **Rationale**: GitHub status checks use the displayed job name; preserving it avoids intentionally renaming the existing check while meeting the requested dependency.
-- **Alternatives considered**: Renaming the visible check could break existing required status checks; changing workflow triggers would alter existing CI behavior.
+- **Decision**: Use `checks` as both the base job identifier and displayed name, and add a separate `needs: checks` smoke job conditional on pull requests to `main` or `develop`.
+- **Rationale**: The pull request requires a status named `checks`; the previous displayed name `test-build` did not satisfy it.
+- **Alternatives considered**: Keeping `test-build` requires changing the ruleset. Any other rulesets still requiring `test-build` need coordination; changing workflow triggers would alter existing CI behavior.
 
 ## Browser and application
 
