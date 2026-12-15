@@ -5,6 +5,7 @@ Egyszerű böngészős repülés a Föld felett, követőkamerával és átrepü
 ## Indítás
 
 Az indításhoz Bash, nvm, Node.js 24 és a PATH-ban elérhető Graphify szükséges.
+Use Node.js 24.x for local development and deployments; the package requires Node.js 24 or newer. See [CI and deployment setup](docs/ci.md) for Vercel configuration.
 Telepítsd a Graphify eszközt például a [pipx](https://pipx.pypa.io/stable/installation/) segítségével:
 
 ```bash
