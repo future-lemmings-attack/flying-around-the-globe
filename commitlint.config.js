@@ -1,4 +1,22 @@
 export default {
   extends: ["@commitlint/config-conventional"],
-  defaultIgnores: false,
+  rules: {
+    "type-enum": [
+      2,
+      "always",
+      [
+        "feat",
+        "fix",
+        "docs",
+        "chore",
+        "refactor",
+        "test",
+        "ci",
+        "build",
+        "perf",
+        "style",
+        "revert",
+      ],
+    ],
+  },
 };

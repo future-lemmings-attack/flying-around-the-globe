@@ -235,14 +235,15 @@ Először az `ci.yml` finomítása (dupla futás, `npm ci`, `.nvmrc`, concurrenc
 - Breaking change: `feat!:` vagy `BREAKING CHANGE:` a láblécben.
 - A `.husky/` alatt most `pre-commit` (lint-staged) és `pre-push` (teszt, typecheck) van, a `commit-msg` hook új fájl lenne. A CI-ban `HUSKY=0` marad.
 
-Teendők:
+Teendők és állapot:
 
-1. `commitlint` és `@commitlint/config-conventional` devDependency, `commitlint.config.js` (`extends: ['@commitlint/config-conventional']`)
-2. `.husky/commit-msg`: `npx --no -- commitlint --edit "$1"`
-3. `.github/workflows/pr-title.yml`: `pull_request` (`opened`, `edited`, `synchronize`, `reopened`) a `develop` ellen, `amannn/action-semantic-pull-request`, `permissions: pull-requests: read`
-4. A PR-cím check felvétele a `develop` ruleset required checkjei közé
-5. `.github/workflows/release.yml`: `v*` tag trigger, build, `dist.zip`, GitHub Release `generate_release_notes: true`-val (itt `permissions: contents: write`)
-6. README/CONTRIBUTING: néhány sor a commit formátumról és a release lépéseiről
+1. [x] Commitlint-függőségek, `commitlint.config.js` és a megengedett típusok korlátozása.
+2. [x] `.husky/commit-msg`: `npx --no -- commitlint --edit "$1"`; a GitHub által generált merge commitok kivételével.
+3. [x] `.github/workflows/pr-title.yml`: a `develop` PR-címeinek ellenőrzése `amannn/action-semantic-pull-request` segítségével.
+4. [ ] A `PR title` és `checks` required status check beállítása a `develop` rulesetben.
+5. [ ] A `main` ruleset required checkjeinek ellenőrzése és beállítása: `checks` és a Protect main workflow `check-source-branch` jobja. A 2026-12-15-i GitHub API-ellenőrzés szerint jelenleg csak a `check-source-branch` required.
+6. `.github/workflows/release.yml`: `v*` tag trigger, build, `dist.zip`, GitHub Release `generate_release_notes: true`-val (itt `permissions: contents: write`)
+7. README/CONTRIBUTING: néhány sor a commit formátumról és a release lépéseiről
 
 Ez a PR-cím workflow új a korábbi javaslathoz képest, a javasolt sorrendben az `ci.yml` finomítása után jön, a deploy előtt.
 
