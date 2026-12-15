@@ -119,6 +119,8 @@ A displacement fix felbontású, közelről elmosódik. A prototípushoz elég, 
 
 ## Technikai kockázatok
 
+- test
+
 - **Méretarány:** a Föld sugara 6371 km, az Everest 8,8 km, tehát a valódi domborzat a gömb sugarának ~0,14%-a, vagyis RADIUS=10 mellett kb. 0,014 egység. Ez láthatatlan, ezért túlzás kell (kb. 20–60×, kipróbálandó). A túlzott hegycsúcs akár 0,3–0,8 egység, ami **meghaladja az `ALTITUDE = 0.14`-et**, a gép belemenne a hegybe.
 - **Repülési magasság:** a gép és a kamera sugarát a terep magasságához kell kötni (a magasságkép mintavétele a pozíción), vagy az alap-magasságot a legmagasabb csúcs fölé emelni. Ez a [src/flight.ts](../../src/flight.ts) tiszta logikáját is érinti, ezért tesztelendő.
 - **Anyag és fény:** a `MeshBasicMaterial` helyett fényérzékeny anyag kell, az `HemisphereLight` + `DirectionalLight` már megvan. A kinézet megváltozik (árnyékos oldal).

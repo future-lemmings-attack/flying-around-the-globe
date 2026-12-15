@@ -10,7 +10,8 @@
     "test:coverage": "vitest run --coverage",
     "prepare": "husky",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "three": "^0.187.0"

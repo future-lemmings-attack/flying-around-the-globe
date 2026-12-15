@@ -4,3 +4,5 @@ coverage/
 graphify-out/
 *.log
 .env
+package-lock.json
+docs/stories
