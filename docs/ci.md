@@ -97,6 +97,7 @@ The checkout does not include ignored local `.env` files; `.vercelignore` also e
 - Fail or cancel a required check and confirm that no deployment job starts.
 - Push to `main`, confirm `checks` succeeds and verify the corresponding production deployment. Do not use a destructive test against production.
 - Confirm Node.js 24.x and the three secret names in the respective service settings; secret values cannot be read back from GitHub.
+
 ## Dependabot
 
 `.github/dependabot.yml` checks the root npm dependencies and GitHub Actions weekly.
