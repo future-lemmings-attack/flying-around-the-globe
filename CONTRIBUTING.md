@@ -51,6 +51,22 @@ logic coverage, and checks that coverage thresholds do not decrease. See
 [Logic coverage](docs/COVERAGE.md) for the measured files and thresholds.
 Review the CI result and resolve failures before merging.
 
+The main CI job reports the status `checks`, previously named `test-build`.
+Coordinate any rulesets that still require `test-build` before changing them.
+
+For pull requests targeting `main` or `develop`, CI also runs a separate
+headless Chromium smoke test after the existing checks succeed. It exercises
+the locally served application, not a deployment preview. To run it locally:
+
+```bash
+npx playwright install chromium
+npm run test:smoke
+```
+
+On Linux, if system libraries are missing, install them with
+`npx playwright install-deps chromium`. The smoke suite supplements the Vitest
+unit tests and uses SwiftShader for WebGL; it does not compare screenshots.
+
 The separate security workflow runs CodeQL on `main` pushes and weekly, and
 runs a production dependency audit weekly. These checks report findings and
 are intended to remain outside required merge checks; verify actual rulesets
