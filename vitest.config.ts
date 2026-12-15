@@ -1,0 +1,13 @@
+import { defineConfig } from "vitest/config";
+import thresholds from "./coverage-thresholds.json" with { type: "json" };
+
+export default defineConfig({
+  test: {
+    coverage: {
+      provider: "v8",
+      include: ["src/flight.ts", "src/trail.ts"],
+      reporter: ["text", "json-summary"],
+      thresholds,
+    },
+  },
+});

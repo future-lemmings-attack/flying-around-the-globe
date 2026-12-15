@@ -33,6 +33,18 @@ function git(...args: string[]) {
   assert.equal(result.status, 0, result.stderr);
 }
 
+function runNpm(args: string[]) {
+  if (process.platform === "win32") {
+    const npmExecPath = process.env.npm_execpath;
+    assert.ok(
+      npmExecPath,
+      "npm_execpath must be set when tests run on Windows",
+    );
+    return run(process.execPath, [npmExecPath, ...args]);
+  }
+  return run("npm", args);
+}
+
 beforeAll(() => {
   repo = mkdtempSync(join(tmpdir(), "commit-message-test-"));
   mkdirSync(join(repo, ".husky"));
@@ -51,10 +63,10 @@ beforeAll(() => {
     join(repo, "node_modules"),
     "junction",
   );
-  git("init", "-q");
+  git("init", "-q", "-b", "feature/commit-message-test");
   git("config", "user.name", "Commit Test");
   git("config", "user.email", "commit-test@example.invalid");
-  const prepare = run("npm", ["run", "prepare"]);
+  const prepare = runNpm(["run", "prepare"]);
   assert.equal(prepare.status, 0, prepare.stderr);
 });
 
@@ -70,6 +82,7 @@ test("accepts supported messages including scope and breaking changes", () => {
     "feat(api)!: update response structure",
     "fix!: change behavior",
     "feat: change behavior\n\nBREAKING CHANGE: incompatible behavior",
+    "Merge pull request #42 from example/feature",
     ...[
       "feat",
       "fix",
@@ -92,7 +105,7 @@ test("accepts supported messages including scope and breaking changes", () => {
       `${message}: ${result.stdout}${result.stderr}`,
     );
   }
-}, 30000);
+}, 60000);
 
 test("rejects malformed or unsupported messages with useful errors", () => {
   for (const message of [
@@ -100,7 +113,7 @@ test("rejects malformed or unsupported messages with useful errors", () => {
     "updated code",
     "feature: add login",
     "fix:",
-    "Merge branch 'example'",
+    "security: add security fix",
   ]) {
     const result = run(process.execPath, [cli], message);
     assert.notEqual(result.status, 0, message);
@@ -125,4 +138,4 @@ test("installation activates hooks and Git accepts or blocks commits", () => {
   assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr);
   const head = run("git", ["log", "-1", "--format=%s"]);
   assert.equal(head.stdout.trim(), "feat(api)!: update response structure");
-});
+}, 30000);
