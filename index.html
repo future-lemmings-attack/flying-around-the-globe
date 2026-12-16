@@ -7,6 +7,17 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Iránytű HUD: a skála (#compass-rose) forog, a jelölő rögzített. -->
+    <svg id="compass" viewBox="-50 -50 100 100" aria-hidden="true">
+      <g id="compass-rose">
+        <circle r="46" />
+        <text x="0" y="-27">N</text>
+        <text x="29" y="0">E</text>
+        <text x="0" y="27">S</text>
+        <text x="-29" y="0">W</text>
+      </g>
+      <polygon id="compass-marker" points="-6,-49 6,-49 0,-39" />
+    </svg>
     <div id="error" role="alert" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

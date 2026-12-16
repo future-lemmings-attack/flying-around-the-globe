@@ -33,3 +33,40 @@ canvas {
 #error[hidden] {
   display: none;
 }
+/* Iránytű HUD (KAN-25): a méret és a távolság kipróbálás után hangolható. */
+#compass {
+  --compass-offset: 50px;
+  --compass-size: 100px;
+  position: fixed;
+  right: var(--compass-offset);
+  bottom: var(--compass-offset);
+  width: var(--compass-size);
+  height: var(--compass-size);
+  pointer-events: none;
+  user-select: none;
+}
+#compass * {
+  pointer-events: none;
+}
+#compass-rose {
+  /* A forgáspont a skála (kör) saját közepe. A view-box + 50% 50% nem jó,
+     mert a viewBox (0,0) pontjától mér, nem a -50 -50 saroktól. */
+  transform-box: fill-box;
+  transform-origin: center;
+}
+#compass-rose circle {
+  fill: rgb(5 29 49 / 60%);
+  stroke: rgb(255 255 255 / 70%);
+  stroke-width: 1.5;
+}
+#compass-rose text {
+  fill: white;
+  font:
+    600 14px system-ui,
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+#compass-marker {
+  fill: #ffb347;
+}
