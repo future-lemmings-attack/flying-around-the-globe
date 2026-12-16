@@ -124,6 +124,10 @@ reported errors, fix them, stage the intended changes, and retry. Run
 lint-staged itself fails, inspect its output and correct the affected files
 before retrying.
 
+The hook prints a `pre-commit:` line before each step (branch check,
+lint-staged, project lint) and `pre-commit: all checks passed.` at the end, so
+the terminal shows which check is running or failed.
+
 ## Push checks: tests and types
 
 `pre-push` runs `npm test` (`vitest run`) first. If tests fail, it reports the
@@ -131,6 +135,11 @@ failure and does not run the next check or push. Otherwise it runs
 `npm run typecheck` (`tsc --noEmit`); a type-check failure also blocks the push.
 Run the failing command separately, fix the reported errors, and retry the
 push. A successful test run alone does not mean type checking passed.
+
+The hook prints `pre-push: running tests (npm test)...` and
+`pre-push: running typecheck (npm run typecheck)...` before each step, and
+`pre-push: all checks passed, pushing.` on success. A failed type check reports
+`Push blocked: typecheck failed.`
 
 ## Graphify on checkout
 
