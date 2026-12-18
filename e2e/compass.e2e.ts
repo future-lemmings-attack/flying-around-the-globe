@@ -11,8 +11,8 @@ const ready = async (page: Page) => {
   expect((await page.goto("/"))?.ok()).toBe(true);
   await expect.poll(() => frames(page)).toBeGreaterThan(1);
 };
-const needleAngle = (page: Page) =>
-  page.locator("#compass-needle").evaluate((element) => {
+const dialAngle = (page: Page) =>
+  page.locator("#compass-rose").evaluate((element) => {
     const match = /rotate\((-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)deg\)/.exec(
       (element as SVGElement).style.transform,
     );
@@ -65,9 +65,9 @@ test("AC23: fokszámok 30°-onként, a saját irányszögüknél", async ({ page
     .evaluateAll((elements) =>
       elements.map((element) => {
         const text = element as SVGTextElement;
-        const x = Number(text.getAttribute("x"));
+        const matrix = text.transform.baseVal.consolidate()!.matrix;
         const y = Number(text.getAttribute("y"));
-        const angle = Math.atan2(x, -y);
+        const angle = Math.atan2(matrix.c * y, -matrix.d * y);
         return {
           label: text.textContent,
           angle: Math.round((angle * 180) / Math.PI + 360) % 360,
@@ -126,21 +126,20 @@ test("AC5: átméretezés után is a sarokban marad", async ({ page }) => {
   await expectCorner(page);
 });
 
-test("AC6, AC19: D alatt a tű képkockánként forog, a számlap áll", async ({
+test("AC6, AC19: D alatt a számlap és a tű együtt forog, a tok áll", async ({
   page,
 }) => {
   await ready(page);
-  const north = page.locator("#compass-north");
-  const northBox = await north.boundingBox();
-  const start = await needleAngle(page);
+  const tok = page.locator("#compass-case");
+  const caseBox = await tok.boundingBox();
+  const start = await dialAngle(page);
   expect(Number.isFinite(start)).toBe(true);
   await page.keyboard.down("d");
-  // Jobbra forduláskor a CSS-szög nő (óramutató szerinti forgás).
-  await expect.poll(() => needleAngle(page)).toBeGreaterThan(start + 5);
-  expect(await north.boundingBox()).toEqual(northBox);
-  const mid = await needleAngle(page);
-  await expect.poll(() => needleAngle(page)).toBeGreaterThan(mid);
-  expect(await north.boundingBox()).toEqual(northBox);
+  // Jobbra forduláskor a CSS-szög csökken (óramutatóval ellentétes forgás).
+  await expect.poll(() => dialAngle(page)).toBeLessThan(start - 5);
+  const mid = await dialAngle(page);
+  await expect.poll(() => dialAngle(page)).toBeLessThan(mid);
+  expect(await tok.boundingBox()).toEqual(caseBox);
   await page.keyboard.up("d");
 });
 
@@ -150,14 +149,14 @@ test("AC21: az iránytű mellett a renderelés folyamatos", async ({ page }) => 
   await expect.poll(() => frames(page)).toBeGreaterThan(before + 10);
 });
 
-test("AC1, AC6: a tű elforgatva is a számlap közepén marad", async ({
+test("AC1, AC6: a számlap és a tű elforgatva is középen marad", async ({
   page,
 }) => {
   await ready(page);
   await page.keyboard.down("d");
   // Legalább 30°-os elfordulásig várunk, hogy a rossz forgáspont látszódjon.
   await expect
-    .poll(async () => Math.abs(await needleAngle(page)))
+    .poll(async () => Math.abs(await dialAngle(page)))
     .toBeGreaterThan(30);
   await page.keyboard.up("d");
   const centers = await page.evaluate(() => {
@@ -171,7 +170,7 @@ test("AC1, AC6: a tű elforgatva is a számlap közepén marad", async ({
       .getScreenCTM()!;
     return {
       compass: { x: origin.e, y: origin.f },
-      needle: center(document.querySelector("#compass-needle .pivot")!),
+      needle: center(document.querySelector("#compass-rose .pivot")!),
     };
   });
   expect(Math.abs(centers.needle.x - centers.compass.x)).toBeLessThanOrEqual(1);
@@ -186,30 +185,44 @@ test("AC25: a tok képe betöltődik, és forgás közben áll", async ({ page }
   expect(response.headers()["content-type"]).toContain("image/webp");
   const tok = page.locator("#compass-case");
   const before = await tok.boundingBox();
-  const start = await needleAngle(page);
+  const start = await dialAngle(page);
   await page.keyboard.down("d");
-  await expect.poll(() => needleAngle(page)).toBeGreaterThan(start + 5);
+  await expect.poll(() => dialAngle(page)).toBeLessThan(start - 5);
   await page.keyboard.up("d");
   expect(await tok.boundingBox()).toEqual(before);
 });
 
-test("AC26: csak a tű van, a piros fele 0°-nál az N felé mutat", async ({
+test("AC26: a tű piros fele elforgatva is az N felé mutat, külön jelölő nincs", async ({
   page,
 }) => {
   await ready(page);
   await expect(page.locator("#compass-marker")).toHaveCount(0);
-  const needle = await page
-    .locator("#compass-needle #compass-needle-north")
-    .evaluate((element) => {
-      const { x, y, width, height } = (element as SVGGElement).getBBox();
-      const fills = [...element.children].map((e) => getComputedStyle(e).fill);
-      return { center: x + width / 2, top: y, bottom: y + height, fills };
-    });
-  // A tű saját koordinátáiban az N a negatív y irányban van.
-  expect(needle.center).toBeCloseTo(0, 3);
-  expect(needle.top).toBeLessThan(-15);
-  expect(needle.bottom).toBeLessThanOrEqual(0);
-  expect(needle.fills).toContain("rgb(198, 40, 40)");
+  await page.keyboard.down("d");
+  await expect
+    .poll(async () => Math.abs(await dialAngle(page)))
+    .toBeGreaterThan(30);
+  await page.keyboard.up("d");
+  // Képernyő-koordinátákban: a tű csúcsa és az N ugyanabban az irányban van.
+  const result = await page.evaluate(() => {
+    const pick = <T extends Element>(selector: string) =>
+      document.querySelector<T>(selector)!;
+    const origin = pick<SVGSVGElement>("#compass").getScreenCTM()!;
+    const angle = (element: SVGGraphicsElement, x: number, y: number) => {
+      const point = new DOMPoint(x, y).matrixTransform(element.getScreenCTM()!);
+      return Math.atan2(point.x - origin.e, origin.f - point.y);
+    };
+    const red = pick<SVGGElement>("#compass-needle-north");
+    const north = pick<SVGTextElement>("#compass-north");
+    const box = red.getBBox();
+    return {
+      needle: angle(red, box.x + box.width / 2, box.y),
+      north: angle(north, 0, Number(north.getAttribute("y"))),
+      fills: [...red.children].map((e) => getComputedStyle(e).fill),
+    };
+  });
+  expect(result.needle).toBeCloseTo(result.north, 5);
+  expect(Math.abs(result.needle)).toBeGreaterThan(0.4);
+  expect(result.fills).toContain("rgb(198, 40, 40)");
 });
 
 test("AC27: böngészőnagyításkor a mérete és a helye nem változik", async ({

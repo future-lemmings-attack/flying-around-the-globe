@@ -7,10 +7,10 @@
   </head>
   <body>
     <div id="app"></div>
-    <!-- Iránytű HUD: a tok (#compass-case), a számlap (#compass-rose) és az
-         üveg áll; csak a tű (#compass-needle) forog, a piros vége a haladási
-         irányt mutatja. A (0,0) pont a számlap közepe, 1 egység = 5 képpont a
-         tok képén. -->
+    <!-- Iránytű HUD: a tok (#compass-case) és az üveg áll; a számlap és a tű
+         (#compass-rose) együtt forog, így a piros vég mindig északra mutat, a
+         haladási irány pedig a számlap tetején olvasható le. A (0,0) pont a
+         számlap közepe, 1 egység = 5 képpont a tok képén. -->
     <svg id="compass" viewBox="-51.2 -80.7 102.4 132" aria-hidden="true">
       <defs>
         <radialGradient id="compass-glass-light" cx="0.35" cy="0.25" r="0.8">
@@ -33,24 +33,22 @@
         <circle class="tick-major" r="36.5" pathLength="360" />
         <circle class="ring" r="22" />
         <text id="compass-north" y="-29">N</text>
-        <text x="29" y="0">E</text>
-        <text x="0" y="29">S</text>
-        <text x="-28.5" y="0">W</text>
+        <text y="-29" transform="rotate(90)">E</text>
+        <text y="-29" transform="rotate(180)">S</text>
+        <text y="-29" transform="rotate(270)">W</text>
         <!-- Irányszögek 30°-onként; a 0/90/180/270 helyén az égtáj áll. -->
-        <text class="degree" x="14.9" y="-25.8">30</text>
-        <text class="degree" x="25.8" y="-14.9">60</text>
-        <text class="degree" x="25.8" y="14.9">120</text>
-        <text class="degree" x="14.9" y="25.8">150</text>
-        <text class="degree" x="-14.9" y="25.8">210</text>
-        <text class="degree" x="-25.8" y="14.9">240</text>
-        <text class="degree" x="-25.8" y="-14.9">300</text>
-        <text class="degree" x="-14.9" y="-25.8">330</text>
+        <text class="degree" y="-31.5" transform="rotate(30)">30</text>
+        <text class="degree" y="-31.5" transform="rotate(60)">60</text>
+        <text class="degree" y="-31.5" transform="rotate(120)">120</text>
+        <text class="degree" y="-31.5" transform="rotate(150)">150</text>
+        <text class="degree" y="-31.5" transform="rotate(210)">210</text>
+        <text class="degree" y="-31.5" transform="rotate(240)">240</text>
+        <text class="degree" y="-31.5" transform="rotate(300)">300</text>
+        <text class="degree" y="-31.5" transform="rotate(330)">330</text>
         <path
           class="star"
           d="M0-16 3-3 16 0 3 3 0 16-3 3-16 0-3-3ZM10-10 4 0 10 10 0 4-10 10-4 0-10-10 0-4Z"
         />
-      </g>
-      <g id="compass-needle">
         <g id="compass-needle-north">
           <polygon class="light" points="0,-22 0,0 -3.4,0" />
           <polygon class="dark" points="0,-22 0,0 3.4,0" />

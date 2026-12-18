@@ -52,8 +52,8 @@ canvas {
 #compass * {
   pointer-events: none;
 }
-#compass-needle {
-  /* A viewBox (0,0) pontja a számlap közepe, a tű e körül forog. */
+#compass-rose {
+  /* A viewBox (0,0) pontja a számlap közepe, a számlap e körül forog. */
   transform-origin: 0 0;
 }
 #compass-rose circle {
@@ -105,7 +105,7 @@ canvas {
 #compass-needle-south .dark {
   fill: #3a424a;
 }
-#compass-needle .pivot {
+#compass-rose .pivot {
   fill: #c9a45c;
   stroke: var(--compass-ink);
   stroke-width: 0.5;

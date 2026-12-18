@@ -618,6 +618,14 @@ aria-hidden="true">`. Benne egy `#compass-rose` `<g>`, amely tartalmazza
 - Változás: a méret és a távolság px helyett vmin.
 - AC: AC1, AC2, AC5 (módosult), AC27 (`e2e/compass.e2e.ts`).
 
+## 11. Élethű iránytű: együtt forgó számlap és tű (utólagos kérés) — kész
+
+- Fájlok: `src/compass.ts`, `src/main.ts`, `index.html`, `src/style.css`,
+  `docs/compass.md`, `tests/compass.test.ts`.
+- Változás: a számlap és a tű együtt forog `rotate(−bearing)`-gel, a piros vég
+  északra mutat, külön jelölő nincs. Ez a 9. task működését váltja le.
+- AC: AC6, AC16, AC18, AC19, AC23, AC26 (módosult).
+
 ## Lefedettség
 
 | AC   | Task | Teszt                                                                   |
