@@ -1,21 +1,25 @@
 # Compass HUD
 
 The compass in the bottom-right corner of the screen shows which way the plane
-is heading relative to the geographic cardinal directions. The camera is
-unchanged: the top of the screen is still the direction of travel. That is why
-the cardinal scale rotates while the marker at the top (the plane's nose) stays
-fixed.
+is heading relative to the geographic cardinal directions. The dial
+is fixed with N at the top; only the needle rotates, and its red end points to
+the bearing of the plane on the dial.
+
+The camera keeps the direction of travel at the top of the screen, so the
+compass is not aligned with the screen: when flying south, the needle points
+down while the plane still moves up on the screen.
 
 ## Files
 
-| File                                                                   | Role                                                          |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `index.html`                                                           | `#compass` SVG: `#compass-rose` (rotates), `#compass-marker`  |
-| `src/style.css`                                                        | position, size, `pointer-events`, appearance                  |
-| `src/flight.ts`                                                        | `latLonToVector()`, `computeBearing()`, `POLE_EPSILON`        |
-| `src/compass.ts`                                                       | `smoothAngle()`, `createCompass()`                            |
-| `src/main.ts`                                                          | `start()`: creates the compass, the animation loop updates it |
-| `tests/flight.test.ts`, `tests/compass*.test.ts`, `e2e/compass.e2e.ts` | tests                                                         |
+| File                                                                   | Role                                                                                                                          |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `index.html`                                                           | `#compass` SVG: `#compass-case` (fixed), `#compass-rose` (dial, fixed), `#compass-needle` (rotates), `#compass-glass` (fixed) |
+| `public/compass-case.webp`                                             | image of the empty metal case, transparent background                                                                         |
+| `src/style.css`                                                        | position, size, `pointer-events`, appearance                                                                                  |
+| `src/flight.ts`                                                        | `latLonToVector()`, `computeBearing()`, `POLE_EPSILON`                                                                        |
+| `src/compass.ts`                                                       | `smoothAngle()`, `createCompass()`                                                                                            |
+| `src/main.ts`                                                          | `start()`: creates the compass, the animation loop updates it                                                                 |
+| `tests/flight.test.ts`, `tests/compass*.test.ts`, `e2e/compass.e2e.ts` | tests                                                                                                                         |
 
 ## Data flow
 
@@ -25,8 +29,8 @@ On every frame, `renderer.setAnimationLoop` calls
 1. computes the bearing with `computeBearing()` (at the poles it keeps the
    previous value);
 2. smooths the displayed angle with `smoothAngle()`;
-3. writes `#compass-rose` exactly once: `style.transform = rotate(<deg>deg)`,
-   where deg = −bearing (in degrees, continuous, not wrapped).
+3. writes `#compass-needle` exactly once: `style.transform = rotate(<deg>deg)`,
+   where deg = bearing (in degrees, continuous, not wrapped).
 
 No objects are allocated per frame and no WebGL work is done: the helper
 vectors are module-level.
@@ -67,25 +71,36 @@ Moves the displayed angle towards the target along the shorter path
 - at full turn rate the display lags by about 8° (1.4 rad/s ÷ 10).
 
 Raising `rate` above 10 may break the AC17 test (< 30° per frame). Do not add a
-CSS `transition` to `#compass-rose`; the smoothing is done in JS.
+CSS `transition` to `#compass-needle`; the smoothing is done in JS.
 
 ## Appearance and placement
 
-- `position: fixed`, 50 px from the right and bottom edges, 100 × 100 px.
-  Both values are CSS variables on `#compass` (`--compass-offset`,
-  `--compass-size`) and can be tuned after play-testing.
+- `position: fixed`, 18vmin wide and 5.5vmin from the right and bottom edges
+  (vmin = 1% of the shorter side of the window); the height follows from the
+  aspect ratio of the case image. Both values are CSS variables on `#compass`
+  (`--compass-size`, `--compass-offset`) and can be tuned after play-testing.
+- Do not use px for these values: browser zoom scales px, so the compass would
+  grow while the globe, which always fills the window, stays the same.
+- Layers, bottom to top: case image, fixed dial, needle, glass
+  highlight. Only `#compass-needle` moves.
+- Geometry: the viewBox origin (0,0) is the centre of the dial and 1 unit is
+  5 pixels of the case image. The dial of the case has a radius of 40 units.
+  If the image is replaced, its dial must stay centred on (0,0): adjust the
+  `x`, `y`, `width` and `height` of `#compass-case`, the `viewBox` and the
+  `aspect-ratio` in the CSS together.
+- The needle has a red half (`#compass-needle-north`, the direction of travel)
+  and a steel half (`#compass-needle-south`). At 0° the red half points to `N`.
+- The tick marks are dashed circles with `pathLength="360"`, so the dash
+  lengths are in degrees: a minor tick every 5°, a major one every 30°.
 - `pointer-events: none` on `#compass` and all its descendants: mouse events
   reach the canvas.
-- `#compass-rose` rotates around its own centre (`transform-box: fill-box;
-transform-origin: center`). Do not use `view-box` with `50% 50%`: that
-  measures from the viewBox (0,0) point, i.e. the SVG's bottom-right corner.
+- `#compass-needle` rotates around the viewBox origin
+  (`transform-origin: 0 0`), which is the centre of the dial.
 - Degree numbers (`.degree`) sit on the ring every 30°, clockwise from north.
-  The cardinal letters take the place of 0, 90, 180 and 270. Each number is
-  placed with `transform="rotate(<bearing>)"`, so it is upright when it is
-  under the marker. They are static markup inside `#compass-rose` and rotate
-  with it; no JS is involved.
-- Colours: `N` (`#compass-north`) is red (`#ff5252`), the other labels are
-  white, the marker is yellow (`#ffb347`).
+  The cardinal letters take the place of 0, 90, 180 and 270. The labels
+  are static, upright markup inside `#compass-rose`.
+- Colours: `N` and the north half of the needle are red (`#c62828`), the other
+  labels are dark ink (`--compass-ink`).
 - The cardinal labels are always English (`N`, `E`, `S`, `W`), regardless of the page
   language.
 
@@ -98,6 +113,6 @@ transform-origin: center`). Do not use `view-box` with `50% 50%`: that
   `{ style }` element; there is no jsdom.
 - `tests/compass-alloc.test.ts` (AC21): `update()` allocates no new
   `Vector3`.
-- `e2e/compass.e2e.ts` (AC1–AC6, AC19, AC21, AC23, AC24): position, size,
-  labels, degree numbers, colours,
-  `pointer-events`, resizing, rotation on D, fixed marker.
+- `e2e/compass.e2e.ts` (AC1–AC6, AC19, AC21, AC23–AC27): position, size,
+  labels, degree numbers, colours, case image, needle,
+  `pointer-events`, resizing, needle rotation on D, fixed dial.

@@ -594,6 +594,30 @@ aria-hidden="true">`. Benne egy `#compass-rose` `<g>`, amely tartalmazza
 - Változás: fokszámok 30°-onként a forgó skálán, piros `N`, sárga jelölő.
 - AC: AC23, AC24 (`e2e/compass.e2e.ts`). Az AC3 teszt csak az égtájakat nézi.
 
+## 8. Valósághű megjelenés tok-képpel (utólagos kérés) — kész
+
+- Fájlok: `public/compass-case.webp` (új), `index.html`, `src/style.css`,
+  `docs/compass.md`, `tests/compass.test.ts` (csak a dokumentált méret).
+- Változás: álló fémtok, rajta forgó papír számlap beosztással és tűvel, üveg,
+  sárga jelölő. A méret 100 px helyett 160 px. A `src/compass.ts` nem változik.
+- AC: AC2, AC24 (módosult), AC25, AC26 (`e2e/compass.e2e.ts`).
+
+## 9. Álló számlap, forgó tű (utólagos kérés) — kész
+
+- Fájlok: `src/compass.ts`, `src/main.ts` (elem-azonosító), `index.html`,
+  `src/style.css`, `docs/compass.md`, `tests/compass.test.ts`.
+- Változás: a számlap áll, a tű `rotate(bearing)`-gel forog, a sárga jelölő
+  megszűnt. Ez felülírja a korábbi taskok forgó skáláját és `rotate(−bearing)`
+  előjelét.
+- AC: AC6, AC16, AC18, AC19, AC24, AC26 (módosult).
+
+## 10. Nagyítástól független méret (utólagos kérés) — kész
+
+- Fájlok: `src/style.css`, `docs/compass.md`, `tests/compass.test.ts` (csak a
+  dokumentált méret).
+- Változás: a méret és a távolság px helyett vmin.
+- AC: AC1, AC2, AC5 (módosult), AC27 (`e2e/compass.e2e.ts`).
+
 ## Lefedettség
 
 | AC   | Task | Teszt                                                                   |
@@ -622,6 +646,9 @@ aria-hidden="true">`. Benne egy `#compass-rose` `<g>`, amely tartalmazza
 | AC22 | 6    | `tests/compass.test.ts` › AC22; `npm run lint/format:check/typecheck`   |
 | AC23 | 7    | `e2e/compass.e2e.ts` › AC23                                             |
 | AC24 | 7    | `e2e/compass.e2e.ts` › AC24                                             |
+| AC25 | 8    | `e2e/compass.e2e.ts` › AC25                                             |
+| AC26 | 8    | `e2e/compass.e2e.ts` › AC26                                             |
+| AC27 | 10   | `e2e/compass.e2e.ts` › AC27                                             |
 
 ## Graphify queries
 

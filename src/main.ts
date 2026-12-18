@@ -211,8 +211,8 @@ async function start() {
   );
   const heading = new THREE.Vector3(0, 1, 0);
   const flight = createFlight(position, heading);
-  // Iránytű HUD: a skála képkockánként a haladási irányhoz forog.
-  const compass = createCompass(requiredElement("#compass-rose"));
+  // Iránytű HUD: a tű képkockánként a haladási irányhoz fordul.
+  const compass = createCompass(requiredElement("#compass-needle"));
   const plane = makePlane();
   scene.add(plane);
   const trail = createTrail(scene);

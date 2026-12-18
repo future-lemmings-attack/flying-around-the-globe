@@ -89,11 +89,11 @@ export function smoothAngle(
 
 /**
  * Az iránytű-HUD vezérlője. Az update() minden képkockán kiszámolja a
- * bearinget (az előző értékkel mint pólus-fallbackkel), simítja, és a rózsa
- * elemre rotate(−szög) transzformációt ír. Az első hívás simítás nélkül
+ * bearinget (az előző értékkel mint pólus-fallbackkel), simítja, és a tű
+ * elemre rotate(szög) transzformációt ír. Az első hívás simítás nélkül
  * közvetlenül a célra áll.
  */
-export function createCompass(rose: SVGElement | HTMLElement): {
+export function createCompass(needle: SVGElement | HTMLElement): {
   update(flight: Flight, delta: number): void;
 };
 ```
@@ -102,15 +102,15 @@ A `Flight` típus és a meglévő függvények szignatúrája nem változik.
 
 ## Megjelenés
 
-- `#compass`: `position: fixed; right: 50px; bottom: 50px; width/height:
-100px; pointer-events: none`. Félig átlátszó sötétkék kör (a
-  `#051d31`/`#102b3b` palettához illeszkedik), fehér betűk, `system-ui`.
-- Forgó rész (`#compass-rose`): a kör és az `N`, `E`, `S`, `W` betűk.
-  `N` felül, `E` jobbra, `S` lent, `W` balra (0° forgatásnál).
-- Rögzített rész (`#compass-marker`): kis háromszög a kör tetején. A
-  forgáskor nem változik.
-- Az 50 px és a 100 px kiinduló értékek, CSS változóként később
-  hangolhatók.
+- `#compass`: `position: fixed; right: 5.5vmin; bottom: 5.5vmin; width: 18vmin;
+pointer-events: none`. A magasság a tok képének arányából adódik.
+- Rögzített rész: a fémtok képe (`#compass-case`), az üveg csillogása
+  (`#compass-glass`) és a számlap (`#compass-rose`): beosztás 5°-onként,
+  fokszámok 30°-onként, `N` felül, `E` jobbra, `S` lent, `W` balra.
+- Forgó rész (`#compass-needle`): a piros-acél tű. A piros vége a haladási
+  irányt mutatja a számlapon.
+- A méret és a távolság CSS változóként hangolható. Az ablak rövidebb
+  oldalához (vmin) igazodnak, ezért a böngésző nagyítása nem változtatja őket.
 
 ## Szélsőesetek
 
@@ -130,22 +130,26 @@ A `Flight` típus és a meglévő függvények szignatúrája nem változik.
 Megjelenés (Playwright smoke, `e2e/smoke.e2e.ts`):
 
 - **AC1:** Betöltés után a `#compass` látható. A jobb széle a viewport
-  jobb szélétől, az alsó széle az aljától 50 ± 5 px-re van.
-- **AC2:** A `#compass` bounding boxa legfeljebb 100 × 100 px (+ 2 px
-  tűrés).
+  jobb szélétől, az alsó széle az aljától 5,5vmin-re (± 1 px) van.
+- **AC2:** A `#compass` 18vmin széles (± 1 px), a képarányát a tok képe adja.
 - **AC3:** A `#compass` négy égtájjelölése pontosan `N`, `E`, `S`, `W`.
 - **AC4:** A `#compass` és minden gyereke `pointer-events: none`. A
   `#compass` közepére küldött `elementFromPoint` nem a `#compass` valamelyik
   elemét adja vissza.
 - **AC5:** A viewport átméretezése után (például 1280×720 → 800×600) AC1
   továbbra is teljesül.
-- **AC6:** A `#compass-marker` bounding boxa nem változik, miközben a D
-  lenyomva van és a `#compass-rose` transzformációja változik.
+- **AC6:** A számlap (`#compass-north`) bounding boxa nem változik, miközben a
+  D lenyomva van és a `#compass-needle` transzformációja változik.
 - **AC23:** A skálán 30°-onként fokszám áll (30, 60, 120, 150, 210, 240, 300,
   330), mindegyik a saját irányszögénél, északtól óramutató szerint. A 0, 90,
   180 és 270 helyén az égtáj betűje van.
-- **AC24:** Az `N` piros (`#ff5252`), a többi égtáj fehér, a
-  `#compass-marker` sárga (`#ffb347`).
+- **AC24:** Az `N` piros (`#c62828`), a többi égtáj sötét (`#2b2418`).
+- **AC25:** A tok képe (`compass-case.webp`) betöltődik, és a tű forgása
+  közben nem mozdul.
+- **AC26:** Nincs külön jelölő (`#compass-marker`), csak a tű forog. A tű
+  piros fele 0°-nál pontosan az `N` felé mutat.
+- **AC27:** 50%-os és 200%-os böngészőnagyításnál az iránytű fizikai mérete
+  és helye megegyezik a 100%-ossal (± 2 képpont).
 
 Szögszámítás (Vitest, `tests/flight.test.ts`):
 
@@ -175,18 +179,18 @@ Animáció (Vitest, új `tests/compass.test.ts`):
   (≈ 1 s) a targettől < 1°-ra lévő értéket ad. Egy képkocka (delta ≤ 0,05)
   alatt soha nem lép többet, mint a szögkülönbség.
 - **AC16:** A `createCompass()` egy DOM-elemen (jsdom/happy-dom vagy fake
-  elem): az első `update()` a rózsát `rotate(−bearing)`-re állítja. Keleti
-  haladásnál `rotate(−90deg)` lesz, így `E` kerül felülre (É/D/Ny
-  ugyanígy: 0, −180, −270 mod 360).
+  elem): az első `update()` a tűt `rotate(bearing)`-re állítja. Keleti
+  haladásnál `rotate(90deg)` lesz, így a tű az `E`-re mutat (É/D/Ny
+  ugyanígy: 0, 180, 270 mod 360).
 - **AC17:** Pólusátlépést szimuláló sorozatban (`advanceFlight` egy
   meridiánon át a póluson, 60 fps) két egymást követő képkocka kijelzett
   szöge között soha nincs 30°-nál nagyobb különbség, és nincs NaN.
-- **AC18:** Jobbra forduló sorozatban (D) a kijelzett CSS-szög csökken
-  (a rózsa az óramutatóval ellentétesen forog), balra fordulásnál (A) nő.
+- **AC18:** Jobbra forduló sorozatban (D) a kijelzett CSS-szög nő
+  (a tű az óramutató szerint forog), balra fordulásnál (A) csökken.
 
 Integráció és regresszió:
 
-- **AC19:** A smoke tesztben a D nyomva tartása alatt a `#compass-rose`
+- **AC19:** A smoke tesztben a D nyomva tartása alatt a `#compass-needle`
   forgásszöge legalább két mintavétel között változik. Ez igazolja a
   képkockánkénti frissítést.
 - **AC20:** A meglévő `tests/flight.test.ts`, `tests/trail.test.ts` és

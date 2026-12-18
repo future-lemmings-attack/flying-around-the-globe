@@ -11,12 +11,12 @@ const controls = (forward: boolean, left = false, right = false) => ({
   left,
   right,
 });
-const fakeRose = () => ({ style: { transform: "" } });
-const cssAngle = (rose: { style: { transform: string } }) => {
+const fakeNeedle = () => ({ style: { transform: "" } });
+const cssAngle = (needle: { style: { transform: string } }) => {
   const match = /rotate\((-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)deg\)/.exec(
-    rose.style.transform,
+    needle.style.transform,
   );
-  assert.ok(match, `nem rotate(): ${rose.style.transform}`);
+  assert.ok(match, `nem rotate(): ${needle.style.transform}`);
   return Number(match[1]);
 };
 const mod360 = (deg: number) => ((deg % 360) + 360) % 360;
@@ -27,7 +27,7 @@ const closeDeg = (actual: number, expected: number, epsilon = 1e-6) => {
 const equatorFlight = (heading: Vector3) =>
   createFlight(latLonToVector(0, 0), heading);
 
-test("AC14: a skála a rövidebb úton lépi át a 0°/360° határt", () => {
+test("AC14: a tű a rövidebb úton lépi át a 0°/360° határt", () => {
   const up = smoothAngle(rad(350), rad(10), 1 / 60);
   assert.ok(up > rad(350) && up < rad(370), `${up}`);
   const down = smoothAngle(rad(10), rad(350), 1 / 60);
@@ -44,30 +44,30 @@ test("AC15: delta=0 helyben marad, 1 s alatt beér, egy képkocka nem lő túl",
   }
 });
 
-test("AC16: a felül álló égtáj a haladási iránynak felel meg", () => {
+test("AC16: a tű a haladási irány égtájára mutat", () => {
   // Egyenlítő, lon 0: észak +Y, kelet −Z.
   for (const [heading, expected] of [
-    [new Vector3(0, 1, 0), 0], // N felül
-    [new Vector3(0, 0, -1), 270], // E felül: rotate(−90deg)
-    [new Vector3(0, -1, 0), 180], // S felül
-    [new Vector3(0, 0, 1), 90], // W felül: rotate(−270deg)
+    [new Vector3(0, 1, 0), 0], // N
+    [new Vector3(0, 0, -1), 90], // E: az álló számlapon jobbra
+    [new Vector3(0, -1, 0), 180], // S
+    [new Vector3(0, 0, 1), 270], // W
   ] as const) {
-    const rose = fakeRose();
-    createCompass(rose).update(equatorFlight(heading.clone()), 0);
-    closeDeg(cssAngle(rose), expected);
+    const needle = fakeNeedle();
+    createCompass(needle).update(equatorFlight(heading.clone()), 0);
+    closeDeg(cssAngle(needle), expected);
   }
 });
 
 test("AC17: pólusátlépéskor nincs ugrás és nincs NaN", () => {
   const flight = createFlight(latLonToVector(rad(80), 0), new Vector3(0, 1, 0));
-  const rose = fakeRose();
-  const compass = createCompass(rose);
+  const needle = fakeNeedle();
+  const compass = createCompass(needle);
   compass.update(flight, 0);
-  let previous = cssAngle(rose);
+  let previous = cssAngle(needle);
   for (let i = 0; i < 600; i++) {
     advanceFlight(flight, controls(true), 1 / 60);
     compass.update(flight, 1 / 60);
-    const angle = cssAngle(rose);
+    const angle = cssAngle(needle);
     assert.ok(Number.isFinite(angle), `frame ${i}`);
     assert.ok(Math.abs(angle - previous) < 30, `${i}: ${previous}→${angle}`);
     previous = angle;
@@ -76,20 +76,20 @@ test("AC17: pólusátlépéskor nincs ugrás és nincs NaN", () => {
   closeDeg(previous, 180, 1); // a túloldalon délre halad
 });
 
-test("AC18: D-re óramutatóval ellentétesen, A-ra megegyezően forog", () => {
+test("AC18: a tű D-re óramutató szerint, A-ra ellentétesen forog", () => {
   for (const [input, sign] of [
-    [controls(false, false, true), -1],
-    [controls(false, true, false), 1],
+    [controls(false, false, true), 1],
+    [controls(false, true, false), -1],
   ] as const) {
     const flight = equatorFlight(new Vector3(0, 1, 0));
-    const rose = fakeRose();
-    const compass = createCompass(rose);
+    const needle = fakeNeedle();
+    const compass = createCompass(needle);
     compass.update(flight, 0);
-    let previous = cssAngle(rose);
+    let previous = cssAngle(needle);
     for (let i = 0; i < 60; i++) {
       advanceFlight(flight, input, 1 / 60);
       compass.update(flight, 1 / 60);
-      const angle = cssAngle(rose);
+      const angle = cssAngle(needle);
       assert.ok((angle - previous) * sign > 0, `${i}: ${previous}→${angle}`);
       previous = angle;
     }
@@ -125,8 +125,8 @@ test("AC22: a fejlesztői dokumentáció leírja az iránytűt", () => {
     "+Y",
     "pole",
     "pointer-events",
-    "50 px",
-    "100 × 100 px",
+    "18vmin",
+    "5.5vmin",
   ])
     assert.ok(doc.includes(term), `hiányzik: ${term}`);
 });
@@ -141,12 +141,12 @@ test("smoothAngle ±π különbségnél véges", () => {
 });
 
 test("createCompass pólus fölött megtartja az előző bearinget", () => {
-  const rose = fakeRose();
-  const compass = createCompass(rose);
+  const needle = fakeNeedle();
+  const compass = createCompass(needle);
   compass.update(equatorFlight(new Vector3(0, 0, -1)), 0);
   compass.update(
     { position: new Vector3(0, 1, 0), heading: new Vector3(1, 0, 0) },
     1 / 60,
   );
-  closeDeg(cssAngle(rose), -90);
+  closeDeg(cssAngle(needle), 90);
 });

@@ -1,19 +1,19 @@
 /**
  * Iránytű-HUD (KAN-25): a repülő földrajzi haladási irányát mutató,
- * forgó égtáj-skála vezérlése. A rögzített jelölő (a repülő orra) a DOM-ban
- * áll; ez a modul csak a skála (#compass-rose) forgatását számolja és írja.
+ * forgó tű vezérlése. A számlap (felül az N-nel) a DOM-ban áll; ez a modul
+ * csak a tű (#compass-needle) forgatását számolja és írja.
  */
 import { computeBearing, type Flight } from "./flight.ts";
 
 /** Elem, amelynek inline transform stílusát az iránytű írja (HTML vagy SVG). */
-export interface CompassRose {
+export interface CompassNeedle {
   style: { transform: string };
 }
 
 /** Az iránytű vezérlője, amelyet az animációs ciklus képkockánként hív. */
 export interface Compass {
   /**
-   * Frissíti a skála forgatását a repülő aktuális irányához.
+   * Frissíti a tű forgatását a repülő aktuális irányához.
    *
    * @param flight a repülő pozíciója és haladási iránya
    * @param delta az előző képkocka óta eltelt idő másodpercben
@@ -50,22 +50,22 @@ export function smoothAngle(
 /**
  * Létrehozza az iránytű vezérlőjét. Az update() a bearinget a
  * computeBearing()-gel számolja (a pólusokon az előző értéket tartja),
- * simítja, és a skálát `rotate(−bearing)`-gel forgatja: a felül álló égtáj
- * így mindig a haladási irány. Az első update() simítás nélkül áll be.
+ * simítja, és a tűt `rotate(bearing)`-gel forgatja: a piros vége így mindig a
+ * haladási irány égtájára mutat az álló számlapon. Az első update() simítás nélkül áll be.
  *
- * @param rose a forgatandó skála eleme
+ * @param needle a forgatandó tű eleme
  * @returns a képkockánként hívandó vezérlő
  */
-export function createCompass(rose: CompassRose): Compass {
+export function createCompass(needle: CompassNeedle): Compass {
   let bearing = 0;
   let displayed = 0;
   let first = true;
   return {
     update(flight, delta) {
       bearing = computeBearing(flight.position, flight.heading, bearing);
-      displayed = first ? -bearing : smoothAngle(displayed, -bearing, delta);
+      displayed = first ? bearing : smoothAngle(displayed, bearing, delta);
       first = false;
-      rose.style.transform = `rotate(${(displayed * DEGREES_PER_RADIAN).toFixed(4)}deg)`;
+      needle.style.transform = `rotate(${(displayed * DEGREES_PER_RADIAN).toFixed(4)}deg)`;
     },
   };
 }
