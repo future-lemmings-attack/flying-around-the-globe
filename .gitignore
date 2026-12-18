@@ -12,3 +12,6 @@ package-lock.json
 docs/stories
 .vercel
 .env*
+
+# Windows letöltési jelölés (WSL-be másoláskor külön fájlként jelenik meg)
+*:Zone.Identifier

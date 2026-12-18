@@ -106,6 +106,11 @@ test("allows commits after staged checks and the project linter pass", () => {
       readFileSync(join(repo, "calls"), "utf8"),
       "npx lint-staged\nnpm run lint\n",
     );
+    const output = result.stdout + result.stderr;
+    assert.match(output, /pre-commit: checking branch name/);
+    assert.match(output, /pre-commit: running lint-staged/);
+    assert.match(output, /pre-commit: running project lint/);
+    assert.match(output, /pre-commit: all checks passed/);
   });
 });
 
@@ -242,7 +247,7 @@ test.each(["test", "typecheck", ""])("push checks: %s", (failure) => {
     if (failure) {
       assert.notEqual(result.status, 0);
       assert.match(result.stderr, /error/);
-      if (failure === "test") assert.match(result.stderr, /push blocked/i);
+      assert.match(result.stderr, /push blocked/i);
       const remoteRef = run(
         "git",
         ["--git-dir", remote, "rev-parse", "--verify", "refs/heads/test"],
@@ -252,9 +257,20 @@ test.each(["test", "typecheck", ""])("push checks: %s", (failure) => {
       assert.notEqual(remoteRef.status, 0);
     } else {
       assert.equal(result.status, 0, result.stderr);
+      assert.match(
+        result.stdout + result.stderr,
+        /pre-push: all checks passed/,
+      );
     }
+    assert.match(result.stdout + result.stderr, /pre-push: running tests/);
     assert.match(calls, /npm test/);
     if (failure === "test") assert.doesNotMatch(calls, /npm run typecheck/);
-    else assert.match(calls, /npm run typecheck/);
+    else {
+      assert.match(calls, /npm run typecheck/);
+      assert.match(
+        result.stdout + result.stderr,
+        /pre-push: running typecheck/,
+      );
+    }
   });
 });

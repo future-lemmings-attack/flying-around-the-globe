@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     coverage: {
       provider: "v8",
-      include: ["src/flight.ts", "src/trail.ts"],
+      include: ["src/compass.ts", "src/flight.ts", "src/trail.ts"],
       reporter: ["text", "json-summary"],
       thresholds,
     },

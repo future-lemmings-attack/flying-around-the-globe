@@ -1,10 +1,12 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { Vector3 } from "three";
+import { SphereGeometry, Vector3 } from "three";
 import {
   advanceFlight,
+  computeBearing,
   createFlight,
   dissipateClouds,
+  latLonToVector,
   turnRate,
   updateBank,
 } from "../src/flight.ts";
@@ -95,4 +97,134 @@ test("tíz egymástól különálló felhő érintése helyi marad", () => {
     assert.equal(dissipateClouds(clouds, clouds[i].position, 0.02), true);
     assert.equal(clouds.filter((cloud) => !cloud.visible).length, i + 1);
   }
+});
+
+// --- KAN-25: haladási irány (bearing) ---
+
+const rad = (deg: number) => (deg * Math.PI) / 180;
+const TAU = Math.PI * 2;
+const angleDiff = (a: number, b: number) =>
+  Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const closeAngle = (actual: number, expected: number, epsilon = 1e-9) =>
+  assert.ok(
+    Math.abs(angleDiff(actual, expected)) < epsilon,
+    `${actual} != ${expected}`,
+  );
+// A latLonToVector() deriváltjai: helyi északi és keleti érintő egységvektor.
+const tangents = (lat: number, lon: number) => ({
+  north: new Vector3(
+    -Math.sin(lat) * Math.cos(lon),
+    Math.cos(lat),
+    Math.sin(lat) * Math.sin(lon),
+  ),
+  east: new Vector3(-Math.sin(lon), 0, -Math.cos(lon)),
+});
+const cardinals = (lat: number, lon: number): [Vector3, number][] => {
+  const { north, east } = tangents(lat, lon);
+  return [
+    [north, 0],
+    [east, Math.PI / 2],
+    [north.clone().negate(), Math.PI],
+    [east.clone().negate(), (3 * Math.PI) / 2],
+  ];
+};
+const expectCardinals = (lat: number, lon: number, epsilon = 1e-9) => {
+  const position = latLonToVector(lat, lon);
+  for (const [heading, expected] of cardinals(lat, lon)) {
+    const bearing = computeBearing(position, heading);
+    assert.ok(bearing >= 0 && bearing < TAU, `range ${bearing}`);
+    closeAngle(bearing, expected, epsilon);
+  }
+};
+
+test("AC7: +Y a textúra északja, lon +90° a −Z irány", () => {
+  near(latLonToVector(rad(90), 0), new Vector3(0, 1, 0), 1e-12);
+  near(latLonToVector(0, 0), new Vector3(1, 0, 0), 1e-12);
+  near(latLonToVector(0, rad(90)), new Vector3(0, 0, -1), 1e-12);
+  const sphere = new SphereGeometry(1, 64, 32);
+  const uv = sphere.getAttribute("uv");
+  const position = sphere.getAttribute("position");
+  const vertexWhere = (match: (u: number, v: number) => boolean) => {
+    for (let i = 0; i < uv.count; i++)
+      if (match(uv.getX(i), uv.getY(i)))
+        return new Vector3().fromBufferAttribute(position, i);
+    throw new Error("nincs ilyen csúcs");
+  };
+  const at = (u: number, v: number) =>
+    vertexWhere((x, y) => Math.abs(x - u) < 1e-9 && Math.abs(y - v) < 1e-9);
+  near(at(0.5, 0.5), latLonToVector(0, 0), 1e-9);
+  near(at(0.75, 0.5), latLonToVector(0, rad(90)), 1e-9);
+  near(
+    vertexWhere((_, v) => v === 1),
+    latLonToVector(rad(90), 0),
+    1e-9,
+  );
+});
+
+test("AC8: az Egyenlítőn a négy égtáj bearingje 0, π/2, π, 3π/2", () => {
+  expectCardinals(0, 0);
+  expectCardinals(0, rad(26));
+});
+
+test("AC9: mindkét féltekén, több hosszúságon helyes", () => {
+  for (const [lat, lon] of [
+    [60, 26],
+    [60, -120],
+    [-45, 26],
+    [-45, -120],
+  ])
+    expectCardinals(rad(lat), rad(lon));
+});
+
+test("AC10: pontosan a pólusokon a fallback-et adja, NaN nélkül", () => {
+  for (const pole of [new Vector3(0, 1, 0), new Vector3(0, -1, 0)]) {
+    const heading = new Vector3(1, 0, 0);
+    assert.equal(computeBearing(pole, heading, 1.23), 1.23);
+    assert.equal(computeBearing(pole, heading), 0);
+    assert.ok(Number.isFinite(computeBearing(pole, heading)));
+  }
+});
+
+test("AC11: 89,9999°-on a bearing véges és helyes", () => {
+  expectCardinals(rad(89.9999), rad(26), 1e-6);
+  expectCardinals(rad(-89.9999), rad(-120), 1e-6);
+});
+
+test("AC12: a computeBearing() nem módosítja a bemenetet", () => {
+  const position = latLonToVector(rad(30), rad(40));
+  const heading = tangents(rad(30), rad(40)).east;
+  const [p, h] = [position.clone(), heading.clone()];
+  computeBearing(position, heading, 2);
+  assert.ok(position.equals(p));
+  assert.ok(heading.equals(h));
+});
+
+test("AC13: jobbra fordulás növeli, balra csökkenti a bearinget", () => {
+  for (const [input, sign] of [
+    [controls(false, false, true), 1],
+    [controls(false, true, false), -1],
+  ] as const) {
+    const flight = createFlight(latLonToVector(0, 0), new Vector3(0, 1, 0));
+    const before = computeBearing(flight.position, flight.heading);
+    advanceFlight(flight, input, 0.05);
+    const after = computeBearing(flight.position, flight.heading);
+    assert.ok(angleDiff(after, before) * sign > 0, `${before} -> ${after}`);
+  }
+});
+
+test("latLonToVector egységvektort ad", () => {
+  assert.ok(Math.abs(latLonToVector(rad(33), rad(-71)).length() - 1) < 1e-12);
+});
+
+test("computeBearing nem érintősíkbeli headinget is kezel", () => {
+  const position = latLonToVector(0, 0);
+  const heading = new Vector3(0, 1, 0).addScaledVector(position, 0.01);
+  closeAngle(computeBearing(position, heading), 0);
+});
+
+test("computeBearing közel 2π-nél is [0, 2π) tartományban marad", () => {
+  const position = latLonToVector(0, 0);
+  const heading = new Vector3(0, 1, 0).applyAxisAngle(position, 1e-17);
+  const bearing = computeBearing(position, heading);
+  assert.ok(bearing >= 0 && bearing < TAU, `${bearing}`);
 });

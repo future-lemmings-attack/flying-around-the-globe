@@ -1,3 +1,4 @@
+echo "pre-commit: checking branch name..."
 branch=$(git symbolic-ref --quiet --short HEAD) || {
   echo "Commit blocked: unable to determine the current branch (detached HEAD or Git error)." >&2
   echo "Switch to a feature/<name> or bugfix/<name> branch." >&2
@@ -11,6 +12,7 @@ case "$branch" in
     exit 1
     ;;
   feature/?*|bugfix/?*)
+    echo "pre-commit: branch '$branch' is allowed."
     ;;
   *)
     echo "Commit blocked: invalid branch name '$branch'." >&2
@@ -19,12 +21,16 @@ case "$branch" in
     ;;
 esac
 
+echo "pre-commit: running lint-staged (lint and format staged files)..."
 npx lint-staged || {
   echo "Commit blocked: lint-staged checks failed." >&2
   exit 1
 }
 
+echo "pre-commit: running project lint (npm run lint)..."
 npm run lint || {
   echo "Commit blocked: lint failed. Fix the errors above and try again." >&2
   exit 1
 }
+
+echo "pre-commit: all checks passed."

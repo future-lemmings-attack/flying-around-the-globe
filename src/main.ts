@@ -3,9 +3,11 @@ import {
   advanceFlight,
   createFlight,
   dissipateClouds,
+  latLonToVector,
   updateBank,
 } from "./flight.ts";
 import type { Controls } from "./flight.ts";
+import { createCompass } from "./compass.ts";
 import { createTrail } from "./trail.ts";
 import "./style.css";
 
@@ -203,15 +205,14 @@ async function start() {
   );
   scene.add(earth);
 
-  const lat = THREE.MathUtils.degToRad(-30);
-  const lon = THREE.MathUtils.degToRad(26);
-  const position = new THREE.Vector3(
-    Math.cos(lat) * Math.cos(lon),
-    Math.sin(lat),
-    -Math.cos(lat) * Math.sin(lon),
+  const position = latLonToVector(
+    THREE.MathUtils.degToRad(-30),
+    THREE.MathUtils.degToRad(26),
   );
   const heading = new THREE.Vector3(0, 1, 0);
   const flight = createFlight(position, heading);
+  // Iránytű HUD: a számlap képkockánként a haladási irányhoz forog.
+  const compass = createCompass(requiredElement("#compass-rose"));
   const plane = makePlane();
   scene.add(plane);
   const trail = createTrail(scene);
@@ -263,6 +264,7 @@ async function start() {
       lastTime === undefined ? 0 : Math.min((time - lastTime) / 1000, 0.05);
     lastTime = time;
     advanceFlight(flight, controls, delta);
+    compass.update(flight, delta);
     plane.position
       .copy(flight.position)
       .multiplyScalar(RADIUS + ALTITUDE + 0.08);
