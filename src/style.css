@@ -44,7 +44,7 @@ canvas {
   bottom: var(--compass-offset);
   width: var(--compass-size);
   /* A magasságot a tok képének aránya adja (a viewBox-szal egyezik). */
-  aspect-ratio: 99.56 / 120.3;
+  aspect-ratio: 1;
   pointer-events: none;
   user-select: none;
 }
@@ -89,23 +89,6 @@ canvas {
 }
 #compass-rose #compass-north {
   fill: #ff4d4d;
-}
-#compass-needle-north .light {
-  fill: #ef3b36;
-}
-#compass-needle-north .dark {
-  fill: #b3201c;
-}
-#compass-needle-south .light {
-  fill: #ffffff;
-}
-#compass-needle-south .dark {
-  fill: #c3cad1;
-}
-#compass-rose .pivot {
-  fill: #dfe4e8;
-  stroke: #4a5157;
-  stroke-width: 0.5;
 }
 #compass-glass {
   fill: url("#compass-glass-light");

@@ -634,6 +634,48 @@ aria-hidden="true">`. Benne egy `#compass-rose` `<g>`, amely tartalmazza
   mellékégtájak, piros-fehér tű. A forgatás logikája nem változik.
 - AC: AC2, AC3, AC23, AC24, AC26 (módosult), AC28 (`e2e/compass.e2e.ts`).
 
+## 13. Vízszintes iránytűszalag (utólagos kérés) — kész
+
+- Fájlok: `src/compass.ts`, `src/main.ts` (elem-azonosító), `index.html`,
+  `src/style.css`, `docs/compass.md`, `tests/compass.test.ts`;
+  `public/compass-case.webp` törölve.
+- Változás: a kerek iránytű helyett vízszintes szalag, amely
+  `translateX(−bearing)`-gel csúszik az álló mutató alatt. A 7–9. és a 11–12.
+  task megjelenését váltja le; a szögszámítás és a simítás nem változik.
+- AC: AC2, AC6, AC16, AC18, AC19, AC23–AC26, AC28 (módosult).
+
+## 14. Elhelyezés felül, középen (utólagos kérés) — kész
+
+- Fájlok: `src/style.css`, `docs/compass.md`, `README.md`.
+- Változás: az iránytű a jobb alsó sarokból felülre, középre került.
+- AC: AC1, AC5 (módosult, `e2e/compass.e2e.ts`).
+
+## 15. Kerek iránytű középen repülővel (utólagos kérés) — kész
+
+- Fájlok: `public/compass-plane.webp` (új), `public/compass-case.webp`
+  (visszaállítva), `index.html`, `src/style.css`, `src/compass.ts`,
+  `docs/compass.md`, `e2e/compass.e2e.ts`.
+- Változás: a 13–14. task szalagja helyett visszatér a 12. task kerek, fekete
+  iránytűje a jobb alsó sarokba. A tű helyén álló, felfelé néző repülő van, a
+  számlap forog mögötte.
+- AC: AC26 (módosult); a 13–14. taskban módosult AC-k a 12. task szerintiek.
+
+## 16. A repülő a számlappal együtt forog (utólagos kérés) — kész
+
+- Fájlok: `index.html`, `src/compass.ts` (csak megjegyzés), `docs/compass.md`.
+- Változás: a `#compass-plane` a `#compass-rose` része lett, így az orra mindig
+  északra mutat. Ez a 15. task álló repülőjét váltja le.
+- AC: AC26 (módosult, `e2e/compass.e2e.ts`).
+
+## 17. Négyzetes műszerház (utólagos kérés) — kész
+
+- Fájlok: `public/compass-case.webp` (új kép), `index.html`, `src/style.css`,
+  `docs/compass.md`.
+- Változás: a kerek tok helyett négyzetes, csavaros műszerház. A vonalkák a
+  ház külső gyűrűjére, a fokszámok azon belülre kerültek. A forgatás nem
+  változik.
+- AC: AC2 (módosult), AC25 (`e2e/compass.e2e.ts`).
+
 ## Lefedettség
 
 | AC   | Task | Teszt                                                                   |
@@ -663,7 +705,7 @@ aria-hidden="true">`. Benne egy `#compass-rose` `<g>`, amely tartalmazza
 | AC23 | 7    | `e2e/compass.e2e.ts` › AC23                                             |
 | AC24 | 7    | `e2e/compass.e2e.ts` › AC24                                             |
 | AC25 | 8    | `e2e/compass.e2e.ts` › AC25                                             |
-| AC26 | 8    | `e2e/compass.e2e.ts` › AC26                                             |
+| AC26 | 16   | `e2e/compass.e2e.ts` › AC26                                             |
 | AC27 | 10   | `e2e/compass.e2e.ts` › AC27                                             |
 | AC28 | 12   | `e2e/compass.e2e.ts` › AC28                                             |
 

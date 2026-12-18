@@ -1,7 +1,7 @@
 /**
  * Iránytű-HUD (KAN-25): a repülő földrajzi haladási irányát mutató,
- * forgó számlap vezérlése. A tű a számlap része, a tok áll; ez a modul csak a
- * számlap (#compass-rose) forgatását számolja és írja.
+ * forgó számlap vezérlése. A középső repülő a számlap része, a tok áll; ez a
+ * modul csak a számlap (#compass-rose) forgatását számolja és írja.
  */
 import { computeBearing, type Flight } from "./flight.ts";
 
@@ -51,7 +51,8 @@ export function smoothAngle(
  * Létrehozza az iránytű vezérlőjét. Az update() a bearinget a
  * computeBearing()-gel számolja (a pólusokon az előző értéket tartja),
  * simítja, és a számlapot `rotate(−bearing)`-gel forgatja: felül így mindig a
- * haladási irány áll, a tű piros vége pedig északra mutat. Az első update() simítás nélkül áll be.
+ * haladási irány áll, a középső repülő orra pedig északra mutat. Az első
+ * update() simítás nélkül áll be.
  *
  * @param dial a forgatandó számlap eleme
  * @returns a képkockánként hívandó vezérlő

@@ -44,7 +44,7 @@ test("AC15: delta=0 helyben marad, 1 s alatt beér, egy képkocka nem lő túl",
   }
 });
 
-test("AC16: a számlap tetején a haladási irány égtája áll, a tű északra mutat", () => {
+test("AC16: a számlap tetején a haladási irány égtája áll", () => {
   // Egyenlítő, lon 0: észak +Y, kelet −Z.
   for (const [heading, expected] of [
     [new Vector3(0, 1, 0), 0], // N felül

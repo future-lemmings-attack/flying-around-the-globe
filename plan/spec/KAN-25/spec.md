@@ -104,12 +104,12 @@ A `Flight` típus és a meglévő függvények szignatúrája nem változik.
 
 - `#compass`: `position: fixed; right: 5.5vmin; bottom: 5.5vmin; width: 18vmin;
 pointer-events: none`. A magasság a tok képének arányából adódik.
-- Rögzített rész: a fémtok képe (`#compass-case`) és az üveg csillogása
+- Rögzített rész: a négyzetes, csavaros műszerház képe (`#compass-case`) és az üveg csillogása
   (`#compass-glass`).
 - Forgó rész (`#compass-rose`): a fekete számlap (beosztás 5°-onként,
-  fokszámok 20°-onként, `N`, `E`, `S`, `W`, mellékégtájak) és a piros-fehér tű. A piros vég mindig az
-  `N`-re, vagyis a földrajzi északra mutat; a haladási irány a számlap
-  tetején olvasható le.
+  fokszámok 20°-onként, `N`, `E`, `S`, `W`, mellékégtájak) és a közepén a zöld
+  repülő (`#compass-plane`). A repülő orra mindig az `N`-re, vagyis a
+  földrajzi északra mutat; a haladási irány a számlap tetején olvasható le.
 - A méret és a távolság CSS változóként hangolható. Az ablak rövidebb
   oldalához (vmin) igazodnak, ezért a böngésző nagyítása nem változtatja őket.
 
@@ -132,7 +132,7 @@ Megjelenés (Playwright smoke, `e2e/smoke.e2e.ts`):
 
 - **AC1:** Betöltés után a `#compass` látható. A jobb széle a viewport
   jobb szélétől, az alsó széle az aljától 5,5vmin-re (± 1 px) van.
-- **AC2:** A `#compass` 18vmin széles (± 1 px), a képarányát a tok képe adja.
+- **AC2:** A `#compass` 18vmin széles (± 1 px) és négyzetes, mint a tok képe.
 - **AC3:** A `#compass` négy égtájjelölése pontosan `N`, `E`, `S`, `W`.
 - **AC4:** A `#compass` és minden gyereke `pointer-events: none`. A
   `#compass` közepére küldött `elementFromPoint` nem a `#compass` valamelyik
@@ -147,8 +147,9 @@ Megjelenés (Playwright smoke, `e2e/smoke.e2e.ts`):
   fokszámok fehérek.
 - **AC25:** A tok képe (`compass-case.webp`) betöltődik, és a számlap forgása
   közben nem mozdul.
-- **AC26:** Nincs külön jelölő (`#compass-marker`). A tű piros fele elforgatott
-  állapotban is ugyanabba az irányba mutat a képernyőn, mint az `N`.
+- **AC26:** A tű helyén a repülő képe (`compass-plane.webp`) áll a számlap
+  közepén (± 1 px), a számlappal együtt forog, és az orra elforgatva is
+  ugyanabba az irányba mutat a képernyőn, mint az `N`.
 - **AC27:** 50%-os és 200%-os böngészőnagyításnál az iránytű fizikai mérete
   és helye megegyezik a 100%-ossal (± 2 képpont).
 - **AC28:** Az `NE`, `SE`, `SW`, `NW` felirat 45°, 135°, 225° és 315°-nál áll.
