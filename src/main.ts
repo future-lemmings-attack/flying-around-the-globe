@@ -10,6 +10,7 @@ import type { Controls } from "./flight.ts";
 import { createCompass } from "./compass.ts";
 import { createTrail } from "./trail.ts";
 import "./style.css";
+import { createClouds } from "./clouds.ts";
 
 const RADIUS = 10;
 const ALTITUDE = 0.14;
@@ -67,82 +68,6 @@ function makePlane() {
   box(0.075, 0.04, 0.13, dark, 0, 0.05, 0.1);
   group.scale.setScalar(0.4);
   return group;
-}
-
-function randomGenerator(seed: number) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-}
-
-function createClouds(scene: THREE.Scene, start: THREE.Vector3) {
-  const random = randomGenerator(34);
-  const clouds = [];
-  const geo = new THREE.IcosahedronGeometry(1, 1);
-  const material = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 1,
-  });
-  const count = 450;
-  const mesh = new THREE.InstancedMesh(geo, material, count);
-  const matrix = new THREE.Matrix4();
-  const quaternion = new THREE.Quaternion();
-  const scale = new THREE.Vector3();
-  const point = new THREE.Vector3();
-  const centers = [];
-  for (let i = 0; i < 75; i++) {
-    if (i < 5) {
-      const axis = new THREE.Vector3(
-        random() - 0.5,
-        random() - 0.5,
-        random() - 0.5,
-      ).normalize();
-      centers.push(
-        start
-          .clone()
-          .applyAxisAngle(axis, 0.04 + random() * 0.16)
-          .normalize(),
-      );
-    } else {
-      const y = random() * 2 - 1;
-      const theta = random() * Math.PI * 2;
-      const r = Math.sqrt(1 - y * y);
-      centers.push(
-        new THREE.Vector3(r * Math.cos(theta), y, r * Math.sin(theta)),
-      );
-    }
-  }
-  let index = 0;
-  for (const center of centers) {
-    const tangent = new THREE.Vector3().crossVectors(
-      center,
-      new THREE.Vector3(0, 1, 0),
-    );
-    if (tangent.lengthSq() < 0.001)
-      tangent.crossVectors(center, new THREE.Vector3(1, 0, 0));
-    tangent.normalize();
-    const bitangent = new THREE.Vector3()
-      .crossVectors(center, tangent)
-      .normalize();
-    for (let i = 0; i < 6; i++) {
-      const position = center
-        .clone()
-        .addScaledVector(tangent, (random() - 0.5) * 0.035)
-        .addScaledVector(bitangent, (random() - 0.5) * 0.035)
-        .normalize();
-      const size = 0.045 + random() * 0.055;
-      clouds.push({ position, visible: true, size });
-      point.copy(position).multiplyScalar(RADIUS + ALTITUDE);
-      scale.set(size * 1.25, size * 0.75, size * 1.25);
-      quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), position);
-      matrix.compose(point, quaternion, scale);
-      mesh.setMatrixAt(index++, matrix);
-    }
-  }
-  mesh.instanceMatrix.needsUpdate = true;
-  scene.add(mesh);
-  return { clouds, mesh };
 }
 
 async function start() {
@@ -216,13 +141,13 @@ async function start() {
   const plane = makePlane();
   scene.add(plane);
   const trail = createTrail(scene);
-  const { clouds, mesh: cloudMesh } = createClouds(scene, flight.position);
+  const cloudSystem = createClouds(scene, RADIUS, ALTITUDE);
+  const { clouds } = cloudSystem;
   const cameraPosition = new THREE.Vector3();
   const lookAt = new THREE.Vector3();
   const right = new THREE.Vector3();
   const basis = new THREE.Matrix4();
   const trailPosition = new THREE.Vector3();
-  const matrix = new THREE.Matrix4().makeScale(0, 0, 0);
   let firstFrame = true;
   let lastTime: number | undefined;
   let bank = 0;
@@ -275,13 +200,11 @@ async function start() {
     plane.rotateZ(-bank);
     trailPosition.copy(plane.position).addScaledVector(flight.heading, -0.13);
     trail.update(trailPosition, delta);
+    // Ütközésvizsgálat és a felhők meglökése.
+    dissipateClouds(clouds, flight.position, 0.025, flight.heading);
 
-    if (dissipateClouds(clouds, flight.position, 0.012)) {
-      clouds.forEach((cloud, index) => {
-        if (!cloud.visible) cloudMesh.setMatrixAt(index, matrix);
-      });
-      cloudMesh.instanceMatrix.needsUpdate = true;
-    }
+    // A felhők mozgásának és áttetszőségének frissítése.
+    cloudSystem.update(time / 1000, delta);
 
     cameraPosition.copy(flight.position).multiplyScalar(RADIUS + 3.2);
     const smoothing = firstFrame ? 1 : 1 - Math.exp(-5 * delta);

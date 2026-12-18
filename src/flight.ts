@@ -13,7 +13,10 @@ export interface Flight {
 
 export interface Cloud {
   position: Vector3;
+  velocity: Vector3;
   visible: boolean;
+  drifting: boolean;
+  opacity: number;
 }
 
 export function createFlight(position: Vector3, heading: Vector3): Flight {
@@ -122,14 +125,46 @@ export function dissipateClouds(
   clouds: Cloud[],
   position: Vector3,
   radius: number,
+  heading: Vector3,
 ): boolean {
   const threshold = Math.cos(radius);
   let changed = false;
+
   for (const cloud of clouds) {
-    if (cloud.visible && cloud.position.dot(position) >= threshold) {
-      cloud.visible = false;
-      changed = true;
+    if (
+      !cloud.visible ||
+      cloud.drifting ||
+      cloud.position.dot(position) < threshold
+    ) {
+      continue;
     }
+
+    // A felhő és a repülő közötti irány.
+    const away = cloud.position
+      .clone()
+      .addScaledVector(position, -cloud.position.dot(position));
+
+    if (away.lengthSq() > 0.000001) {
+      away.normalize();
+    }
+
+    // A repülő haladási irányával ellentétes lökés.
+    const backward = heading
+      .clone()
+      .negate()
+      .addScaledVector(cloud.position, heading.dot(cloud.position))
+      .normalize();
+
+    // A felhő hátrafelé és oldalra sodródik.
+    cloud.velocity
+      .copy(backward)
+      .addScaledVector(away, 0.5)
+      .normalize()
+      .multiplyScalar(0.5);
+
+    cloud.drifting = true;
+    changed = true;
   }
+
   return changed;
 }

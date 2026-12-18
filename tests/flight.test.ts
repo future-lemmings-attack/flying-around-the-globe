@@ -77,25 +77,42 @@ test("az A és D ellentétes irányba fordít", () => {
   assert.ok(right.heading.z < 0);
 });
 
-test("csak a repülőhöz közeli felhőrész oszlik fel", () => {
-  const clouds = [
-    { position: new Vector3(1, 0, 0), visible: true },
-    { position: new Vector3(0, 1, 0), visible: true },
-  ];
-  assert.equal(dissipateClouds(clouds, new Vector3(1, 0, 0), 0.02), true);
-  assert.equal(clouds[0].visible, false);
-  assert.equal(clouds[1].visible, true);
-  assert.equal(dissipateClouds(clouds, new Vector3(1, 0, 0), 0.02), false);
+test("csak a repülőhöz közeli felhőrész kezd sodródni", () => {
+  const clouds = [new Vector3(1, 0, 0), new Vector3(0, 1, 0)].map(
+    (position) => ({
+      position,
+      velocity: new Vector3(),
+      visible: true,
+      drifting: false,
+      opacity: 1,
+    }),
+  );
+  const position = new Vector3(1, 0, 0);
+  const heading = new Vector3(0, 1, 0);
+  assert.equal(dissipateClouds(clouds, position, 0.02, heading), true);
+  assert.equal(clouds[0].visible, true);
+  assert.equal(clouds[0].drifting, true);
+  near(clouds[0].velocity, new Vector3(0, -1.2, 0));
+  assert.equal(clouds[1].drifting, false);
+  assert.equal(dissipateClouds(clouds, position, 0.02, heading), false);
+  near(clouds[0].velocity, new Vector3(0, -1.2, 0));
 });
 
 test("tíz egymástól különálló felhő érintése helyi marad", () => {
   const clouds = Array.from({ length: 10 }, (_, i) => ({
     position: new Vector3(Math.cos(i * 0.1), Math.sin(i * 0.1), 0),
+    velocity: new Vector3(),
     visible: true,
+    drifting: false,
+    opacity: 1,
   }));
   for (let i = 0; i < clouds.length; i++) {
-    assert.equal(dissipateClouds(clouds, clouds[i].position, 0.02), true);
-    assert.equal(clouds.filter((cloud) => !cloud.visible).length, i + 1);
+    const heading = new Vector3(-Math.sin(i * 0.1), Math.cos(i * 0.1), 0);
+    assert.equal(
+      dissipateClouds(clouds, clouds[i].position, 0.02, heading),
+      true,
+    );
+    assert.equal(clouds.filter((cloud) => cloud.drifting).length, i + 1);
   }
 });
 
