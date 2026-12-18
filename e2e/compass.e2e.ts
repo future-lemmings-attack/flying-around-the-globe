@@ -41,14 +41,12 @@ test("AC2: a szélessége az ablak rövidebb oldalának 18%-a", async ({
   await ready(page);
   const box = await page.locator("#compass").boundingBox();
   expect(Math.abs(box!.width - 0.18 * 720)).toBeLessThanOrEqual(1);
-  expect(box!.width / box!.height).toBeCloseTo(102.4 / 132, 2);
+  expect(box!.width / box!.height).toBeCloseTo(99.56 / 120.3, 2);
 });
 
 test("AC3: pontosan az N, E, S, W jelölések", async ({ page }) => {
   await ready(page);
-  const labels = await page
-    .locator("#compass text:not(.degree)")
-    .allTextContents();
+  const labels = await page.locator("#compass text.cardinal").allTextContents();
   expect(labels.map((label) => label.trim()).sort()).toEqual([
     "E",
     "N",
@@ -57,7 +55,7 @@ test("AC3: pontosan az N, E, S, W jelölések", async ({ page }) => {
   ]);
 });
 
-test("AC23: fokszámok 30°-onként, a saját irányszögüknél", async ({ page }) => {
+test("AC23: fokszámok 20°-onként, a saját irányszögüknél", async ({ page }) => {
   await ready(page);
   // A szög a számlap közepéből mérve.
   const degrees = await page
@@ -75,14 +73,16 @@ test("AC23: fokszámok 30°-onként, a saját irányszögüknél", async ({ page
       }),
     );
   expect(degrees).toEqual(
-    [30, 60, 120, 150, 210, 240, 300, 330].map((angle) => ({
-      label: String(angle),
-      angle,
+    Array.from({ length: 18 }, (_, i) => ({
+      label: String(i * 20),
+      angle: i * 20,
     })),
   );
 });
 
-test("AC24: az N piros, a többi égtáj sötét", async ({ page }) => {
+test("AC24: az N piros, a többi égtáj zöld, a fokszámok fehérek", async ({
+  page,
+}) => {
   await ready(page);
   const fill = (selector: string) =>
     page
@@ -90,10 +90,13 @@ test("AC24: az N piros, a többi égtáj sötét", async ({ page }) => {
       .evaluateAll((elements) =>
         elements.map((element) => getComputedStyle(element).fill),
       );
-  expect(await fill("#compass-north")).toEqual(["rgb(198, 40, 40)"]);
+  expect(await fill("#compass-north")).toEqual(["rgb(255, 77, 77)"]);
   expect(await page.locator("#compass-north").textContent()).toBe("N");
-  expect(await fill("#compass text:not(.degree):not(#compass-north)")).toEqual(
-    Array(3).fill("rgb(43, 36, 24)"),
+  expect(await fill("#compass .cardinal:not(#compass-north)")).toEqual(
+    Array(3).fill("rgb(93, 240, 110)"),
+  );
+  expect(new Set(await fill("#compass .degree"))).toEqual(
+    new Set(["rgb(255, 255, 255)"]),
   );
 });
 
@@ -222,7 +225,7 @@ test("AC26: a tű piros fele elforgatva is az N felé mutat, külön jelölő ni
   });
   expect(result.needle).toBeCloseTo(result.north, 5);
   expect(Math.abs(result.needle)).toBeGreaterThan(0.4);
-  expect(result.fills).toContain("rgb(198, 40, 40)");
+  expect(result.fills).toContain("rgb(239, 59, 54)");
 });
 
 test("AC27: böngészőnagyításkor a mérete és a helye nem változik", async ({
@@ -249,4 +252,24 @@ test("AC27: böngészőnagyításkor a mérete és a helye nem változik", async
       expect(Math.abs(value - normal[i])).toBeLessThanOrEqual(2),
     );
   }
+});
+
+test("AC28: a mellékégtájak a saját irányszögüknél állnak", async ({
+  page,
+}) => {
+  await ready(page);
+  const labels = await page
+    .locator("#compass-rose text.intercardinal")
+    .evaluateAll((elements) =>
+      elements.map((element) => [
+        element.textContent,
+        element.getAttribute("transform"),
+      ]),
+    );
+  expect(labels).toEqual([
+    ["NE", "rotate(45)"],
+    ["SE", "rotate(135)"],
+    ["SW", "rotate(225)"],
+    ["NW", "rotate(315)"],
+  ]);
 });

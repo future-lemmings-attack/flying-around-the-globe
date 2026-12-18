@@ -626,6 +626,14 @@ aria-hidden="true">`. Benne egy `#compass-rose` `<g>`, amely tartalmazza
   északra mutat, külön jelölő nincs. Ez a 9. task működését váltja le.
 - AC: AC6, AC16, AC18, AC19, AC23, AC26 (módosult).
 
+## 12. Modern, fekete kivitel (utólagos kérés) — kész
+
+- Fájlok: `public/compass-case.webp` (új kép), `index.html`, `src/style.css`,
+  `docs/compass.md`.
+- Változás: fekete tok és számlap, fehér fokszámok 20°-onként, zöld égtájak,
+  mellékégtájak, piros-fehér tű. A forgatás logikája nem változik.
+- AC: AC2, AC3, AC23, AC24, AC26 (módosult), AC28 (`e2e/compass.e2e.ts`).
+
 ## Lefedettség
 
 | AC   | Task | Teszt                                                                   |
@@ -657,6 +665,7 @@ aria-hidden="true">`. Benne egy `#compass-rose` `<g>`, amely tartalmazza
 | AC25 | 8    | `e2e/compass.e2e.ts` › AC25                                             |
 | AC26 | 8    | `e2e/compass.e2e.ts` › AC26                                             |
 | AC27 | 10   | `e2e/compass.e2e.ts` › AC27                                             |
+| AC28 | 12   | `e2e/compass.e2e.ts` › AC28                                             |
 
 ## Graphify queries
 

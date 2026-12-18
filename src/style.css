@@ -39,13 +39,12 @@ canvas {
      iránytű a földgömbbel együtt az ablakhoz igazodik. */
   --compass-offset: 5.5vmin;
   --compass-size: 18vmin;
-  --compass-ink: #2b2418;
   position: fixed;
   right: var(--compass-offset);
   bottom: var(--compass-offset);
   width: var(--compass-size);
   /* A magasságot a tok képének aránya adja (a viewBox-szal egyezik). */
-  aspect-ratio: 102.4 / 132;
+  aspect-ratio: 99.56 / 120.3;
   pointer-events: none;
   user-select: none;
 }
@@ -58,56 +57,54 @@ canvas {
 }
 #compass-rose circle {
   fill: none;
-  stroke: var(--compass-ink);
+  stroke: white;
 }
 #compass-rose .tick-minor {
   stroke-width: 2;
-  stroke-dasharray: 0.6 4.4;
-  stroke-dashoffset: 0.3;
+  stroke-dasharray: 0.5 4.5;
+  /* A kör két osztás között kezdődik (rotate(2.5)), hogy a varrata ne essen
+     vonalkára. */
+  stroke-dashoffset: 2.75;
+  opacity: 0.75;
 }
 #compass-rose .tick-major {
   stroke-width: 3;
-  stroke-dasharray: 1.4 28.6;
-  stroke-dashoffset: 0.7;
-}
-#compass-rose .ring {
-  stroke-width: 0.4;
-  opacity: 0.6;
-}
-#compass-rose .star {
-  fill: var(--compass-ink);
-  opacity: 0.16;
+  stroke-dasharray: 1.1 18.9;
+  /* A kör keletről (90°) indul, az osztás viszont északtól 20°-onként van. */
+  stroke-dashoffset: 10.55;
 }
 #compass-rose text {
-  fill: var(--compass-ink);
+  fill: white;
   font:
-    700 9.5px Georgia,
-    "Times New Roman",
-    serif;
+    700 5px Arial,
+    Helvetica,
+    sans-serif;
   text-anchor: middle;
   dominant-baseline: central;
 }
 /* Az id + osztály kell, hogy a fenti "#compass-rose text" szabályt felülírja. */
-#compass-rose .degree {
-  font-size: 5.5px;
-  font-weight: 600;
+#compass-rose .cardinal {
+  fill: #5df06e;
+  font-size: 9.5px;
 }
-#compass-rose #compass-north,
+#compass-rose #compass-north {
+  fill: #ff4d4d;
+}
 #compass-needle-north .light {
-  fill: #c62828;
+  fill: #ef3b36;
 }
 #compass-needle-north .dark {
-  fill: #8e1b1b;
+  fill: #b3201c;
 }
 #compass-needle-south .light {
-  fill: #66707a;
+  fill: #ffffff;
 }
 #compass-needle-south .dark {
-  fill: #3a424a;
+  fill: #c3cad1;
 }
 #compass-rose .pivot {
-  fill: #c9a45c;
-  stroke: var(--compass-ink);
+  fill: #dfe4e8;
+  stroke: #4a5157;
   stroke-width: 0.5;
 }
 #compass-glass {

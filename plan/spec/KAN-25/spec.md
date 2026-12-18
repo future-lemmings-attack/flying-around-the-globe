@@ -106,8 +106,8 @@ A `Flight` típus és a meglévő függvények szignatúrája nem változik.
 pointer-events: none`. A magasság a tok képének arányából adódik.
 - Rögzített rész: a fémtok képe (`#compass-case`) és az üveg csillogása
   (`#compass-glass`).
-- Forgó rész (`#compass-rose`): a számlap (beosztás 5°-onként, fokszámok
-  30°-onként, `N`, `E`, `S`, `W`) és a piros-acél tű. A piros vég mindig az
+- Forgó rész (`#compass-rose`): a fekete számlap (beosztás 5°-onként,
+  fokszámok 20°-onként, `N`, `E`, `S`, `W`, mellékégtájak) és a piros-fehér tű. A piros vég mindig az
   `N`-re, vagyis a földrajzi északra mutat; a haladási irány a számlap
   tetején olvasható le.
 - A méret és a távolság CSS változóként hangolható. Az ablak rövidebb
@@ -141,16 +141,17 @@ Megjelenés (Playwright smoke, `e2e/smoke.e2e.ts`):
   továbbra is teljesül.
 - **AC6:** A tok (`#compass-case`) bounding boxa nem változik, miközben a D
   lenyomva van és a `#compass-rose` transzformációja változik.
-- **AC23:** A skálán 30°-onként fokszám áll (30, 60, 120, 150, 210, 240, 300,
-  330), mindegyik a saját irányszögénél, északtól óramutató szerint. A 0, 90,
-  180 és 270 helyén az égtáj betűje van.
-- **AC24:** Az `N` piros (`#c62828`), a többi égtáj sötét (`#2b2418`).
+- **AC23:** A skálán 0-tól 340-ig 20°-onként fokszám áll, mindegyik a saját
+  irányszögénél, északtól óramutató szerint.
+- **AC24:** Az `N` piros (`#ff4d4d`), az `E`, `S`, `W` zöld (`#5df06e`), a
+  fokszámok fehérek.
 - **AC25:** A tok képe (`compass-case.webp`) betöltődik, és a számlap forgása
   közben nem mozdul.
 - **AC26:** Nincs külön jelölő (`#compass-marker`). A tű piros fele elforgatott
   állapotban is ugyanabba az irányba mutat a képernyőn, mint az `N`.
 - **AC27:** 50%-os és 200%-os böngészőnagyításnál az iránytű fizikai mérete
   és helye megegyezik a 100%-ossal (± 2 képpont).
+- **AC28:** Az `NE`, `SE`, `SW`, `NW` felirat 45°, 135°, 225° és 315°-nál áll.
 
 Szögszámítás (Vitest, `tests/flight.test.ts`):
 

@@ -14,7 +14,7 @@ screen, and the heading is read at the top of the dial.
 | File                                                                   | Role                                                                                                          |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `index.html`                                                           | `#compass` SVG: `#compass-case` (fixed), `#compass-rose` (dial and needle, rotates), `#compass-glass` (fixed) |
-| `public/compass-case.webp`                                             | image of the empty metal case, transparent background                                                         |
+| `public/compass-case.webp`                                             | image of the empty dark metal case, transparent background                                                    |
 | `src/style.css`                                                        | position, size, `pointer-events`, appearance                                                                  |
 | `src/flight.ts`                                                        | `latLonToVector()`, `computeBearing()`, `POLE_EPSILON`                                                        |
 | `src/compass.ts`                                                       | `smoothAngle()`, `createCompass()`                                                                            |
@@ -84,24 +84,26 @@ CSS `transition` to `#compass-rose`; the smoothing is done in JS.
 - Layers, bottom to top: case image, rotating dial with the needle, glass
   highlight. Only `#compass-rose` moves.
 - Geometry: the viewBox origin (0,0) is the centre of the dial and 1 unit is
-  5 pixels of the case image. The dial of the case has a radius of 40 units.
+  6.75 pixels of the case image. The dial of the case has a radius of 40 units.
   If the image is replaced, its dial must stay centred on (0,0): adjust the
   `x`, `y`, `width` and `height` of `#compass-case`, the `viewBox` and the
   `aspect-ratio` in the CSS together.
 - The needle is part of the dial: the red half (`#compass-needle-north`)
-  always points to `N`, the steel half (`#compass-needle-south`) to `S`.
+  always points to `N`, the white half (`#compass-needle-south`) to `S`.
 - The tick marks are dashed circles with `pathLength="360"`, so the dash
-  lengths are in degrees: a minor tick every 5°, a major one every 30°.
+  lengths are in degrees: a minor tick every 5°, a major one every 20°.
 - `pointer-events: none` on `#compass` and all its descendants: mouse events
   reach the canvas.
 - `#compass-rose` rotates around the viewBox origin
   (`transform-origin: 0 0`), which is the centre of the dial.
-- Degree numbers (`.degree`) sit on the ring every 30°, clockwise from north.
-  The cardinal letters take the place of 0, 90, 180 and 270. Each label is
+- Degree numbers (`.degree`) sit on the ring every 20° (0 to 340), clockwise from
+  north. The cardinal letters (`.cardinal`) and `NE`, `SE`, `SW`, `NW`
+  (`.intercardinal`) are on an inner ring. Each label is
   turned by its own bearing (`transform="rotate(<bearing>)"`), so it is upright
   when it is at the top of the dial.
-- Colours: `N` and the north half of the needle are red (`#c62828`), the other
-  labels are dark ink (`--compass-ink`).
+- Colours on the dark dial: `N` is red (`#ff4d4d`), `E`, `S`, `W` are green
+  (`#5df06e`), everything else is white. The needle is red (north) and white
+  (south).
 - The cardinal labels are always English (`N`, `E`, `S`, `W`), regardless of the page
   language.
 
@@ -114,6 +116,6 @@ CSS `transition` to `#compass-rose`; the smoothing is done in JS.
   `{ style }` element; there is no jsdom.
 - `tests/compass-alloc.test.ts` (AC21): `update()` allocates no new
   `Vector3`.
-- `e2e/compass.e2e.ts` (AC1–AC6, AC19, AC21, AC23–AC27): position, size,
+- `e2e/compass.e2e.ts` (AC1–AC6, AC19, AC21, AC23–AC28): position, size,
   labels, degree numbers, colours, case image, needle,
   `pointer-events`, resizing, dial rotation on D, fixed case.
