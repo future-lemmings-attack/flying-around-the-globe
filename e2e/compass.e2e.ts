@@ -45,13 +45,58 @@ test("AC2: legfeljebb ~100 × 100 px", async ({ page }) => {
 
 test("AC3: pontosan az N, E, S, W jelölések", async ({ page }) => {
   await ready(page);
-  const labels = await page.locator("#compass text").allTextContents();
+  const labels = await page
+    .locator("#compass text:not(.degree)")
+    .allTextContents();
   expect(labels.map((label) => label.trim()).sort()).toEqual([
     "E",
     "N",
     "S",
     "W",
   ]);
+});
+
+test("AC23: fokszámok 30°-onként, a saját irányszögüknél", async ({ page }) => {
+  await ready(page);
+  // A szög a skála saját koordinátáiban mérve, így a forgástól független.
+  const degrees = await page
+    .locator("#compass-rose text.degree")
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const text = element as SVGTextElement;
+        const matrix = text.transform.baseVal.consolidate()!.matrix;
+        const y = Number(text.getAttribute("y"));
+        const angle = Math.atan2(matrix.c * y, -matrix.d * y);
+        return {
+          label: text.textContent,
+          angle: Math.round((angle * 180) / Math.PI + 360) % 360,
+        };
+      }),
+    );
+  expect(degrees).toEqual(
+    [30, 60, 120, 150, 210, 240, 300, 330].map((angle) => ({
+      label: String(angle),
+      angle,
+    })),
+  );
+});
+
+test("AC24: az N piros, a többi égtáj fehér, a jelölő sárga", async ({
+  page,
+}) => {
+  await ready(page);
+  const fill = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll((elements) =>
+        elements.map((element) => getComputedStyle(element).fill),
+      );
+  expect(await fill("#compass-north")).toEqual(["rgb(255, 82, 82)"]);
+  expect(await page.locator("#compass-north").textContent()).toBe("N");
+  expect(await fill("#compass text:not(.degree):not(#compass-north)")).toEqual(
+    Array(3).fill("rgb(255, 255, 255)"),
+  );
+  expect(await fill("#compass-marker")).toEqual(["rgb(255, 179, 71)"]);
 });
 
 test("AC4: nem fogja el az egérműveleteket", async ({ page }) => {

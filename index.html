@@ -11,10 +11,19 @@
     <svg id="compass" viewBox="-50 -50 100 100" aria-hidden="true">
       <g id="compass-rose">
         <circle r="46" />
-        <text x="0" y="-27">N</text>
+        <text id="compass-north" x="0" y="-27">N</text>
         <text x="29" y="0">E</text>
         <text x="0" y="27">S</text>
         <text x="-29" y="0">W</text>
+        <!-- Irányszögek 30°-onként; a 0/90/180/270 helyén az égtáj áll. -->
+        <text class="degree" y="-34" transform="rotate(30)">30</text>
+        <text class="degree" y="-34" transform="rotate(60)">60</text>
+        <text class="degree" y="-34" transform="rotate(120)">120</text>
+        <text class="degree" y="-34" transform="rotate(150)">150</text>
+        <text class="degree" y="-34" transform="rotate(210)">210</text>
+        <text class="degree" y="-34" transform="rotate(240)">240</text>
+        <text class="degree" y="-34" transform="rotate(300)">300</text>
+        <text class="degree" y="-34" transform="rotate(330)">330</text>
       </g>
       <polygon id="compass-marker" points="-6,-49 6,-49 0,-39" />
     </svg>

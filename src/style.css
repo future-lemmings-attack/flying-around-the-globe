@@ -67,6 +67,14 @@ canvas {
   text-anchor: middle;
   dominant-baseline: central;
 }
+/* Az id + osztály kell, hogy a fenti "#compass-rose text" szabályt felülírja. */
+#compass-rose .degree {
+  font-size: 8px;
+  font-weight: 500;
+}
+#compass-rose #compass-north {
+  fill: #ff5252;
+}
 #compass-marker {
   fill: #ffb347;
 }

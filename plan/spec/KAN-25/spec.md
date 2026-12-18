@@ -9,7 +9,7 @@ billenés működése megváltozna.
 
 ## Kizárások
 
-- Fokbeosztás, numerikus irányszög, egyéb HUD elemek.
+- Az aktuális irányszög külön számkijelzése, egyéb HUD elemek.
 - A kamera, a repülési mechanika (`advanceFlight()`, `turnRate()`) és a
   billenés (`updateBank()`) bármilyen módosítása. A képernyő teteje
   továbbra is a haladási irány, nem az észak.
@@ -133,7 +133,7 @@ Megjelenés (Playwright smoke, `e2e/smoke.e2e.ts`):
   jobb szélétől, az alsó széle az aljától 50 ± 5 px-re van.
 - **AC2:** A `#compass` bounding boxa legfeljebb 100 × 100 px (+ 2 px
   tűrés).
-- **AC3:** A `#compass` négy szöveges eleme pontosan `N`, `E`, `S`, `W`.
+- **AC3:** A `#compass` négy égtájjelölése pontosan `N`, `E`, `S`, `W`.
 - **AC4:** A `#compass` és minden gyereke `pointer-events: none`. A
   `#compass` közepére küldött `elementFromPoint` nem a `#compass` valamelyik
   elemét adja vissza.
@@ -141,6 +141,11 @@ Megjelenés (Playwright smoke, `e2e/smoke.e2e.ts`):
   továbbra is teljesül.
 - **AC6:** A `#compass-marker` bounding boxa nem változik, miközben a D
   lenyomva van és a `#compass-rose` transzformációja változik.
+- **AC23:** A skálán 30°-onként fokszám áll (30, 60, 120, 150, 210, 240, 300,
+  330), mindegyik a saját irányszögénél, északtól óramutató szerint. A 0, 90,
+  180 és 270 helyén az égtáj betűje van.
+- **AC24:** Az `N` piros (`#ff5252`), a többi égtáj fehér, a
+  `#compass-marker` sárga (`#ffb347`).
 
 Szögszámítás (Vitest, `tests/flight.test.ts`):
 

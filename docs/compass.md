@@ -79,7 +79,14 @@ CSS `transition` to `#compass-rose`; the smoothing is done in JS.
 - `#compass-rose` rotates around its own centre (`transform-box: fill-box;
 transform-origin: center`). Do not use `view-box` with `50% 50%`: that
   measures from the viewBox (0,0) point, i.e. the SVG's bottom-right corner.
-- The labels are always English (`N`, `E`, `S`, `W`), regardless of the page
+- Degree numbers (`.degree`) sit on the ring every 30°, clockwise from north.
+  The cardinal letters take the place of 0, 90, 180 and 270. Each number is
+  placed with `transform="rotate(<bearing>)"`, so it is upright when it is
+  under the marker. They are static markup inside `#compass-rose` and rotate
+  with it; no JS is involved.
+- Colours: `N` (`#compass-north`) is red (`#ff5252`), the other labels are
+  white, the marker is yellow (`#ffb347`).
+- The cardinal labels are always English (`N`, `E`, `S`, `W`), regardless of the page
   language.
 
 ## Tests
@@ -91,5 +98,6 @@ transform-origin: center`). Do not use `view-box` with `50% 50%`: that
   `{ style }` element; there is no jsdom.
 - `tests/compass-alloc.test.ts` (AC21): `update()` allocates no new
   `Vector3`.
-- `e2e/compass.e2e.ts` (AC1–AC6, AC19, AC21): position, size, labels,
+- `e2e/compass.e2e.ts` (AC1–AC6, AC19, AC21, AC23, AC24): position, size,
+  labels, degree numbers, colours,
   `pointer-events`, resizing, rotation on D, fixed marker.

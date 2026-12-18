@@ -588,6 +588,12 @@ aria-hidden="true">`. Benne egy `#compass-rose` `<g>`, amely tartalmazza
   `npm run typecheck`, `npm test`, `npm run test:coverage`,
   `npm run test:smoke`, `npm run build`.
 
+## 7. Fokszámok és színek (utólagos kérés) — kész
+
+- Fájlok: `index.html`, `src/style.css`, `docs/compass.md`.
+- Változás: fokszámok 30°-onként a forgó skálán, piros `N`, sárga jelölő.
+- AC: AC23, AC24 (`e2e/compass.e2e.ts`). Az AC3 teszt csak az égtájakat nézi.
+
 ## Lefedettség
 
 | AC   | Task | Teszt                                                                   |
@@ -614,6 +620,8 @@ aria-hidden="true">`. Benne egy `#compass-rose` `<g>`, amely tartalmazza
 | AC20 | 5, 6 | meglévő `tests/*.test.ts` + `e2e/smoke.e2e.ts` változatlanul zöld; diff |
 | AC21 | 3, 5 | `tests/compass.test.ts` › AC21; `tests/compass-alloc.test.ts`; e2e AC21 |
 | AC22 | 6    | `tests/compass.test.ts` › AC22; `npm run lint/format:check/typecheck`   |
+| AC23 | 7    | `e2e/compass.e2e.ts` › AC23                                             |
+| AC24 | 7    | `e2e/compass.e2e.ts` › AC24                                             |
 
 ## Graphify queries
 
