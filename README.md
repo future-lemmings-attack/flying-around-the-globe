@@ -29,7 +29,8 @@ npm run dev
 Open the address shown in the terminal. The plane circles on its own; **W**
 switches to straight flight, **A** and **D** turn left and right. The compass
 in the bottom-right corner shows the direction of travel relative to
-geographic north (see [Compass HUD](docs/compass.md)).
+geographic north (see [Compass HUD](docs/compass.md)). Clouds that the plane touches
+drift away and disappear (see [Clouds](docs/clouds.md)).
 
 ## Checks
 
