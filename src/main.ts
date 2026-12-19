@@ -141,7 +141,7 @@ async function start() {
   const plane = makePlane();
   scene.add(plane);
   const trail = createTrail(scene);
-  const cloudSystem = createClouds(scene, RADIUS, ALTITUDE);
+  const cloudSystem = createClouds(scene, RADIUS, ALTITUDE, flight.position);
   const { clouds } = cloudSystem;
   const cameraPosition = new THREE.Vector3();
   const lookAt = new THREE.Vector3();
@@ -204,7 +204,7 @@ async function start() {
     dissipateClouds(clouds, flight.position, 0.025, flight.heading);
 
     // A felhők mozgásának és áttetszőségének frissítése.
-    cloudSystem.update(time / 1000, delta);
+    cloudSystem.update(time / 1000, delta, flight.position);
 
     cameraPosition.copy(flight.position).multiplyScalar(RADIUS + 3.2);
     const smoothing = firstFrame ? 1 : 1 - Math.exp(-5 * delta);

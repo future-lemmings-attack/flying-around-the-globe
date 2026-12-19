@@ -1,8 +1,10 @@
 # Clouds
 
-Groups of small clouds float just above the globe and slowly drift around it.
+Groups of small clouds float just above the globe and slowly drift around it. They
+exist only in a region around the middle of the screen: in flight, the groups left
+behind come back ahead of the plane.
 When the plane flies into a cloud, that cloud breaks away from its group, drifts
-off, fades out and is removed. New groups appear elsewhere to replace the
+off, fades out and is removed. New groups appear nearby to replace the
 removed clouds.
 
 ## Files
@@ -18,7 +20,7 @@ removed clouds.
 
 | State    | `visible` | `drifting` | What happens                                                         |
 | -------- | --------- | ---------- | -------------------------------------------------------------------- |
-| Grouped  | `true`    | `false`    | moves with its group, opacity 1                                      |
+| Grouped  | `true`    | `false`    | moves with its group; opacity 1, or fading in when new               |
 | Drifting | `true`    | `true`     | detached from the group, moves on its own, slows down and fades out  |
 | Removed  | `false`   | `true`     | mesh removed from the scene, material disposed, skipped from then on |
 
@@ -31,17 +33,20 @@ second this takes about 1.2 s.
 On every frame, after the plane has moved, the animation loop calls:
 
 1. `dissipateClouds(clouds, flight.position, 0.025, flight.heading)`;
-2. `cloudSystem.update(time / 1000, delta)`, with both values in seconds.
+2. `cloudSystem.update(time / 1000, delta, flight.position)`, with the times in
+   seconds. The camera stays above the plane, so `flight.position` is the middle of
+   the screen.
 
 A cloud that is hit therefore starts moving in the same frame.
 
-`createClouds(scene, radius, altitude)` adds its root group to the scene and
+`createClouds(scene, radius, altitude, center)` adds its root group to the scene and
 returns a `CloudSystem`:
 
 - `clouds`: the logical state of every cloud, shared with `dissipateClouds()`;
 - `mesh`: the root `THREE.Group`, which holds the cloud groups and the detached
   clouds;
-- `update(time, delta)`: advances everything by one frame.
+- `update(time, delta, center?)`: advances everything by one frame. Without
+  `center` the region stays where it is.
 
 `Cloud.position` is a unit vector from the centre of the globe. Mesh positions
 are in world units, at a distance of `radius + altitude`. `Cloud.velocity` is in
@@ -53,9 +58,9 @@ only one of them.
 
 ## Initial layout
 
-- 120 groups are spread evenly over the globe on a golden-angle spiral, which
-  is then turned by a random rotation.
-- Each group has 18 to 28 clouds. With the current seed this gives 2775 clouds.
+- 11 groups are spread evenly over the region on a golden-angle spiral, turned by a
+  random angle.
+- Each group has 18 to 28 clouds. With the current seed this gives 240 clouds.
 - Clouds are scattered around the group centre, denser towards the middle and
   at most 0.54 units away.
 - Clouds in a group keep a minimum distance of 0.045 units. Each one gets 30
@@ -64,6 +69,24 @@ only one of them.
 Random values come from `randomGenerator(34)`, a generator with a fixed seed, so
 the initial layout is the same on every page load. Adding or removing a
 `random()` call changes every value after it, and so the whole layout.
+
+## The region around the camera
+
+All distances are angles at the centre of the globe, measured from the middle of
+the screen. The corner of a 16:9 screen is at about 0.24 rad, that of a 32:9
+screen at about 0.43 rad.
+
+| Constant           | Value        | Meaning                                      |
+| ------------------ | ------------ | -------------------------------------------- |
+| `RESPAWN_DISTANCE` | 0.06–0.2 rad | where groups replacing removed clouds appear |
+| `REGION_ENTRY`     | 0.5–0.58 rad | where groups that left the region come back  |
+| `REGION_EXIT`      | 0.66 rad     | beyond this, a group leaves the region       |
+
+`recycleGroups()` moves each group that left the region, with its remaining clouds,
+to the opposite side, which is ahead of the plane in flight. Both edges are off
+screen, so nobody sees a group jump. If you change the camera height or field of
+view, keep `REGION_ENTRY` outside the corner of the screen. Empty groups that leave
+the region are deleted.
 
 ## Drift
 
@@ -94,11 +117,10 @@ While drifting, the velocity is kept tangent to the globe and decays by
 
 Every removed cloud increases a counter. When it reaches
 `CLOUD_RESPAWN_THRESHOLD` (23, the average group size), 23 is subtracted and one
-new group of 18 to 28 clouds is created in a random direction. The number of
+new group of 18 to 28 clouds is created in view, near the middle of the screen. The number of
 visible clouds therefore stays roughly constant.
 
-- The new group appears at full opacity, without a fade-in, and its place does
-  not depend on the plane, so it can appear in view.
+- The new group fades in over 4 s (`APPEAR_SECONDS`).
 - Removed clouds stay in `clouds` and `cloudMeshes` as invisible entries. Both
   arrays grow slowly during a long session.
 
@@ -120,17 +142,27 @@ each other off.
 ## Performance
 
 All clouds share one geometry, but each has its own `ShaderMaterial` and is a
-separate draw call. The noise is also calculated per pixel. With software
-rendering on two CPU cores at 1280×720, the app ran at about 7 fps with clouds
-and 16 fps without them (measured on 2026-12-19). This does not predict the
-speed on a GPU, but it is why the browser tests wait up to 20 s in
+separate draw call. The noise is also calculated per pixel.
+
+Before clouds were limited to the region, they covered the whole globe, and those
+on its far side were also sent to the GPU. Measured on 2026-12-19 in flight:
+
+|                                 | Whole globe  | Region only  |
+| ------------------------------- | ------------ | ------------ |
+| Clouds                          | 2775         | 240          |
+| Clouds drawn per frame, average | about 1100   | about 60     |
+| CPU time per frame for clouds   | about 1.5 ms | about 0.1 ms |
+| Software rendering, 2 CPU cores | about 3 fps  | 5–12 fps     |
+
+The last row does not predict the speed on a GPU. It varies with the number of
+clouds on the screen, and it is why the browser tests wait up to 20 s in
 `playwright.config.ts`.
 
 ## Tuning
 
 | Constant                                       | Value  | Effect                                |
 | ---------------------------------------------- | ------ | ------------------------------------- |
-| `CLOUD_GROUP_COUNT`                            | 120    | number of groups at the start         |
+| `CLOUD_GROUP_COUNT`                            | 11     | number of groups at the start         |
 | `MIN_CLOUDS_PER_GROUP`, `MAX_CLOUDS_PER_GROUP` | 18, 28 | clouds per group                      |
 | `CLOUD_DRIFT_SPEED`                            | 0.005  | rotation of the groups in rad/s       |
 | `CLOUD_RESPAWN_THRESHOLD`                      | 23     | removed clouds needed for a new group |
@@ -143,7 +175,7 @@ Otherwise the number of clouds will slowly grow or shrink.
 - `tests/cloud-shape.acceptance.test.ts`: grouping, matching logical and drawn
   positions, drifting, fading and removal.
 - `tests/clouds.test.ts`: respawn after exactly 23 removed clouds, no free place
-  in a group, a new group at the pole.
+  in a group, a new group at the pole, fade-in, the region around the camera.
 - `tests/flight.test.ts`: contact detection and the direction of the push.
 - `e2e/cloud-shape.e2e.ts`: the drawn WebGL image of a cloud fades and
   disappears.

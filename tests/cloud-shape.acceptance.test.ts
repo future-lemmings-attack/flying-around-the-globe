@@ -6,7 +6,7 @@ import { dissipateClouds } from "../src/flight.ts";
 
 test("a felhők csoportokban jelennek meg, frissítés után a logikai és renderelt irány egyezik", () => {
   const scene = new Scene();
-  const system = createClouds(scene, 10, 0.14);
+  const system = createClouds(scene, 10, 0.14, new Vector3(1, 0, 0));
 
   assert.ok(scene.children.includes(system.mesh));
   assert.ok(system.clouds.length > 0);
@@ -34,7 +34,7 @@ test("a felhők csoportokban jelennek meg, frissítés után a logikai és rende
 });
 
 test("a repülő érintése után a felhő sodródik, elhalványul és eltűnik", () => {
-  const system = createClouds(new Scene(), 10, 0.14);
+  const system = createClouds(new Scene(), 10, 0.14, new Vector3(1, 0, 0));
   const cloud = system.clouds[0];
   const group = system.mesh.children[0];
   assert.ok(group instanceof Group);

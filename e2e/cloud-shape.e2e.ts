@@ -19,7 +19,7 @@ test("a sodródó felhő tényleges WebGL-képe elhalványul és eltűnik", asyn
     const { dissipateClouds } = await import(flightPath);
 
     const scene = new THREE.Scene();
-    const system = createClouds(scene, 10, 0.14);
+    const system = createClouds(scene, 10, 0.14, new THREE.Vector3(1, 0, 0));
     const cloud = system.clouds[0];
     for (let i = 1; i < system.mesh.children.length; i++) {
       system.mesh.children[i].visible = false;

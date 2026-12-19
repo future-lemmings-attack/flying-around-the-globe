@@ -1,11 +1,23 @@
 import * as THREE from "three";
 import type { Cloud } from "./flight.ts";
 
-const CLOUD_GROUP_COUNT = 120;
+const CLOUD_GROUP_COUNT = 11;
 const MIN_CLOUDS_PER_GROUP = 18;
 const MAX_CLOUDS_PER_GROUP = 28;
 const CLOUD_DRIFT_SPEED = 0.005;
 const CLOUD_RESPAWN_THRESHOLD = 23;
+
+/** Ennyi másodperc alatt úszik be egy pótlásként megjelenő csoport. */
+const APPEAR_SECONDS = 4;
+
+// A felhők csak a kép közepe körül léteznek. Szögtávolságok onnan mérve (rad);
+// 16:9-es képernyőn a sarok kb. 0,24, 32:9-esen kb. 0,43 radiánra van.
+/** Ennél messzebb kerülve egy csoport a terület túloldalára kerül át. */
+const REGION_EXIT = 0.66;
+/** Ebben a sávban, a képernyőn kívül lépnek be az áthelyezett csoportok. */
+const REGION_ENTRY = { min: 0.5, max: 0.58 };
+/** Itt, a képernyőn jelennek meg az eltűnt felhőket pótló új csoportok. */
+const RESPAWN_DISTANCE = { min: 0.06, max: 0.2 };
 
 const vertexShader = `
   varying vec2 vUv;
@@ -142,13 +154,24 @@ function randomGenerator(seed: number) {
 export interface CloudSystem {
   clouds: Cloud[];
   mesh: THREE.Group;
-  update: (time: number, delta: number) => void;
+  update: (time: number, delta: number, center?: THREE.Vector3) => void;
 }
 
+/**
+ * Létrehozza a felhőrendszert a kép közepe körül, és a jelenethez adja.
+ *
+ * @param scene a jelenet
+ * @param radius a Föld sugara világegységben
+ * @param altitude a felhők magassága a felszín felett
+ * @param center a kép közepének kezdeti iránya a gömb közepétől
+ * @returns a felhők állapota, a gyökércsoport és a képkockánkénti `update()`,
+ *   amelynek a kép közepének aktuális irányát kell átadni
+ */
 export function createClouds(
   scene: THREE.Scene,
   radius: number,
   altitude: number,
+  center: THREE.Vector3,
 ): CloudSystem {
   const random = randomGenerator(34);
 
@@ -168,16 +191,38 @@ export function createClouds(
 
   let deletedCloudCount = 0;
 
-  const distributionRotation = new THREE.Quaternion().setFromEuler(
-    new THREE.Euler(
-      random() * Math.PI * 2,
-      random() * Math.PI * 2,
-      random() * Math.PI * 2,
-    ),
-  );
+  /** A kép közepének iránya; e körül vannak a felhők. */
+  const view = center.clone().normalize();
+  const between = ({ min, max }: { min: number; max: number }) =>
+    min + random() * (max - min);
 
-  // Egy teljes felhőcsoport létrehozása.
-  function createCloudGroup(groupDirection: THREE.Vector3) {
+  /**
+   * A kép közepétől adott távolságra és irányban lévő pont.
+   *
+   * @param distance szögtávolság radiánban
+   * @param bearing irány radiánban, a `bearingOf()`-fal azonos rendszerben
+   * @returns új egységvektor
+   */
+  function aroundView(distance: number, bearing: number): THREE.Vector3 {
+    return new THREE.Vector3(
+      Math.sin(distance) * Math.cos(bearing),
+      Math.sin(distance) * Math.sin(bearing),
+      Math.cos(distance),
+    ).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(normal, view));
+  }
+
+  /** Egy hely iránya a kép közepéből nézve, radiánban. */
+  function bearingOf(position: THREE.Vector3): number {
+    const local = position
+      .clone()
+      .applyQuaternion(
+        new THREE.Quaternion().setFromUnitVectors(normal, view).invert(),
+      );
+    return Math.atan2(local.y, local.x);
+  }
+
+  // Egy teljes felhőcsoport létrehozása a megadott kezdeti átlátszatlansággal.
+  function createCloudGroup(groupDirection: THREE.Vector3, opacity = 1) {
     const cloudGroup = new THREE.Group();
 
     // A csoport középpontja a gömb felszínére kerül.
@@ -262,7 +307,7 @@ export function createClouds(
         uniforms: {
           uTime: { value: random() * 100 },
           uSeed: { value: random() * 100 },
-          uOpacity: { value: 1.0 },
+          uOpacity: { value: opacity },
         },
         transparent: true,
         depthWrite: false,
@@ -290,39 +335,51 @@ export function createClouds(
         velocity: new THREE.Vector3(),
         visible: true,
         drifting: false,
-        opacity: 1,
+        opacity,
       });
     }
   }
 
-  // A kezdeti 120 felhőcsoport létrehozása.
+  // A kezdeti csoportok egyenletesen, spirálban töltik ki a területet.
+  const layoutBearing = random() * Math.PI * 2;
   for (let groupIndex = 0; groupIndex < CLOUD_GROUP_COUNT; groupIndex++) {
-    const y = 1 - 2 * ((groupIndex + 0.5) / CLOUD_GROUP_COUNT);
-    const horizontalRadius = Math.sqrt(1 - y * y);
-    const theta = goldenAngle * groupIndex;
-
-    const groupDirection = new THREE.Vector3(
-      horizontalRadius * Math.cos(theta),
-      y,
-      horizontalRadius * Math.sin(theta),
-    )
-      .applyQuaternion(distributionRotation)
-      .normalize();
-
-    createCloudGroup(groupDirection);
+    const share = (groupIndex + 0.5) / CLOUD_GROUP_COUNT;
+    createCloudGroup(
+      aroundView(
+        Math.acos(1 - share * (1 - Math.cos(REGION_ENTRY.max))),
+        layoutBearing + goldenAngle * groupIndex,
+      ),
+    );
   }
 
-  // Véletlenszerű új csoportirány a gömb felszínén.
-  function createRandomGroupDirection(): THREE.Vector3 {
-    const y = random() * 2 - 1;
-    const theta = random() * Math.PI * 2;
-    const horizontalRadius = Math.sqrt(1 - y * y);
+  /**
+   * A területről kilépett csoportokat a terület túloldalára helyezi át, a
+   * képernyőn kívülre. Így repülés közben elölről mindig érkeznek felhők, és a
+   * bolygó többi részén nem kell felhőket tárolni és számolni.
+   */
+  function recycleGroups() {
+    const limit = Math.cos(REGION_EXIT);
+    for (let i = cloudGroups.length - 1; i >= 0; i--) {
+      const cloudGroup = cloudGroups[i];
+      const direction = cloudGroup.position.clone().normalize();
+      if (direction.dot(view) >= limit) continue;
 
-    return new THREE.Vector3(
-      horizontalRadius * Math.cos(theta),
-      y,
-      horizontalRadius * Math.sin(theta),
-    );
+      // A teljesen eloszlott csoportra már nincs szükség.
+      if (cloudGroup.children.length === 0) {
+        mesh.remove(cloudGroup);
+        cloudGroups.splice(i, 1);
+        continue;
+      }
+
+      const target = aroundView(
+        between(REGION_ENTRY),
+        bearingOf(direction) + Math.PI + between({ min: -1.2, max: 1.2 }),
+      );
+      cloudGroup.position.copy(target).multiplyScalar(cloudRadius);
+      cloudGroup.quaternion.premultiply(
+        new THREE.Quaternion().setFromUnitVectors(direction, target),
+      );
+    }
   }
 
   // Új felhőcsoport létrehozása 23 törölt mesh után.
@@ -333,9 +390,10 @@ export function createClouds(
 
     deletedCloudCount -= CLOUD_RESPAWN_THRESHOLD;
 
-    const newGroupDirection = createRandomGroupDirection();
-
-    createCloudGroup(newGroupDirection);
+    createCloudGroup(
+      aroundView(between(RESPAWN_DISTANCE), random() * Math.PI * 2),
+      0,
+    );
   }
 
   scene.add(mesh);
@@ -344,8 +402,8 @@ export function createClouds(
     clouds,
     mesh,
 
-    update(time: number, delta: number) {
-      const cloudRadius = radius + altitude;
+    update(time: number, delta: number, center = view) {
+      view.copy(center).normalize();
 
       cloudRotation.setFromAxisAngle(rotationAxis, CLOUD_DRIFT_SPEED * delta);
 
@@ -357,6 +415,7 @@ export function createClouds(
         // A csoport saját orientációját is elforgatjuk.
         cloudGroup.quaternion.premultiply(cloudRotation);
       });
+      recycleGroups();
       mesh.updateMatrixWorld(true);
 
       clouds.forEach((cloud, index) => {
@@ -374,6 +433,7 @@ export function createClouds(
           // A csoporttal együtt mozgó felhő világpozíciója.
           cloudMesh.getWorldPosition(cloud.position);
           cloud.position.normalize();
+          cloud.opacity = Math.min(1, cloud.opacity + delta / APPEAR_SECONDS);
         } else {
           // A felhő leválasztása a csoportjáról.
           if (cloudMesh.parent !== mesh) {
