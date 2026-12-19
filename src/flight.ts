@@ -151,7 +151,7 @@ export function dissipateClouds(
     // A repülő haladási irányával ellentétes lökés.
     const backward = heading
       .clone()
-      .negate()
+
       .addScaledVector(cloud.position, heading.dot(cloud.position))
       .normalize();
 

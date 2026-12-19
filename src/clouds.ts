@@ -4,6 +4,7 @@ import type { Cloud } from "./flight.ts";
 const CLOUD_GROUP_COUNT = 120;
 const MIN_CLOUDS_PER_GROUP = 18;
 const MAX_CLOUDS_PER_GROUP = 28;
+const CLOUD_DRIFT_SPEED = 0.005;
 
 const vertexShader = `
   varying vec2 vUv;
@@ -158,6 +159,11 @@ export function createClouds(
   const normal = new THREE.Vector3(0, 0, 1);
   const position = new THREE.Vector3();
   const quaternion = new THREE.Quaternion();
+  // A felhőzet közös forgási tengelye.
+  const rotationAxis = new THREE.Vector3(0.3, 1, 0.2).normalize();
+
+  // A képkockánkénti forgatáshoz használt kvaternió.
+  const cloudRotation = new THREE.Quaternion();
 
   // Felhőcsoportok létrehozása.
   // Fibonacci-gömbelosztás.
@@ -304,11 +310,25 @@ export function createClouds(
     update(time: number, delta: number) {
       const cloudRadius = radius + altitude;
 
+      // A teljes felhőzet nagyon lassú, folyamatos forgatása.
+      cloudRotation.setFromAxisAngle(rotationAxis, CLOUD_DRIFT_SPEED * delta);
+
       clouds.forEach((cloud, index) => {
         const cloudMesh = mesh.children[index] as THREE.Mesh;
         const material = cloudMesh.material as THREE.ShaderMaterial;
 
         material.uniforms.uTime.value = time;
+
+        // A még nem eltalált felhők együtt mozognak.
+        if (!cloud.drifting) {
+          cloud.position.applyQuaternion(cloudRotation).normalize();
+
+          // A felhő új pozíciója.
+          cloudMesh.position.copy(cloud.position).multiplyScalar(cloudRadius);
+
+          // A felhő tájolása is követi a forgást.
+          cloudMesh.quaternion.premultiply(cloudRotation);
+        }
 
         if (cloud.drifting) {
           // A felhő sodródása a gömb felszínén.
@@ -326,7 +346,7 @@ export function createClouds(
           cloud.velocity.multiplyScalar(Math.exp(-0.8 * delta));
 
           // Fokozatos áttetszővé válás.
-          cloud.opacity = Math.max(0, cloud.opacity - delta * 0.65);
+          cloud.opacity = Math.max(0, cloud.opacity - delta * 0.85);
 
           // A mesh követi a felhő új pozícióját.
           cloudMesh.position.copy(cloud.position).multiplyScalar(cloudRadius);
