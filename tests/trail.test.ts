@@ -22,3 +22,15 @@ test("a csík pontszáma korlátos és a régi pontok tíz másodpercen belül e
   assert.ok(geometry.drawRange.count <= 160);
   assert.ok(geometry.getAttribute("position").getX(0) > 1899);
 });
+
+test("kis delta lépésekig nem mintavételez, majd szabályosan folytatja", () => {
+  const trail = createTrail(new Scene());
+  trail.update(new Vector3(1, 0, 0), 0.01);
+  assert.equal(trail.line.geometry.drawRange.count, 2);
+
+  trail.update(new Vector3(2, 0, 0), 0.08);
+  assert.equal(trail.line.geometry.drawRange.count, 3);
+
+  trail.update(new Vector3(3, 0, 0), 0.01);
+  assert.equal(trail.line.geometry.drawRange.count, 3);
+});

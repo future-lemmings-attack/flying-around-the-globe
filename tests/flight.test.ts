@@ -118,6 +118,24 @@ test("tíz egymástól különálló felhő érintése helyi marad", () => {
   }
 });
 
+test("a repülőtől oldalra eső közeli felhő teljesen normált oldali irányt kap", () => {
+  const position = new Vector3(1, 0, 0);
+  const cloud = {
+    position: new Vector3(0.9987502603949663, 0.05, 0),
+    velocity: new Vector3(),
+    visible: true,
+    drifting: false,
+    opacity: 1,
+  };
+
+  assert.equal(
+    dissipateClouds([cloud], position, rad(5), new Vector3(0, 1, 0)),
+    true,
+  );
+  assert.equal(cloud.drifting, true);
+  assert.ok(Math.abs(cloud.velocity.length() - 0.5) < 1e-12);
+});
+
 // --- KAN-25: haladási irány (bearing) ---
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
