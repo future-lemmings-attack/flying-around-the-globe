@@ -118,6 +118,26 @@ test("tíz egymástól különálló felhő érintése helyi marad", () => {
   }
 });
 
+test("a repülő útvonala mellett lévő felhők a saját oldaluk felé sodródnak", () => {
+  const clouds = [0.01, -0.01].map((z) => ({
+    position: new Vector3(1, 0, z).normalize(),
+    velocity: new Vector3(),
+    visible: true,
+    drifting: false,
+    opacity: 1,
+  }));
+  const position = new Vector3(1, 0, 0);
+  const heading = new Vector3(0, 1, 0);
+  assert.equal(dissipateClouds(clouds, position, 0.02, heading), true);
+  for (const { position: cloudPosition, velocity } of clouds) {
+    // Az oldalirányú lökés fele akkora, mint a haladási irány menti,
+    // függetlenül attól, milyen közel van a felhő az útvonalhoz.
+    const sideways = velocity.z * Math.sign(cloudPosition.z);
+    assert.ok(Math.abs(sideways / Math.abs(velocity.y) - 0.5) < 1e-8);
+    assert.ok(Math.abs(velocity.length() - 0.5) < 1e-8);
+  }
+});
+
 // --- KAN-25: haladási irány (bearing) ---
 
 const rad = (deg: number) => (deg * Math.PI) / 180;

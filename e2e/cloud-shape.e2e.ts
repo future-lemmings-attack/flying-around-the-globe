@@ -24,10 +24,13 @@ test("a sodródó felhő tényleges WebGL-képe elhalványul és eltűnik", asyn
     for (let i = 1; i < system.mesh.children.length; i++) {
       system.mesh.children[i].visible = false;
     }
+    // Az első csoport többi felhőjét is elrejtjük, hogy a képen csak a
+    // vizsgált felhő (a csoport első eleme) látszódjon.
+    for (const sibling of system.mesh.children[0].children.slice(1)) {
+      sibling.visible = false;
+    }
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 100);
-    camera.position.copy(cloud.position).multiplyScalar(12.14);
-    camera.lookAt(system.mesh.children[0].position);
     const renderer = new THREE.WebGLRenderer({ antialias: false });
     const target = new THREE.WebGLRenderTarget(128, 128);
     renderer.setRenderTarget(target);
@@ -35,7 +38,9 @@ test("a sodródó felhő tényleges WebGL-képe elhalványul és eltűnik", asyn
     const pixels = new Uint8Array(128 * 128 * 4);
     const brightness = () => {
       camera.position.copy(cloud.position).multiplyScalar(12.14);
-      camera.lookAt(system.mesh.children[0].position);
+      // A kamera a sodródó felhőt követi: a fekete kép így az eltűnését
+      // jelzi, nem azt, hogy kisodródott a látómezőből.
+      camera.lookAt(0, 0, 0);
       renderer.render(scene, camera);
       renderer.readRenderTargetPixels(target, 0, 0, 128, 128, pixels);
       let sum = 0;
