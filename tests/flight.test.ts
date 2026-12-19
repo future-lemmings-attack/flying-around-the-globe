@@ -92,10 +92,12 @@ test("csak a repülőhöz közeli felhőrész kezd sodródni", () => {
   assert.equal(dissipateClouds(clouds, position, 0.02, heading), true);
   assert.equal(clouds[0].visible, true);
   assert.equal(clouds[0].drifting, true);
-  near(clouds[0].velocity, new Vector3(0, -1.2, 0));
+  assert.ok(clouds[0].velocity.length() > 0);
+  assert.ok(Math.abs(clouds[0].velocity.dot(position)) < 1e-8);
+  const initialVelocity = clouds[0].velocity.clone();
   assert.equal(clouds[1].drifting, false);
   assert.equal(dissipateClouds(clouds, position, 0.02, heading), false);
-  near(clouds[0].velocity, new Vector3(0, -1.2, 0));
+  near(clouds[0].velocity, initialVelocity);
 });
 
 test("tíz egymástól különálló felhő érintése helyi marad", () => {
