@@ -1,8 +1,10 @@
 # Logic coverage
 
-Run `npm run test:coverage` with Node.js 24 to measure `src/compass.ts`, `src/flight.ts` and `src/trail.ts`. The V8 provider includes only those files; `src/main.ts` is outside the measured scope. CI keeps the existing test and build steps and publishes the coverage output in the job summary, including when a threshold fails.
+Run `npm run test:coverage` with Node.js 24 to measure `src/clouds.ts`, `src/compass.ts`, `src/flight.ts` and `src/trail.ts`. The V8 provider includes only those files; `src/main.ts` is outside the measured scope. CI keeps the existing test and build steps and publishes the coverage output in the job summary, including when a threshold fails.
 
 The initial full-suite measurement on 2026-12-15 was **100% lines** (52 of 52) and **88.88% branches** (16 of 18). The minimums in `coverage-thresholds.json` are these values rounded down to whole percentages: **100% lines** and **88% branches**. The original targets were 90% and 80% respectively.
+
+On 2026-12-19 `src/clouds.ts` was added to the measured files and the remaining gaps were closed: statements, branches, functions and lines are all at **100%**. The configured minimums did not change.
 
 The thresholds are aggregate across the included files. To raise a minimum, edit `coverage-thresholds.json` and confirm `npm run test:coverage` passes. Never lower either value: CI compares the proposed file with the pull request base commit or the previous main commit and rejects decreases. If the baseline revision has no threshold file, the check treats it as the initial introduction; an inaccessible baseline or invalid thresholds fail explicitly.
 

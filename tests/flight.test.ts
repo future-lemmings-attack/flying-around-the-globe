@@ -77,26 +77,83 @@ test("az A és D ellentétes irányba fordít", () => {
   assert.ok(right.heading.z < 0);
 });
 
-test("csak a repülőhöz közeli felhőrész oszlik fel", () => {
-  const clouds = [
-    { position: new Vector3(1, 0, 0), visible: true },
-    { position: new Vector3(0, 1, 0), visible: true },
-  ];
-  assert.equal(dissipateClouds(clouds, new Vector3(1, 0, 0), 0.02), true);
-  assert.equal(clouds[0].visible, false);
-  assert.equal(clouds[1].visible, true);
-  assert.equal(dissipateClouds(clouds, new Vector3(1, 0, 0), 0.02), false);
+test("csak a repülőhöz közeli felhőrész kezd sodródni", () => {
+  const clouds = [new Vector3(1, 0, 0), new Vector3(0, 1, 0)].map(
+    (position) => ({
+      position,
+      velocity: new Vector3(),
+      visible: true,
+      drifting: false,
+      opacity: 1,
+    }),
+  );
+  const position = new Vector3(1, 0, 0);
+  const heading = new Vector3(0, 1, 0);
+  assert.equal(dissipateClouds(clouds, position, 0.02, heading), true);
+  assert.equal(clouds[0].visible, true);
+  assert.equal(clouds[0].drifting, true);
+  assert.ok(clouds[0].velocity.length() > 0);
+  assert.ok(Math.abs(clouds[0].velocity.dot(position)) < 1e-8);
+  const initialVelocity = clouds[0].velocity.clone();
+  assert.equal(clouds[1].drifting, false);
+  assert.equal(dissipateClouds(clouds, position, 0.02, heading), false);
+  near(clouds[0].velocity, initialVelocity);
 });
 
 test("tíz egymástól különálló felhő érintése helyi marad", () => {
   const clouds = Array.from({ length: 10 }, (_, i) => ({
     position: new Vector3(Math.cos(i * 0.1), Math.sin(i * 0.1), 0),
+    velocity: new Vector3(),
     visible: true,
+    drifting: false,
+    opacity: 1,
   }));
   for (let i = 0; i < clouds.length; i++) {
-    assert.equal(dissipateClouds(clouds, clouds[i].position, 0.02), true);
-    assert.equal(clouds.filter((cloud) => !cloud.visible).length, i + 1);
+    const heading = new Vector3(-Math.sin(i * 0.1), Math.cos(i * 0.1), 0);
+    assert.equal(
+      dissipateClouds(clouds, clouds[i].position, 0.02, heading),
+      true,
+    );
+    assert.equal(clouds.filter((cloud) => cloud.drifting).length, i + 1);
   }
+});
+
+test("a repülő útvonala mellett lévő felhők a saját oldaluk felé sodródnak", () => {
+  const clouds = [0.01, -0.01].map((z) => ({
+    position: new Vector3(1, 0, z).normalize(),
+    velocity: new Vector3(),
+    visible: true,
+    drifting: false,
+    opacity: 1,
+  }));
+  const position = new Vector3(1, 0, 0);
+  const heading = new Vector3(0, 1, 0);
+  assert.equal(dissipateClouds(clouds, position, 0.02, heading), true);
+  for (const { position: cloudPosition, velocity } of clouds) {
+    // Az oldalirányú lökés fele akkora, mint a haladási irány menti,
+    // függetlenül attól, milyen közel van a felhő az útvonalhoz.
+    const sideways = velocity.z * Math.sign(cloudPosition.z);
+    assert.ok(Math.abs(sideways / Math.abs(velocity.y) - 0.5) < 1e-8);
+    assert.ok(Math.abs(velocity.length() - 0.5) < 1e-8);
+  }
+});
+
+test("a repülőtől oldalra eső közeli felhő teljesen normált oldali irányt kap", () => {
+  const position = new Vector3(1, 0, 0);
+  const cloud = {
+    position: new Vector3(0.9987502603949663, 0.05, 0),
+    velocity: new Vector3(),
+    visible: true,
+    drifting: false,
+    opacity: 1,
+  };
+
+  assert.equal(
+    dissipateClouds([cloud], position, rad(5), new Vector3(0, 1, 0)),
+    true,
+  );
+  assert.equal(cloud.drifting, true);
+  assert.ok(Math.abs(cloud.velocity.length() - 0.5) < 1e-12);
 });
 
 // --- KAN-25: haladási irány (bearing) ---

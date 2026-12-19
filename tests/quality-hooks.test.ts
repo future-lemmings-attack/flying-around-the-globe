@@ -13,7 +13,11 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { test } from "vitest";
+import { test, vi } from "vitest";
+
+// Ezek a tesztek valódi git-, npm- és lintparancsokat futtatnak; a CI gépén ez
+// tovább tarthat az alapértelmezett 5 másodpercnél.
+vi.setConfig({ testTimeout: 30_000 });
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
