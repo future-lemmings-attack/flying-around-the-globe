@@ -46,3 +46,15 @@ test("két mintavétel közötti képkocka nem ad új pontot, csak a csík vég�
   assert.equal(geometry.getAttribute("position").getX(0), 1);
   assert.equal(geometry.getAttribute("position").getX(1), 2);
 });
+
+test("kis delta lépésekig nem mintavételez, majd szabályosan folytatja", () => {
+  const trail = createTrail(new Scene());
+  trail.update(new Vector3(1, 0, 0), 0.01);
+  assert.equal(trail.line.geometry.drawRange.count, 2);
+
+  trail.update(new Vector3(2, 0, 0), 0.08);
+  assert.equal(trail.line.geometry.drawRange.count, 3);
+
+  trail.update(new Vector3(3, 0, 0), 0.01);
+  assert.equal(trail.line.geometry.drawRange.count, 3);
+});
