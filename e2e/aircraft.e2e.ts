@@ -1,0 +1,103 @@
+import { expect, test, type Page } from "@playwright/test";
+
+test.use({ viewport: { width: 1280, height: 720 } });
+
+interface AircraftState {
+  frames: number;
+  speed: number;
+  flip: number;
+  maneuver: string | null;
+  smoke: boolean;
+  puffs: number;
+}
+const state = (page: Page) =>
+  page.evaluate(
+    () =>
+      (
+        window as unknown as { __flightSmoke?: () => AircraftState }
+      ).__flightSmoke?.() ?? null,
+  );
+const ready = async (page: Page) => {
+  expect((await page.goto("/"))?.ok()).toBe(true);
+  await expect
+    .poll(async () => (await state(page))?.frames ?? 0)
+    .toBeGreaterThan(1);
+};
+const kmh = async (page: Page) =>
+  Number.parseInt((await page.locator("#speed").textContent()) ?? "", 10);
+
+test("AC23: a sebességmutató bal oldalt, középen áll, az iránytűt nem fedi", async ({
+  page,
+}) => {
+  await ready(page);
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 800, height: 900 },
+    { width: 390, height: 700 },
+  ]) {
+    await page.setViewportSize(size);
+    const speed = (await page.locator("#speed").boundingBox())!;
+    const compass = (await page.locator("#compass").boundingBox())!;
+    expect(speed.x).toBeGreaterThanOrEqual(0);
+    expect(speed.x + speed.width).toBeLessThan(size.width / 2);
+    expect(
+      Math.abs(speed.y + speed.height / 2 - size.height / 2),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      speed.x + speed.width <= compass.x || speed.y + speed.height <= compass.y,
+    ).toBe(true);
+  }
+});
+
+test("AC24: csak szám és km/h, átengedi az egeret, követi a sebességet", async ({
+  page,
+}) => {
+  await ready(page);
+  const speed = page.locator("#speed");
+  await expect(speed).toHaveText(/^\d+ km\/h$/);
+  expect(await kmh(page)).toBe(240);
+  const hit = await speed.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return document.elementFromPoint(
+      box.x + box.width / 2,
+      box.y + box.height / 2,
+    )?.tagName;
+  });
+  expect(hit).toBe("CANVAS");
+  await page.keyboard.down("w");
+  await expect.poll(() => kmh(page)).toBeGreaterThan(350);
+  await page.keyboard.up("w");
+  await page.keyboard.down("s");
+  await expect.poll(() => kmh(page)).toBeLessThan(190);
+  await page.keyboard.up("s");
+  await expect.poll(() => kmh(page)).toBe(240);
+});
+
+test("AC9, AC12, AC17: F, E és G a böngészőben is működik, hiba nélkül", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await ready(page);
+
+  await page.keyboard.press("f");
+  await expect
+    .poll(async () => (await state(page))?.flip)
+    .toBeCloseTo(Math.PI, 5);
+  await page.keyboard.press("g");
+  await expect.poll(async () => (await state(page))?.smoke).toBe(true);
+  await expect
+    .poll(async () => (await state(page))?.puffs ?? 0)
+    .toBeGreaterThan(3);
+  for (const maneuver of ["loop", "roll"]) {
+    await page.keyboard.press("e");
+    await expect.poll(async () => (await state(page))?.maneuver).toBe(maneuver);
+    await expect.poll(async () => (await state(page))?.maneuver).toBe(null);
+  }
+  await page.keyboard.press("g");
+  await expect.poll(async () => (await state(page))?.smoke).toBe(false);
+  expect(errors).toEqual([]);
+});

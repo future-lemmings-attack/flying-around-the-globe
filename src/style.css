@@ -33,6 +33,23 @@ canvas {
 #error[hidden] {
   display: none;
 }
+/* Sebességmutató HUD (KAN-26): bal oldalt, függőlegesen középen. */
+#speed {
+  position: fixed;
+  left: 5.5vmin;
+  top: 50%;
+  transform: translateY(-50%);
+  color: white;
+  font:
+    700 clamp(14px, 3.4vmin, 40px) system-ui,
+    sans-serif;
+  /* Azonos széles számjegyek, hogy a felirat változáskor ne ugráljon. */
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 4px black;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
 /* Iránytű HUD (KAN-25): a méret és a távolság kipróbálás után hangolható. */
 #compass {
   /* vmin, nem px: így a böngésző nagyítása nem változtatja a méretet, az
