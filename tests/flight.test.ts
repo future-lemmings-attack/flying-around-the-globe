@@ -13,16 +13,18 @@ import {
 
 const near = (a: Vector3, b: Vector3, epsilon = 1e-8) =>
   assert.ok(a.distanceTo(b) < epsilon, `${a.toArray()} != ${b.toArray()}`);
-const controls = (forward: boolean, left = false, right = false) => ({
-  forward,
+const controls = (accelerate: boolean, left = false, right = false) => ({
+  accelerate,
+  brake: false,
   left,
   right,
 });
 
 test("a teljes kör és a pólus átlépése folyamatosan megőrzi a helyzetet és az irányt", () => {
   const flight = createFlight(new Vector3(1, 0, 0), new Vector3(0, 1, 0));
+  flight.speed = 1;
   for (let i = 0; i < 1000; i++)
-    advanceFlight(flight, controls(true), (Math.PI * 2) / 1000, 1);
+    advanceFlight(flight, controls(true), (Math.PI * 2) / 1000);
   near(flight.position, new Vector3(1, 0, 0));
   near(flight.heading, new Vector3(0, 1, 0));
   assert.ok(Math.abs(flight.position.dot(flight.heading)) < 1e-8);
@@ -31,34 +33,30 @@ test("a teljes kör és a pólus átlépése folyamatosan megőrzi a helyzetet �
 test("az ellentétes fordulók kioltják egymást, de a repülő halad", () => {
   const flight = createFlight(new Vector3(1, 0, 0), new Vector3(0, 1, 0));
   advanceFlight(flight, controls(false, true, true), 1);
-  assert.ok(flight.position.distanceTo(new Vector3(1, 0, 0)) > 0.1);
+  assert.ok(flight.position.distanceTo(new Vector3(1, 0, 0)) > 0.05);
   assert.ok(Math.abs(flight.position.z) < 1e-8);
 });
 
-test("irányítás nélkül folyamatosan repül és 60 másodpercen belül visszatér", () => {
+test("irányítás nélkül egyenesen repül, és egy teljes kör után visszaér", () => {
   const start = new Vector3(1, 0, 0);
   const flight = createFlight(start, new Vector3(0, 1, 0));
+  const steps = 6000;
+  const delta = (Math.PI * 2) / flight.speed / steps;
   let maxDistance = 0;
-  let returned = false;
-  for (let i = 0; i < 6000; i++) {
-    advanceFlight(flight, controls(false), 0.01);
-    const distance = flight.position.distanceTo(start);
-    maxDistance = Math.max(maxDistance, distance);
-    if (i > 100 && maxDistance > 0.3 && distance < 0.002) {
-      returned = true;
-      break;
-    }
+  for (let i = 0; i < steps; i++) {
+    advanceFlight(flight, controls(false), delta);
+    maxDistance = Math.max(maxDistance, flight.position.distanceTo(start));
   }
-  assert.ok(returned, "nem tért vissza a kezdőpont közelébe");
+  assert.ok(maxDistance > 1.99, "nem jutott el a túloldalra");
+  near(flight.position, start, 1e-6);
 });
 
-test("a kézi irányítás felülírja, majd felengedése visszaállítja a körözést", () => {
-  assert.ok(turnRate(controls(false)) > 0);
+test("csak az A és a D fordít, felengedésük után a gép egyenesen megy", () => {
+  assert.equal(turnRate(controls(false)), 0);
   assert.equal(turnRate(controls(true)), 0);
   assert.ok(turnRate(controls(false, true)) > 0);
   assert.ok(turnRate(controls(false, false, true)) < 0);
   assert.equal(turnRate(controls(false, true, true)), 0);
-  assert.ok(turnRate(controls(false)) > 0);
 });
 
 test("a bedőlés a fordulás irányába változik és egyenesben kisimul", () => {

@@ -1,25 +1,22 @@
 import * as THREE from "three";
 import {
-  advanceFlight,
   createFlight,
   dissipateClouds,
   latLonToVector,
   updateBank,
 } from "./flight.ts";
-import type { Controls } from "./flight.ts";
 import { createCompass } from "./compass.ts";
-import { createTrail } from "./trail.ts";
+import { createInput } from "./input.ts";
+import { createManeuvers, stepFlight } from "./maneuvers.ts";
+import { createPlane } from "./plane.ts";
+import { createSmoke } from "./smoke.ts";
+import { createSpeedometer } from "./speed.ts";
+import { createTrails } from "./trail.ts";
 import "./style.css";
 import { createClouds } from "./clouds.ts";
 
 const RADIUS = 10;
 const ALTITUDE = 0.14;
-const controls: Controls = { forward: false, left: false, right: false };
-const keys: Record<string, keyof Controls> = {
-  KeyW: "forward",
-  KeyA: "left",
-  KeyD: "right",
-};
 function requiredElement(selector: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(selector);
   if (!element)
@@ -33,41 +30,6 @@ function showError(message: string, cause: unknown) {
   console.error(message, cause);
   error.textContent = message;
   error.hidden = false;
-}
-
-function makePlane() {
-  const group = new THREE.Group();
-  const yellow = new THREE.MeshStandardMaterial({
-    color: 0xffc926,
-    roughness: 0.65,
-  });
-  const dark = new THREE.MeshStandardMaterial({
-    color: 0x684817,
-    roughness: 0.8,
-  });
-  const box = (
-    width: number,
-    height: number,
-    length: number,
-    material: THREE.Material,
-    x: number,
-    y: number,
-    z: number,
-  ) => {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(width, height, length),
-      material,
-    );
-    mesh.position.set(x, y, z);
-    group.add(mesh);
-  };
-  box(0.1, 0.07, 0.63, yellow, 0, 0, 0);
-  box(0.78, 0.045, 0.15, yellow, 0, 0.02, 0.03);
-  box(0.32, 0.035, 0.09, yellow, 0, 0.03, -0.25);
-  box(0.06, 0.09, 0.1, yellow, 0, 0.07, -0.25);
-  box(0.075, 0.04, 0.13, dark, 0, 0.05, 0.1);
-  group.scale.setScalar(0.4);
-  return group;
 }
 
 async function start() {
@@ -138,16 +100,23 @@ async function start() {
   const flight = createFlight(position, heading);
   // Iránytű HUD: a számlap képkockánként a haladási irányhoz forog.
   const compass = createCompass(requiredElement("#compass-rose"));
-  const plane = makePlane();
-  scene.add(plane);
-  const trail = createTrail(scene);
+  const speedometer = createSpeedometer(requiredElement("#speed"));
+  const plane = createPlane();
+  scene.add(plane.group);
+  const trails = createTrails(scene);
+  const smoke = createSmoke(scene);
+  const maneuvers = createManeuvers();
+  const controls = createInput(window, {
+    KeyF: () => maneuvers.toggleFlip(),
+    KeyE: () => maneuvers.start(),
+    KeyG: () => smoke.toggle(),
+  });
   const cloudSystem = createClouds(scene, RADIUS, ALTITUDE, flight.position);
   const { clouds } = cloudSystem;
   const cameraPosition = new THREE.Vector3();
   const lookAt = new THREE.Vector3();
   const right = new THREE.Vector3();
   const basis = new THREE.Matrix4();
-  const trailPosition = new THREE.Vector3();
   let firstFrame = true;
   let lastTime: number | undefined;
   let bank = 0;
@@ -160,24 +129,15 @@ async function start() {
         controls: { ...controls },
         bank,
         frames: renderedFrames,
+        speed: flight.speed,
+        flip: maneuvers.flip,
+        maneuver: maneuvers.active,
+        smoke: smoke.enabled,
+        puffs: smoke.mesh.count,
       }),
     });
   }
 
-  window.addEventListener("keydown", (event) => {
-    if (keys[event.code]) {
-      controls[keys[event.code]] = true;
-      event.preventDefault();
-    }
-  });
-  window.addEventListener("keyup", (event) => {
-    if (keys[event.code]) controls[keys[event.code]] = false;
-  });
-  window.addEventListener("blur", () => {
-    controls.forward = false;
-    controls.left = false;
-    controls.right = false;
-  });
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
@@ -188,18 +148,20 @@ async function start() {
     const delta =
       lastTime === undefined ? 0 : Math.min((time - lastTime) / 1000, 0.05);
     lastTime = time;
-    advanceFlight(flight, controls, delta);
+    stepFlight(flight, maneuvers, controls, delta);
     compass.update(flight, delta);
-    plane.position
+    speedometer.update(flight.speed);
+    plane.group.position
       .copy(flight.position)
       .multiplyScalar(RADIUS + ALTITUDE + 0.08);
     right.crossVectors(flight.position, flight.heading).normalize();
     basis.makeBasis(right, flight.position, flight.heading);
-    plane.quaternion.setFromRotationMatrix(basis);
+    plane.group.quaternion.setFromRotationMatrix(basis);
     bank = updateBank(bank, controls, delta);
-    plane.rotateZ(-bank);
-    trailPosition.copy(plane.position).addScaledVector(flight.heading, -0.13);
-    trail.update(trailPosition, delta);
+    plane.update(maneuvers, bank, time / 1000);
+    // A csíkok és a füst a látható géptől indulnak, így a hurkot is kirajzolják.
+    trails.update(plane.trailOrigins, right, delta);
+    smoke.update(plane.tail, plane.center, delta);
     // Ütközésvizsgálat és a felhők meglökése.
     dissipateClouds(clouds, flight.position, 0.025, flight.heading);
 

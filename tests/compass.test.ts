@@ -6,8 +6,9 @@ import { advanceFlight, createFlight, latLonToVector } from "../src/flight.ts";
 import { createCompass, smoothAngle } from "../src/compass.ts";
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
-const controls = (forward: boolean, left = false, right = false) => ({
-  forward,
+const controls = (accelerate: boolean, left = false, right = false) => ({
+  accelerate,
+  brake: false,
   left,
   right,
 });
@@ -145,7 +146,7 @@ test("createCompass pólus fölött megtartja az előző bearinget", () => {
   const compass = createCompass(dial);
   compass.update(equatorFlight(new Vector3(0, 0, -1)), 0);
   compass.update(
-    { position: new Vector3(0, 1, 0), heading: new Vector3(1, 0, 0) },
+    createFlight(new Vector3(0, 1, 0), new Vector3(1, 0, 0)),
     1 / 60,
   );
   closeDeg(cssAngle(dial), -90);

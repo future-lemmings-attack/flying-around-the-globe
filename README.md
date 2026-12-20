@@ -26,8 +26,10 @@ npm install
 npm run dev
 ```
 
-Open the address shown in the terminal. The plane circles on its own; **W**
-switches to straight flight, **A** and **D** turn left and right. The compass
+Open the address shown in the terminal. The plane flies straight on its own;
+**A** and **D** turn left and right, **W** speeds up and **S** slows down. **F**
+flips the plane upside down, **E** starts a loop or a roll, and **G** switches the
+pink smoke on and off (see [Aircraft](docs/aircraft.md)). The compass
 in the bottom-right corner shows the direction of travel relative to
 geographic north (see [Compass HUD](docs/compass.md)). Clouds that the plane touches
 drift away and disappear (see [Clouds](docs/clouds.md)).

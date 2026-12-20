@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 interface SmokeState {
-  controls: { forward: boolean; left: boolean; right: boolean };
+  controls: {
+    accelerate: boolean;
+    brake: boolean;
+    left: boolean;
+    right: boolean;
+  };
   bank: number;
   frames: number;
 }
@@ -42,16 +47,20 @@ test("renders with SwiftShader and responds to flight controls without browser e
   expect(graphics.available).toBe(true);
   expect(graphics.renderer).toMatch(/swiftshader/i);
 
-  await expect
-    .poll(async () => (await state())?.bank ?? 0)
-    .toBeGreaterThan(0.05);
-  await page.keyboard.down("w");
-  await expect.poll(async () => (await state())?.controls.forward).toBe(true);
-  await expect
-    .poll(async () => Math.abs((await state())?.bank ?? 1))
-    .toBeLessThan(0.02);
-  await page.keyboard.up("w");
-  await expect.poll(async () => (await state())?.controls.forward).toBe(false);
+  expect((await state())?.bank).toBe(0);
+  for (const [key, control] of [
+    ["w", "accelerate"],
+    ["s", "brake"],
+  ] as const) {
+    await page.keyboard.down(key);
+    await expect
+      .poll(async () => (await state())?.controls[control])
+      .toBe(true);
+    await page.keyboard.up(key);
+    await expect
+      .poll(async () => (await state())?.controls[control])
+      .toBe(false);
+  }
 
   await page.keyboard.down("a");
   await expect.poll(async () => (await state())?.controls.left).toBe(true);
