@@ -79,9 +79,9 @@ test("ha egy felhőnek nem jut hely, a csoport közepére kerül", () => {
 
 test("a pólusra kerülő új csoport felhői is érvényes helyet kapnak", () => {
   // A véletlengenerátor a Math.imul()-ra épül; ezzel az értékkel minden húzás
-  // 0,25, azaz az új csoport 0,095 radiánra, +Y irányban jelenik meg. Innen
+  // 0,25, azaz az új csoport 0,52 radiánra, +Y irányban jelenik meg. Innen
   // ez pontosan az északi pólus.
-  const center = new Vector3(0, Math.cos(0.095), Math.sin(0.095));
+  const center = new Vector3(0, Math.cos(0.52), Math.sin(0.52));
   const system = createClouds(new Scene(), RADIUS, ALTITUDE, center);
   const cloudCount = system.clouds.length;
   vi.spyOn(Math, "imul").mockReturnValue(0x40000000 - 1013904223);
@@ -111,13 +111,13 @@ test("az új csoport négy másodperc alatt úszik be", () => {
   assert.ok(added.every(({ opacity }) => opacity === 1));
 });
 
-test("az új csoport a képernyőn jelenik meg", () => {
+test("az új csoport a képernyőn kívüli belépési sávban jelenik meg", () => {
   const system = createClouds(new Scene(), RADIUS, ALTITUDE, CENTER);
   for (let round = 0; round < 10; round++) {
     const count = system.clouds.length;
     while (system.clouds.length === count) removeClouds(system, 1);
     const angle = groupsOf(system).at(-1)!.position.angleTo(CENTER);
-    assert.ok(angle > 0.059 && angle < 0.201, `${angle}`);
+    assert.ok(angle >= 0.5 - 1e-10 && angle <= 0.58 + 1e-10, `${angle}`);
   }
 });
 

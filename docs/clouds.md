@@ -76,11 +76,10 @@ All distances are angles at the centre of the globe, measured from the middle of
 the screen. The corner of a 16:9 screen is at about 0.24 rad, that of a 32:9
 screen at about 0.43 rad.
 
-| Constant           | Value        | Meaning                                      |
-| ------------------ | ------------ | -------------------------------------------- |
-| `RESPAWN_DISTANCE` | 0.06–0.2 rad | where groups replacing removed clouds appear |
-| `REGION_ENTRY`     | 0.5–0.58 rad | where groups that left the region come back  |
-| `REGION_EXIT`      | 0.66 rad     | beyond this, a group leaves the region       |
+| Constant       | Value        | Meaning                                                 |
+| -------------- | ------------ | ------------------------------------------------------- |
+| `REGION_ENTRY` | 0.5–0.58 rad | where replacement and recycled group centres are placed |
+| `REGION_EXIT`  | 0.66 rad     | beyond this, a group leaves the region                  |
 
 `recycleGroups()` moves each group that left the region, with its remaining clouds,
 to the opposite side, which is ahead of the plane in flight. Both edges are off
@@ -117,8 +116,9 @@ While drifting, the velocity is kept tangent to the globe and decays by
 
 Every removed cloud increases a counter. When it reaches
 `CLOUD_RESPAWN_THRESHOLD` (23, the average group size), 23 is subtracted and one
-new group of 18 to 28 clouds is created in view, near the middle of the screen. The number of
-visible clouds therefore stays roughly constant.
+new group of 18 to 28 clouds is created in the `REGION_ENTRY` band, outside the
+screen for the camera and aspect ratios described above. The number of visible
+clouds therefore stays roughly constant.
 
 - The new group fades in over 4 s (`APPEAR_SECONDS`).
 - Removed clouds stay in `clouds` and `cloudMeshes` as invisible entries. Both
