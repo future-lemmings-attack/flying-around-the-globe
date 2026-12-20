@@ -76,27 +76,47 @@ npm run build
 
 After a successful build, `dist/` is uploaded as an artifact named `dist`. It can be downloaded from the run summary page in GitHub.
 
-## Vercel deployment
+## Cloudflare deployment
 
-The CI workflow calls `.github/workflows/deploy.yml` only after `checks` succeeds. Internal pull requests to `main` or `develop` must also pass `browser-smoke`; a successful deployment receives a preview URL comment. A `develop` to `main` preview is the release review environment. Fork previews and a separate staging environment are not supported. Successful pushes to `main` deploy to production; other pushes do not deploy.
+The site is a [Cloudflare Worker](https://developers.cloudflare.com/workers/static-assets/) that only serves static files, at `https://flying-around-the-globe.<subdomain>.workers.dev`. `<subdomain>` is the `workers.dev` subdomain of the Cloudflare account.
 
-The deployment uses the same revision checked by CI. If a pull request changes or closes before the comment is posted, the stale comment is skipped. Deployment and comment failures fail the job. Vercel's Git deployments are disabled in `vercel.json`; ensure no separately configured Git integration or other automation deploys independently of CI.
+The CI workflow calls `.github/workflows/deploy.yml`, which publishes the `dist` artifact that `checks` produced in the same run. It does not build again.
+
+| Event                                                 | Required jobs             | Result                                                     |
+| ----------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
+| Push to `main`                                        | `checks`                  | `wrangler deploy`: production                              |
+| Pull request from this repository to `develop`/`main` | `checks`, `browser-smoke` | `wrangler preview`: a preview named `pr-<number>`          |
+| Pull request from a fork or Dependabot, other push    | -                         | No deployment, because secrets are unavailable or unwanted |
+
+- One shared API token deploys, so the commit author does not need a Cloudflare account.
+- The preview URL stays the same for the whole pull request. It is posted as one comment that later runs update. Preview URLs are public.
+- A deployment failure fails the deploy job and leaves the previous production version online. The deploy job is not a required check, so it does not block merging.
+- Previews are not deleted when a pull request closes. Cloudflare removes the least recently updated one when the plan's limit is reached.
+- The comment step edits the last comment of the `github-actions` bot. If another workflow starts commenting on pull requests, give the preview comment its own marker.
+
+`wrangler.jsonc` configures the Worker. The Wrangler version is pinned in `WRANGLER_VERSION` in `deploy.yml` and is not a project dependency, so Dependabot does not update it.
 
 ### One-time administrator setup
 
-1. Create or link a Vercel project and set its Node.js version to **24.x** in the project settings. The repository uses `.nvmrc` for CI and requires Node.js `>=24` in `package.json`.
-2. Set the Vercel framework preset to Vite, build command to `npm run build`, and output directory to `dist` (also recorded in `vercel.json`).
-3. Add repository Actions secrets named `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`. Obtain the token from Vercel and the IDs from the project settings or the local `.vercel/project.json` created by `vercel link`. Never commit these values or `.vercel/`.
-4. Confirm Vercel Git auto-deployment is disabled. A Hobby plan is suitable only when the project and its usage meet Vercel's non-commercial plan terms.
+1. Create a Cloudflare account and choose a `workers.dev` subdomain under **Workers & Pages**. Do not connect the Git repository there: it would deploy independently of CI.
+2. On the **Account API tokens** page, create a token with the **Edit Cloudflare Workers** permissions, limited to this account.
+3. In **Settings → Secrets and variables → Actions** on GitHub, add the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
-The checkout does not include ignored local `.env` files; `.vercelignore` also excludes `.env` and `.env.*` from deployment uploads. Do not commit environment files or embed their values into source or public assets. The workflow does not download Vercel environment files. Configure any separately required build-time environment values in Vercel, not in the repository; public client-side values must not contain secrets.
+Everyone with write access to the repository can use these secrets through a modified workflow.
+
+### Runtime secrets
+
+Everything in `dist/` is public, including the values of `VITE_` variables that the code uses. Never put secrets in them. Local `.env` files are ignored by Git, so CI never sees them.
+
+The site has no server-side code yet. A feature that needs a secret API key must call it from Worker code: add a `main` entry to `wrangler.jsonc` with an `/api/...` route, and store the key in Cloudflare under the Worker's **Settings → Variables and Secrets**. Previews do not inherit production secrets; set them separately.
 
 ### Verify
 
-- Open internal PRs against both target branches; after both checks pass, open the URL in each PR comment.
-- Fail or cancel a required check and confirm that no deployment job starts.
-- Push to `main`, confirm `checks` succeeds and verify the corresponding production deployment. Do not use a destructive test against production.
-- Confirm Node.js 24.x and the three secret names in the respective service settings; secret values cannot be read back from GitHub.
+- Check the configuration locally, without credentials: `npm run build`, then `npx wrangler deploy --dry-run`.
+- Open a pull request to `develop` and open the URL in the preview comment. Repeat with a commit from another team member.
+- After a push to `main`, open the URL printed by the deploy job.
+
+`tests/deployment-workflow.test.ts` evaluates the deployment conditions and runs the workflow's shell steps with fake commands. `tests/build-env.test.ts` checks that `.env` values do not reach the build.
 
 ## Dependabot
 

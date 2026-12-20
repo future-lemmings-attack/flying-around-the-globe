@@ -1,7 +1,0 @@
-.git
-.vercel
-node_modules
-dist
-coverage
-.env
-.env.*

@@ -7,7 +7,7 @@ that dissipate as you fly through them.
 
 You need Bash, nvm, Node.js 24 and Graphify available in your PATH.
 Use Node.js 24.x for local development and deployments; the package requires
-Node.js 24 or newer. See [CI and deployment setup](docs/ci.md) for Vercel
+Node.js 24 or newer. See [CI and deployment setup](docs/ci.md) for Cloudflare
 configuration. Install Graphify, for example with
 [pipx](https://pipx.pypa.io/stable/installation/):
 
@@ -109,7 +109,7 @@ version in `package.json`.
    downloadable `dist.zip` file are present.
 
 After `npm ci`, the workflow tests and builds the tag, and publishes the release
-only if that succeeds. The release does not trigger a separate Vercel
+only if that succeeds. The release does not trigger a separate Cloudflare
 deployment.
 
 ## Graphify on branch switch
