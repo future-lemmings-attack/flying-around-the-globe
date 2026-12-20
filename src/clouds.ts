@@ -16,8 +16,6 @@ const APPEAR_SECONDS = 4;
 const REGION_EXIT = 0.66;
 /** Ebben a sávban, a képernyőn kívül lépnek be az áthelyezett csoportok. */
 const REGION_ENTRY = { min: 0.5, max: 0.58 };
-/** Itt, a képernyőn jelennek meg az eltűnt felhőket pótló új csoportok. */
-const RESPAWN_DISTANCE = { min: 0.06, max: 0.2 };
 
 const vertexShader = `
   varying vec2 vUv;
@@ -391,7 +389,7 @@ export function createClouds(
     deletedCloudCount -= CLOUD_RESPAWN_THRESHOLD;
 
     createCloudGroup(
-      aroundView(between(RESPAWN_DISTANCE), random() * Math.PI * 2),
+      aroundView(between(REGION_ENTRY), random() * Math.PI * 2),
       0,
     );
   }
