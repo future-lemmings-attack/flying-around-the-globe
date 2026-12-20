@@ -8,6 +8,7 @@ graphify-out/
 .env
 .env.*
 .vercel/
+.wrangler/
 package-lock.json
 docs/stories
 .vercel

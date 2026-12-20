@@ -1,73 +1,67 @@
+# Publishes the build already verified by CI to Cloudflare Workers.
+# Input: the "dist" artifact of the calling run and the Cloudflare credentials.
+# Output: the production site on push, or a preview URL posted on the pull request.
 name: Deploy
 
 on:
   workflow_call:
     secrets:
-      VERCEL_TOKEN:
+      CLOUDFLARE_API_TOKEN:
         required: true
-      VERCEL_ORG_ID:
-        required: true
-      VERCEL_PROJECT_ID:
+      CLOUDFLARE_ACCOUNT_ID:
         required: true
 
 permissions:
   contents: read
   pull-requests: write
 
+env:
+  WRANGLER_VERSION: 4.176.0
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - name: Deploy to Vercel
-        id: vercel
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      # Sets the "url" output to the preview URL for pull requests.
+      - name: Deploy to Cloudflare
+        id: cloudflare
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$VERCEL_TOKEN" || -z "$VERCEL_ORG_ID" || -z "$VERCEL_PROJECT_ID" ]]; then
-            echo "::error::Vercel deployment secrets are required."
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::The CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required."
             exit 1
           fi
           if [[ "$EVENT_NAME" == "push" ]]; then
-            url=$(npx --yes vercel@69.2.0 --prod --yes --token "$VERCEL_TOKEN")
+            npx --yes "wrangler@$WRANGLER_VERSION" deploy
           else
-            url=$(npx --yes vercel@69.2.0 --yes --token "$VERCEL_TOKEN")
+            result=$(npx --yes "wrangler@$WRANGLER_VERSION" preview --name "pr-$PR_NUMBER" --json)
+            echo "$result"
+            url=$(node -p 'new URL(JSON.parse(process.argv[1]).preview.urls[0]).origin' "$result")
+            echo "url=$url" >> "$GITHUB_OUTPUT"
           fi
-          if [[ ! "$url" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then
-            echo "::error::Vercel did not return a valid deployment URL."
-            exit 1
-          fi
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-      - name: Comment on pull request
+      - name: Comment preview URL
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
         env:
-          PREVIEW_URL: ${{ steps.vercel.outputs.url }}
-          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
-          EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            const pull_number = context.issue.number;
-            const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number });
-            if (pull.head.sha !== process.env.EXPECTED_HEAD || pull.base.sha !== process.env.EXPECTED_BASE || pull.state !== "open") {
-              core.notice("Pull request changed or closed; skipping stale preview comment.");
-              return;
-            }
-            await github.rest.issues.createComment({
-              owner,
-              repo,
-              issue_number: pull_number,
-              body: `Preview: ${process.env.PREVIEW_URL}\n\nChecked revision: ${context.sha}`,
-            });
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PREVIEW_URL: ${{ steps.cloudflare.outputs.url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh pr comment "$PR_NUMBER" --edit-last --create-if-none --body "Preview: $PREVIEW_URL"
