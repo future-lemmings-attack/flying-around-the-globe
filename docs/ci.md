@@ -86,7 +86,7 @@ The CI workflow calls `.github/workflows/deploy.yml`, which publishes the `dist`
 | ----------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
 | Push to `main`                                        | `checks`                  | `wrangler deploy`: production                              |
 | Pull request from this repository to `develop`/`main` | `checks`, `browser-smoke` | `wrangler preview`: a preview named `pr-<number>`          |
-| Pull request from a fork, Dependabot run, other push  | -                         | No deployment, because secrets are unavailable or unwanted |
+| Pull request from a fork or Dependabot, other push    | -                         | No deployment, because secrets are unavailable or unwanted |
 
 - One shared API token deploys, so the commit author does not need a Cloudflare account.
 - The preview URL stays the same for the whole pull request. It is posted as one comment that later runs update. Preview URLs are public.

@@ -62,7 +62,8 @@ interface Scenario {
   smoke?: string;
   /** a PR forrásrepója */
   head?: string;
-  actor?: string;
+  /** a PR megnyitója */
+  author?: string;
   cancelled?: boolean;
 }
 
@@ -77,7 +78,7 @@ function deploymentAllowed({
   checks = "success",
   smoke = event === "push" ? "skipped" : "success",
   head = "owner/repo",
-  actor = "teammate",
+  author = "teammate",
   cancelled = false,
 }: Scenario): boolean {
   const condition = deployJob().match(/if: \$\{\{([\s\S]*?)\}\}/)?.[1];
@@ -86,14 +87,18 @@ function deploymentAllowed({
   return runInNewContext(condition, {
     cancelled: () => cancelled,
     github: {
-      actor,
       event_name: event,
       ref: isPush ? `refs/heads/${branch}` : "refs/pull/12/merge",
       base_ref: isPush ? "" : branch,
       repository: "owner/repo",
       event: isPush
         ? {}
-        : { pull_request: { head: { repo: { full_name: head } } } },
+        : {
+            pull_request: {
+              head: { repo: { full_name: head } },
+              user: { login: author },
+            },
+          },
     },
     needs: { checks: { result: checks }, smoke: { result: smoke } },
   });
@@ -164,8 +169,8 @@ test("AC2: internal pull requests get a preview, whoever the author is", () => {
   assert.match(deployJob(), /^ {4}needs: \[checks, smoke\]$/m);
   for (const branch of ["main", "develop"]) {
     const pull = { event: "pull_request", branch } as const;
-    for (const actor of ["owner", "teammate"]) {
-      assert.equal(deploymentAllowed({ ...pull, actor }), true);
+    for (const author of ["owner", "teammate"]) {
+      assert.equal(deploymentAllowed({ ...pull, author }), true);
     }
     for (const result of ["failure", "cancelled", "skipped"]) {
       assert.equal(deploymentAllowed({ ...pull, checks: result }), false);
@@ -177,7 +182,10 @@ test("AC2: internal pull requests get a preview, whoever the author is", () => {
 test("AC3: forks, Dependabot and other branches never deploy", () => {
   const pull = { event: "pull_request", branch: "develop" } as const;
   assert.equal(deploymentAllowed({ ...pull, head: "fork/repo" }), false);
-  assert.equal(deploymentAllowed({ ...pull, actor: "dependabot[bot]" }), false);
+  assert.equal(
+    deploymentAllowed({ ...pull, author: "dependabot[bot]" }),
+    false,
+  );
   assert.equal(deploymentAllowed({ ...pull, branch: "feature/x" }), false);
   assert.equal(deploymentAllowed({ event: "push", branch: "develop" }), false);
   // A deploy csak a CI-ból hívható, saját eseményre nem indul.

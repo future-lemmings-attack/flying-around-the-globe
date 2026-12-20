@@ -72,7 +72,7 @@ Pages-es változatának helyébe lép.
 - Sikertelen `checks` (PR-nél `browser-smoke`) után nincs deploy; az előző éles
   verzió marad kint.
 - Hiányzó secret esetén a job érthető hibaüzenettel áll le.
-- Forkból nyitott PR és Dependabot-futás nem kap secretet, ezért ott a deploy
+- Forkból vagy a Dependabot által nyitott PR nem kap secretet, ezért ott a deploy
   kimarad, nem pedig elbukik.
 - A deploy nem kötelező ellenőrzés, így a hibája nem akadályozza a merge-öt.
 - Az előnézeti címek nyilvánosak.
@@ -93,7 +93,7 @@ Pages-es változatának helyébe lép.
 - **AC2:** A repó saját ágáról a `develop`-ra vagy a `main`-re nyitott PR
   előnézetet kap, ha a `checks` és a `browser-smoke` is sikeres. A feltétel nem
   függ a commit vagy a PR emberi szerzőjétől.
-- **AC3:** Nincs deploy forkból nyitott PR-re, Dependabot-futásra, más célágra
+- **AC3:** Nincs deploy forkból vagy a Dependabot által nyitott PR-re, más célágra
   nyitott PR-re és a `main`-en kívüli ágra történő pushra.
 - **AC4:** A `deploy.yml` a CI `dist` artifactját tölti le; `push` esetén
   `wrangler deploy`, PR esetén `wrangler preview --name pr-<szám>` fut. Nem
