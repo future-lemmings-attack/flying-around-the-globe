@@ -1,5 +1,18 @@
 node_modules/
 dist/
+coverage/
+playwright-report/
+test-results/
 graphify-out/
 *.log
 .env
+.env.*
+.vercel/
+.wrangler/
+package-lock.json
+docs/stories
+.vercel
+.env*
+
+# Windows letöltési jelölés (WSL-be másoláskor külön fájlként jelenik meg)
+*:Zone.Identifier

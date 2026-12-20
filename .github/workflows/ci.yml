@@ -3,20 +3,27 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
+env:
+  HUSKY: 0
+
 jobs:
-  test-build:
+  checks:
+    name: checks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -24,6 +31,8 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm test
       - run: npm run build
 
@@ -31,3 +40,52 @@ jobs:
         with:
           name: dist
           path: dist/
+
+      - name: Measure logic coverage
+        shell: bash
+        run: |
+          echo '## Logic coverage' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          set +e
+          npm run test:coverage 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          statuses=("${PIPESTATUS[@]}")
+          set -e
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ "${statuses[1]}" -ne 0 ]; then
+            exit "${statuses[1]}"
+          fi
+          exit "${statuses[0]}"
+
+      - name: Check coverage threshold ratchet
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/check-coverage-ratchet.mjs "$BASE_SHA"
+
+  smoke:
+    name: browser-smoke
+    needs: checks
+    if: github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == 'develop')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:smoke
+
+  # Deploys the dist artifact of the checks job: main pushes to production,
+  # internal pull requests to a preview. Forks and Dependabot get no secrets,
+  # so they are skipped.
+  deploy:
+    needs: [checks, smoke]
+    if: ${{ !cancelled() && needs.checks.result == 'success' && ((github.event_name == 'pull_request' && needs.smoke.result == 'success' && (github.base_ref == 'main' || github.base_ref == 'develop') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/deploy.yml
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

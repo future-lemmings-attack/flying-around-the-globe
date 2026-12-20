@@ -1,6 +1,112 @@
-* { box-sizing: border-box; }
-html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-body { background: #051d31; }
-canvas { display: block; width: 100%; height: 100%; }
-#error { position: fixed; inset: 0; display: grid; place-content: center; padding: 2rem; background: #102b3b; color: white; font: 16px system-ui, sans-serif; text-align: center; }
-#error[hidden] { display: none; }
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  background: #051d31;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#error {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 2rem;
+  background: #102b3b;
+  color: white;
+  font:
+    16px system-ui,
+    sans-serif;
+  text-align: center;
+}
+#error[hidden] {
+  display: none;
+}
+/* Sebességmutató HUD (KAN-26): bal oldalt, függőlegesen középen. */
+#speed {
+  position: fixed;
+  left: 5.5vmin;
+  top: 50%;
+  transform: translateY(-50%);
+  color: white;
+  font:
+    700 clamp(14px, 3.4vmin, 40px) system-ui,
+    sans-serif;
+  /* Azonos széles számjegyek, hogy a felirat változáskor ne ugráljon. */
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 4px black;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+/* Iránytű HUD (KAN-25): a méret és a távolság kipróbálás után hangolható. */
+#compass {
+  /* vmin, nem px: így a böngésző nagyítása nem változtatja a méretet, az
+     iránytű a földgömbbel együtt az ablakhoz igazodik. */
+  --compass-offset: 5.5vmin;
+  --compass-size: 18vmin;
+  position: fixed;
+  right: var(--compass-offset);
+  bottom: var(--compass-offset);
+  width: var(--compass-size);
+  /* A magasságot a tok képének aránya adja (a viewBox-szal egyezik). */
+  aspect-ratio: 1;
+  pointer-events: none;
+  user-select: none;
+}
+#compass * {
+  pointer-events: none;
+}
+#compass-rose {
+  /* A viewBox (0,0) pontja a számlap közepe, a számlap e körül forog. */
+  transform-origin: 0 0;
+}
+#compass-rose circle {
+  fill: none;
+  stroke: white;
+}
+#compass-rose .tick-minor {
+  stroke-width: 2;
+  stroke-dasharray: 0.5 4.5;
+  /* A kör két osztás között kezdődik (rotate(2.5)), hogy a varrata ne essen
+     vonalkára. */
+  stroke-dashoffset: 2.75;
+  opacity: 0.75;
+}
+#compass-rose .tick-major {
+  stroke-width: 3;
+  stroke-dasharray: 1.1 18.9;
+  /* A kör keletről (90°) indul, az osztás viszont északtól 20°-onként van. */
+  stroke-dashoffset: 10.55;
+}
+#compass-rose text {
+  fill: white;
+  font:
+    700 5px Arial,
+    Helvetica,
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+/* Az id + osztály kell, hogy a fenti "#compass-rose text" szabályt felülírja. */
+#compass-rose .cardinal {
+  fill: #5df06e;
+  font-size: 9.5px;
+}
+#compass-rose #compass-north {
+  fill: #ff4d4d;
+}
+#compass-glass {
+  fill: url("#compass-glass-light");
+}

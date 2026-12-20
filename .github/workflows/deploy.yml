@@ -1,0 +1,67 @@
+# Publishes the build already verified by CI to Cloudflare Workers.
+# Input: the "dist" artifact of the calling run and the Cloudflare credentials.
+# Output: the production site on push, or a preview URL posted on the pull request.
+name: Deploy
+
+on:
+  workflow_call:
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  WRANGLER_VERSION: 4.176.0
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      # Sets the "url" output to the preview URL for pull requests.
+      - name: Deploy to Cloudflare
+        id: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::The CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required."
+            exit 1
+          fi
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            npx --yes "wrangler@$WRANGLER_VERSION" deploy
+          else
+            result=$(npx --yes "wrangler@$WRANGLER_VERSION" preview --name "pr-$PR_NUMBER" --json)
+            echo "$result"
+            url=$(node -p 'new URL(JSON.parse(process.argv[1]).preview.urls[0]).origin' "$result")
+            echo "url=$url" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Comment preview URL
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PREVIEW_URL: ${{ steps.cloudflare.outputs.url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh pr comment "$PR_NUMBER" --edit-last --create-if-none --body "Preview: $PREVIEW_URL"

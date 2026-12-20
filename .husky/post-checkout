@@ -1,0 +1,16 @@
+if [ "$3" != "1" ]; then
+  exit 0
+fi
+
+echo "Graphify: graph update started."
+if ! command -v graphify >/dev/null 2>&1; then
+  echo "Graphify error: the graphify command was not found in PATH." >&2
+  exit 1
+fi
+
+if graphify update . --force; then
+  echo "Graphify: graph updated successfully."
+else
+  echo "Graphify error: graph update failed; the branch switch has already completed." >&2
+  exit 1
+fi

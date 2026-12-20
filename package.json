@@ -3,23 +3,33 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "./start.sh",
     "build": "npm run typecheck && vite build",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:smoke": "playwright test",
     "prepare": "husky",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^24.0.0",
     "@types/three": "^0.187.0",
     "@typescript-eslint/eslint-plugin": "^8.75.0",
     "@typescript-eslint/parser": "^8.75.0",
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
     "husky": "^9.1.7",

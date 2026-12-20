@@ -1,0 +1,13 @@
+// Cloudflare Worker that serves the built site. Input: the dist/ folder created
+// by "npm run build". Deployed by .github/workflows/deploy.yml; see docs/ci.md.
+{
+  "name": "flying-around-the-globe",
+  "compatibility_date": "2026-12-19",
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "./dist",
+  },
+  // Pull request previews need no settings of their own.
+  "previews": {},
+}

@@ -1,0 +1,52 @@
+name: Security checks
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions: {}
+
+jobs:
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+
+  npm-audit:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Audit production dependencies
+        shell: bash
+        run: |
+          set +e
+          npm audit --omit=dev > "$RUNNER_TEMP/npm-audit.txt" 2>&1
+          status=$?
+          set -e
+          {
+            echo "## Production dependency audit"
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/npm-audit.txt"
+            echo '```'
+            echo
+            echo "Audit exit status: $status"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/npm-audit.txt"
+          exit "$status"
