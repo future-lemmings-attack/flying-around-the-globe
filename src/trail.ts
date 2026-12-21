@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { TRAIL_END_WIDTH, TRAIL_START_WIDTH } from "./scale.ts";
 
 // A két szárnyvégi csík. Egyetlen hálóban, lágy szélű szalagokként
 // rajzolódnak, ezért együtt egy rajzolási hívásba kerülnek.
@@ -10,9 +11,6 @@ export const MAX_SAMPLES = 40;
 
 /** Ennyi idő alatt halványul el egy pont (s); ez adja a csík hosszát. */
 const LIFETIME = 0.9;
-/** A csík félszélessége az elején és a végén, a jelenet egységében. */
-const START_WIDTH = 0.004;
-const END_WIDTH = 0.014;
 const OPACITY = 0.75;
 
 /** A csíkok száma; a sorrend a `plane.trailOrigins` sorrendje. */
@@ -89,7 +87,8 @@ export function createTrails(scene: THREE.Scene) {
   /** Egy minta kiírása a háló megadott sorába. */
   function writeRow(sample: Sample, row: number) {
     const life = Math.min(1, (time - sample.time) / LIFETIME);
-    const width = START_WIDTH + (END_WIDTH - START_WIDTH) * life;
+    const width =
+      TRAIL_START_WIDTH + (TRAIL_END_WIDTH - TRAIL_START_WIDTH) * life;
     for (let i = 0; i < STRANDS; i++) {
       const { x, y, z } = sample.points[i];
       for (let side = 0; side < ACROSS; side++) {

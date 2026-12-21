@@ -13,6 +13,7 @@ export default defineConfig({
         "src/livery.ts",
         "src/maneuvers.ts",
         "src/plane.ts",
+        "src/scale.ts",
         "src/smoke.ts",
         "src/speed.ts",
         "src/trail.ts",
