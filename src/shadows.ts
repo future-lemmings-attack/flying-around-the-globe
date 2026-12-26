@@ -4,7 +4,7 @@ import * as THREE from "three";
 export const SHADOW_CONFIG = Object.freeze({
   azimuthDegrees: 45,
   zenithDegrees: 30,
-  surfaceOffset: 0.1,
+  surfaceOffset: 0.08,
 });
 
 export interface ShadowConfig {
@@ -288,6 +288,7 @@ export function createAircraftShadow(
       foundMesh = true;
     }
     if (object instanceof THREE.Mesh) {
+      object.renderOrder = 1;
       object.material = new THREE.MeshBasicMaterial({
         color: 0x171a1f,
         transparent: true,
