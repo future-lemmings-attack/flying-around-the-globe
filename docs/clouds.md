@@ -9,12 +9,13 @@ removed clouds.
 
 ## Files
 
-| File                                             | Role                                                                                               |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `src/clouds.ts`                                  | `createClouds()`: groups, meshes, shaders, drift, fade-out, respawn                                |
-| `src/flight.ts`                                  | `Cloud` type; `dissipateClouds()`: detects contact with the plane and sets the cloud in motion     |
-| `src/main.ts`                                    | `start()`: creates the system with `RADIUS = 10`, `ALTITUDE = 0.14`; the animation loop updates it |
-| `tests/cloud*.test.ts`, `e2e/cloud-shape.e2e.ts` | tests                                                                                              |
+| File                                             | Role                                                                                           |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `src/clouds.ts`                                  | `createClouds()`: groups, meshes, shaders, drift, fade-out, respawn                            |
+| `src/flight.ts`                                  | `Cloud` type; `dissipateClouds()`: detects contact with the plane and sets the cloud in motion |
+| `src/main.ts`                                    | `start()`: creates the system; the animation loop updates it                                   |
+| `src/scale.ts`                                   | `RADIUS`, `ALTITUDE`, cloud sizes and spread, contact angle; see [scale.md](scale.md)          |
+| `tests/cloud*.test.ts`, `e2e/cloud-shape.e2e.ts` | tests                                                                                          |
 
 ## Life cycle of a cloud
 
@@ -32,7 +33,7 @@ second this takes about 1.2 s.
 
 On every frame, after the plane has moved, the animation loop calls:
 
-1. `dissipateClouds(clouds, flight.position, 0.025, flight.heading)`;
+1. `dissipateClouds(clouds, flight.position, DISSIPATE_ANGLE, flight.heading)`;
 2. `cloudSystem.update(time / 1000, delta, flight.position)`, with the times in
    seconds. The camera stays above the plane, so `flight.position` is the middle of
    the screen.
@@ -62,8 +63,8 @@ only one of them.
   random angle.
 - Each group has 18 to 28 clouds. With the current seed this gives 240 clouds.
 - Clouds are scattered around the group centre, denser towards the middle and
-  at most 0.54 units away.
-- Clouds in a group keep a minimum distance of 0.045 units. Each one gets 30
+  at most 0.27 units away.
+- Clouds in a group keep a minimum distance of 0.0225 units. Each one gets 30
   attempts to find a free place; if all fail, it is put at the group centre.
 
 Random values come from `randomGenerator(34)`, a generator with a fixed seed, so
@@ -73,16 +74,17 @@ the initial layout is the same on every page load. Adding or removing a
 ## The region around the camera
 
 All distances are angles at the centre of the globe, measured from the middle of
-the screen. The corner of a 16:9 screen is at about 0.24 rad, that of a 32:9
-screen at about 0.43 rad.
+the screen. The corner of a 16:9 screen is at about 0.13 rad, that of a 21:9
+screen at about 0.17 rad. On a 32:9 screen it is at about 0.29 rad, so a group can
+become visible in the corner as it enters.
 
-| Constant       | Value        | Meaning                                                 |
-| -------------- | ------------ | ------------------------------------------------------- |
-| `REGION_ENTRY` | 0.5–0.58 rad | where replacement and recycled group centres are placed |
-| `REGION_EXIT`  | 0.66 rad     | beyond this, a group leaves the region                  |
+| Constant       | Value         | Meaning                                                 |
+| -------------- | ------------- | ------------------------------------------------------- |
+| `REGION_ENTRY` | 0.25–0.29 rad | where replacement and recycled group centres are placed |
+| `REGION_EXIT`  | 0.33 rad      | beyond this, a group leaves the region                  |
 
 `recycleGroups()` moves each group that left the region, with its remaining clouds,
-to the opposite side, which is ahead of the plane in flight. Both edges are off
+to the opposite side, which is ahead of the plane in flight. Up to 21:9 both edges are off
 screen, so nobody sees a group jump. If you change the camera height or field of
 view, keep `REGION_ENTRY` outside the corner of the screen. Empty groups that leave
 the region are deleted.
@@ -97,7 +99,7 @@ screen.
 ## Contact with the plane: `dissipateClouds()`
 
 A cloud is hit when the angle between its direction and the direction of the
-plane is at most `radius`. The 0.025 rad used in `main.ts` is about 0.25 units
+plane is at most `radius`. The 0.012 rad (`DISSIPATE_ANGLE`) is about 0.12 units
 at cloud altitude. Only the centre of the cloud counts, not its drawn size.
 Clouds that are already drifting or removed are skipped. The function returns
 `true` if it hit at least one cloud.
@@ -126,7 +128,7 @@ clouds therefore stays roughly constant.
 
 ## Appearance
 
-Each cloud is a 1×1 plane, scaled to 0.40–0.79 by 0.32–0.83 units, that lies flat
+Each cloud is a 1×1 plane, scaled to 0.20–0.40 by 0.16–0.41 units, that lies flat
 above the surface. There is no texture: the fragment shader draws the soft,
 irregular outline and the white to blue-grey colours from layered noise.
 
