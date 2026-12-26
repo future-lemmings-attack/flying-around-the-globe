@@ -152,6 +152,7 @@ function randomGenerator(seed: number) {
 export interface CloudSystem {
   clouds: Cloud[];
   mesh: THREE.Group;
+  meshes: readonly THREE.Mesh[];
   update: (time: number, delta: number, center?: THREE.Vector3) => void;
 }
 
@@ -399,6 +400,7 @@ export function createClouds(
   return {
     clouds,
     mesh,
+    meshes: cloudMeshes,
 
     update(time: number, delta: number, center = view) {
       view.copy(center).normalize();

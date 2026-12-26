@@ -139,6 +139,11 @@ irregular outline and the white to blue-grey colours from layered noise.
 Clouds are transparent and do not write depth, so overlapping clouds do not cut
 each other off.
 
+Cloud shadows are maintained by `src/cloudShadow.ts` and use the shared offset
+calculation in `src/shadows.ts`. The shadow position follows the cloud height,
+the 45-degree azimuth and the 30-degree zenith; lifecycle visibility and mesh
+recycling remain synchronized with the cloud system.
+
 ## Performance
 
 All clouds share one geometry, but each has its own `ShaderMaterial` and is a

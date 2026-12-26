@@ -1,0 +1,352 @@
+import * as THREE from "three";
+
+/** Default shadow direction and surface placement configuration. */
+export const SHADOW_CONFIG = Object.freeze({
+  azimuthDegrees: 45,
+  zenithDegrees: 30,
+  surfaceOffset: 0.01,
+});
+
+export interface ShadowConfig {
+  azimuthDegrees: number;
+  zenithDegrees: number;
+  surfaceOffset: number;
+}
+
+const SCRATCH_NORMAL = new THREE.Vector3();
+const SCRATCH_WORLD_UP = new THREE.Vector3(0, 1, 0);
+const SCRATCH_NORTH = new THREE.Vector3();
+const SCRATCH_EAST = new THREE.Vector3();
+const SCRATCH_OFFSET = new THREE.Vector3();
+const SCRATCH_POSITION = new THREE.Vector3();
+const SCRATCH_DIRECTION = new THREE.Vector3();
+const SCRATCH_QUATERNION = new THREE.Quaternion();
+const SCRATCH_SCALE = new THREE.Vector3();
+const SCRATCH_Z_AXIS = new THREE.Vector3(0, 0, 1);
+
+/**
+ * Calculates a finite tangent-plane shadow offset from an object position,
+ * height and configured azimuth/zenith angles.
+ *
+ * @param position world position of the object
+ * @param height finite, positive height above the local surface
+ * @param config shadow angles and surface placement; defaults to SHADOW_CONFIG
+ * @returns tangent-plane offset vector in world units
+ */
+export function calculateShadowOffset(
+  position: THREE.Vector3,
+  height: number,
+  config: ShadowConfig = SHADOW_CONFIG,
+): THREE.Vector3 {
+  const offset = new THREE.Vector3();
+  calculateShadowOffsetInto(position, height, offset, config);
+  return offset;
+}
+
+/**
+ * Writes a shadow offset into a reusable target to avoid per-frame allocations.
+ *
+ * @param position world position of the object
+ * @param height finite, positive height above the local surface
+ * @param target vector that receives the calculated offset
+ * @param config shadow angles and surface placement
+ */
+export function calculateShadowOffsetInto(
+  position: THREE.Vector3,
+  height: number,
+  target: THREE.Vector3,
+  config: ShadowConfig = SHADOW_CONFIG,
+): THREE.Vector3 {
+  if (!position.toArray().every(Number.isFinite)) {
+    throw new Error("Az objektum pozíciójának végesnek kell lennie.");
+  }
+  if (!Number.isFinite(height) || height <= 0) {
+    throw new Error(
+      "Az objektummagasságnak pozitív, véges számnak kell lennie.",
+    );
+  }
+  if (
+    !Number.isFinite(config.azimuthDegrees) ||
+    !Number.isFinite(config.zenithDegrees)
+  ) {
+    throw new Error("Az árnyék szögeinek végesnek kell lenniük.");
+  }
+
+  SCRATCH_NORMAL.copy(position).normalize();
+  if (
+    !SCRATCH_NORMAL.toArray().every(Number.isFinite) ||
+    SCRATCH_NORMAL.lengthSq() === 0
+  ) {
+    throw new Error("Az árnyékpozíció nem lehet az origóban.");
+  }
+  SCRATCH_NORTH.copy(SCRATCH_WORLD_UP).addScaledVector(
+    SCRATCH_NORMAL,
+    -SCRATCH_WORLD_UP.dot(SCRATCH_NORMAL),
+  );
+  if (SCRATCH_NORTH.lengthSq() < 1e-10) {
+    SCRATCH_NORTH.set(1, 0, 0)
+      .addScaledVector(SCRATCH_NORMAL, -SCRATCH_NORMAL.x)
+      .normalize();
+  } else {
+    SCRATCH_NORTH.normalize();
+  }
+  SCRATCH_EAST.crossVectors(SCRATCH_NORMAL, SCRATCH_NORTH).normalize();
+
+  const azimuth = THREE.MathUtils.degToRad(config.azimuthDegrees);
+  const zenith = THREE.MathUtils.degToRad(config.zenithDegrees);
+  const distance = height * Math.tan(zenith);
+  target
+    .copy(SCRATCH_NORTH)
+    .multiplyScalar(Math.cos(azimuth) * distance)
+    .addScaledVector(SCRATCH_EAST, Math.sin(azimuth) * distance);
+  if (!target.toArray().every(Number.isFinite)) {
+    throw new Error("Az árnyékeltolás nem véges.");
+  }
+  return target;
+}
+
+export interface SurfaceShadows {
+  visibleCount: number;
+  meshes: readonly THREE.Mesh[];
+  update: () => void;
+  updateMeshMapping: (meshList: readonly THREE.Mesh[]) => void;
+  dispose: () => void;
+}
+
+export interface AircraftShadowSystem {
+  mesh: THREE.Mesh;
+  group: THREE.Object3D;
+  update: () => void;
+  dispose: () => void;
+}
+
+/** Creates one surface shadow system for one source mesh. */
+export function createSurfaceShadows(
+  scene: THREE.Scene,
+  clouds: readonly { visible: boolean }[],
+  cloudMeshes: readonly THREE.Mesh[],
+  surfaceRadius: (direction: THREE.Vector3) => number,
+): SurfaceShadows {
+  if (clouds.length !== cloudMeshes.length) {
+    throw new Error("A felhők és a mesh-ek száma nem egyezik.");
+  }
+
+  const group = new THREE.Group();
+  scene.add(group);
+  let currentCloudMeshes = [...cloudMeshes];
+  const shadowsByCloud = new Map<THREE.Mesh, THREE.Mesh>();
+  const freeShadows: THREE.Mesh[] = [];
+  let count = 0;
+
+  function createShadow(): THREE.Mesh {
+    const geometry = new THREE.CircleGeometry(1, 32);
+    const material = new THREE.MeshBasicMaterial({
+      color: 0x222832,
+      opacity: 0.18,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.renderOrder = 1;
+    group.add(mesh);
+    return mesh;
+  }
+
+  /**
+   * Updates each visible cloud shadow from the current mesh position and scale.
+   */
+  function update(): void {
+    count = 0;
+    for (let index = 0; index < clouds.length; index++) {
+      const cloudMesh = currentCloudMeshes[index];
+      let shadow = shadowsByCloud.get(cloudMesh);
+      if (!shadow) {
+        shadow = freeShadows.pop() ?? createShadow();
+        group.add(shadow);
+        shadowsByCloud.set(cloudMesh, shadow);
+      }
+      if (!clouds[index].visible) {
+        shadow.visible = false;
+        continue;
+      }
+
+      cloudMesh.updateWorldMatrix(true, false);
+      const position = cloudMesh.getWorldPosition(SCRATCH_POSITION);
+      const normal = SCRATCH_NORMAL.copy(position).normalize();
+      if (!normal.toArray().every(Number.isFinite) || normal.lengthSq() === 0) {
+        throw new Error("Az objektum pozíciója nem lehet az origó.");
+      }
+      const surfaceNormalRadius = surfaceRadius(normal);
+      if (!Number.isFinite(surfaceNormalRadius) || surfaceNormalRadius <= 0) {
+        throw new Error(
+          "A felszínsugárnak pozitív, véges számnak kell lennie.",
+        );
+      }
+      const height = Math.max(position.length() - surfaceNormalRadius, 0);
+      if (!Number.isFinite(height) || height <= 0) {
+        throw new Error(
+          "Az objektummagasságnak pozitív, véges számnak kell lennie.",
+        );
+      }
+      calculateShadowOffsetInto(position, height, SCRATCH_OFFSET);
+      const direction = SCRATCH_DIRECTION.copy(position)
+        .add(SCRATCH_OFFSET)
+        .normalize();
+      const radius = surfaceRadius(direction);
+      if (!Number.isFinite(radius) || radius <= 0) {
+        throw new Error(
+          "A felszínsugárnak pozitív, véges számnak kell lennie.",
+        );
+      }
+      shadow.position
+        .copy(direction)
+        .multiplyScalar(radius + SHADOW_CONFIG.surfaceOffset);
+      shadow.quaternion.setFromUnitVectors(SCRATCH_Z_AXIS, normal);
+      shadow.scale.set(cloudMesh.scale.x, cloudMesh.scale.y, cloudMesh.scale.z);
+      shadow.visible = true;
+      count++;
+    }
+  }
+
+  /**
+   * Rebinds cloud mesh instances after lifecycle respawn or recycling.
+   *
+   * @param meshList new ordered cloud mesh list
+   */
+  function updateMeshMapping(meshList: readonly THREE.Mesh[]): void {
+    if (meshList.length !== clouds.length) {
+      throw new Error("A felhők és a mesh-ek száma nem egyezik.");
+    }
+    currentCloudMeshes = [...meshList];
+  }
+
+  /**
+   * Releases all shadow geometry and removes the shadow group from the scene.
+   */
+  function dispose(): void {
+    for (const shadow of [...shadowsByCloud.values(), ...freeShadows]) {
+      shadow.geometry.dispose();
+      (shadow.material as THREE.Material).dispose();
+    }
+    shadowsByCloud.clear();
+    freeShadows.length = 0;
+    scene.remove(group);
+  }
+
+  return {
+    get visibleCount() {
+      return count;
+    },
+    get meshes() {
+      return [...shadowsByCloud.values()];
+    },
+    update,
+    updateMeshMapping,
+    dispose,
+  };
+}
+
+/**
+ * Creates an aircraft silhouette shadow tied to a live aircraft transform.
+ *
+ * @param scene scene that receives the shadow group
+ * @param aircraft aircraft group whose world transform is followed
+ * @param surfaceRadius surface radius callback for a normalized world direction
+ * @returns shadow system that updates the shadow mesh
+ */
+export function createAircraftShadow(
+  scene: THREE.Scene,
+  aircraft: THREE.Object3D,
+  surfaceRadius: (direction: THREE.Vector3) => number,
+): AircraftShadowSystem {
+  const aircraftClone = aircraft.clone(true);
+  let mesh: THREE.Mesh | undefined;
+  let foundMesh = false;
+  aircraftClone.traverse((object) => {
+    if (!foundMesh && object instanceof THREE.Mesh) {
+      mesh = object;
+      foundMesh = true;
+    }
+    if (object instanceof THREE.Mesh) {
+      object.material = new THREE.MeshBasicMaterial({
+        color: 0x171a1f,
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+    }
+  });
+
+  if (!foundMesh) {
+    mesh = new THREE.Mesh(
+      new THREE.CircleGeometry(0.9, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0x171a1f,
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    aircraftClone.add(mesh);
+  }
+  aircraftClone.visible = true;
+  scene.add(aircraftClone);
+  if (!mesh) {
+    throw new Error("Az árnyékmesh létrehozása nem sikerült.");
+  }
+
+  /**
+   * Updates the dark aircraft shadow from the live world transform.
+   */
+  function update(): void {
+    aircraft.updateWorldMatrix(true, true);
+    const position = aircraft.getWorldPosition(SCRATCH_POSITION);
+    const quaternion = aircraft.getWorldQuaternion(SCRATCH_QUATERNION);
+    const scale = aircraft.getWorldScale(SCRATCH_SCALE);
+    const normal = SCRATCH_NORMAL.copy(position).normalize();
+    if (!normal.toArray().every(Number.isFinite) || normal.lengthSq() === 0) {
+      throw new Error("Az objektum pozíciója nem lehet az origó.");
+    }
+    const surfaceNormalRadius = surfaceRadius(normal);
+    if (!Number.isFinite(surfaceNormalRadius) || surfaceNormalRadius <= 0) {
+      throw new Error("A felszínsugárnak pozitív, véges számnak kell lennie.");
+    }
+    const height = Math.max(position.length() - surfaceNormalRadius, 0);
+    if (!Number.isFinite(height) || height <= 0) {
+      throw new Error(
+        "Az objektummagasságnak pozitív, véges számnak kell lennie.",
+      );
+    }
+    calculateShadowOffsetInto(position, height, SCRATCH_OFFSET);
+    const direction = SCRATCH_DIRECTION.copy(position)
+      .add(SCRATCH_OFFSET)
+      .normalize();
+    const radius = surfaceRadius(direction);
+    if (!Number.isFinite(radius) || radius <= 0) {
+      throw new Error("A felszínsugárnak pozitív, véges számnak kell lennie.");
+    }
+    aircraftClone.position
+      .copy(direction)
+      .multiplyScalar(radius + SHADOW_CONFIG.surfaceOffset);
+    aircraftClone.quaternion.copy(quaternion);
+    aircraftClone.scale.copy(scale);
+    aircraftClone.visible = true;
+  }
+
+  /**
+   * Releases the aircraft shadow clone and removes it from the scene.
+   */
+  function dispose(): void {
+    aircraftClone.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        (object.material as THREE.Material).dispose();
+      }
+    });
+    scene.remove(aircraftClone);
+  }
+
+  return { mesh, group: aircraftClone, update, dispose };
+}

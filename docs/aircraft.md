@@ -17,6 +17,7 @@ rotate the model, never the flight state or the camera.
 | `src/trail.ts`     | Two white wingtip trails                             |
 | `src/speed.ts`     | km/h conversion and the `#speed` HUD element         |
 | `src/main.ts`      | Connects the parts in the animation loop             |
+| `src/shadows.ts`   | Aircraft silhouette and shared shadow calculations   |
 
 ## Controls
 
