@@ -118,12 +118,7 @@ async function start() {
     KeyE: () => maneuvers.start(),
     KeyG: () => smoke.toggle(),
   });
-  const cloudSystem = createClouds(
-    scene,
-    RADIUS,
-    ALTITUDE + 0.1,
-    flight.position,
-  );
+  const cloudSystem = createClouds(scene, RADIUS, ALTITUDE, flight.position);
   const cloudShadows = createCloudShadows(
     scene,
     cloudSystem.clouds,
@@ -176,7 +171,7 @@ async function start() {
     speedometer.update(flight.speed);
     plane.group.position
       .copy(flight.position)
-      .multiplyScalar(RADIUS + ALTITUDE + 0.15);
+      .multiplyScalar(RADIUS + FLIGHT_ALTITUDE);
     right.crossVectors(flight.position, flight.heading).normalize();
     basis.makeBasis(right, flight.position, flight.heading);
     plane.group.quaternion.setFromRotationMatrix(basis);
