@@ -4,7 +4,7 @@ import * as THREE from "three";
 export const SHADOW_CONFIG = Object.freeze({
   azimuthDegrees: 45,
   zenithDegrees: 30,
-  surfaceOffset: 0.01,
+  surfaceOffset: 0.1,
 });
 
 export interface ShadowConfig {
