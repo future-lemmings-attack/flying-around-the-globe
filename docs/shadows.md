@@ -37,10 +37,10 @@ affect it. Smoke and trails do not create shadow meshes.
 
 Shadow meshes render before the clouds, allowing clouds to cover the shadow.
 Callers can exclude specific aircraft objects, such as the canopy, from the
-shadow clone without changing the visible aircraft. For flip, loop, roll and bank, the shadow
-copies the visible source model hierarchy on every update, so the silhouette
-follows the inner `model.position` and `model.rotation` instead of only the
-outer aircraft position.
+shadow clone without changing the visible aircraft. For flip, loop, roll and
+bank, the shadow follows the model's rotation and forward movement, while its
+origin stays at the configured surface height rather than following loop
+lift. The cloned geometry remains three-dimensional.
 
 ## Integration
 

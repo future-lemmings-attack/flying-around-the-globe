@@ -173,7 +173,7 @@ async function start() {
     plane.group.quaternion.setFromRotationMatrix(basis);
     bank = updateBank(bank, controls, delta);
     plane.update(maneuvers, bank, time / 1000);
-    aircraftShadow.update(maneuvers, bank);
+    aircraftShadow.update(maneuvers, bank, plane.model);
     // A csíkok és a füst a látható géptől indulnak, így a hurkot is kirajzolják.
     trails.update(plane.trailOrigins, right, delta);
     smoke.update(plane.tail, plane.center, delta);

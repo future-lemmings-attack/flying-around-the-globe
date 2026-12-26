@@ -122,6 +122,7 @@ export interface AircraftShadowSystem {
   update: (
     maneuvers?: import("./maneuvers.ts").Maneuvers,
     bank?: number,
+    maneuverModel?: THREE.Object3D,
   ) => void;
   dispose: () => void;
 }
@@ -322,10 +323,22 @@ export function createAircraftShadow(
    * Updates the dark aircraft shadow from the live world transform.
    */
   function update(
-    _maneuvers?: import("./maneuvers.ts").Maneuvers,
+    maneuvers?: import("./maneuvers.ts").Maneuvers,
     _bank: number = 0,
+    maneuverModel?: THREE.Object3D,
   ): void {
     void _bank;
+    const modelIndex = maneuverModel
+      ? sourceObjects.indexOf(maneuverModel)
+      : -1;
+    if (
+      maneuverModel &&
+      (modelIndex < 1 || maneuverModel.parent !== aircraft)
+    ) {
+      throw new Error(
+        "A manővermodellnek a repülő közvetlen gyermekének kell lennie.",
+      );
+    }
     aircraft.updateWorldMatrix(true, true);
     for (let index = 1; index < sourceObjects.length; index++) {
       const sourceObject = sourceObjects[index];
@@ -335,6 +348,9 @@ export function createAircraftShadow(
       cloneObject.quaternion.copy(sourceObject.quaternion);
       cloneObject.rotation.copy(sourceObject.rotation);
       cloneObject.scale.copy(sourceObject.scale);
+    }
+    if (modelIndex > 0) {
+      cloneObjects[modelIndex].position.y -= maneuvers?.lift ?? 0;
     }
     for (const excludedObject of shadowExcludedObjects) {
       excludedObject.visible = false;
@@ -369,6 +385,21 @@ export function createAircraftShadow(
       .multiplyScalar(radius + SHADOW_CONFIG.surfaceOffset);
     aircraftClone.quaternion.copy(quaternion);
     aircraftClone.scale.copy(scale);
+    if (modelIndex > 0) {
+      // Project the maneuver model's origin back to the curved surface.
+      cloneObjects[modelIndex].getWorldPosition(SCRATCH_POSITION);
+      SCRATCH_DIRECTION.copy(SCRATCH_POSITION).normalize();
+      const modelRadius = surfaceRadius(SCRATCH_DIRECTION);
+      if (!Number.isFinite(modelRadius) || modelRadius <= 0) {
+        throw new Error(
+          "A felszínsugárnak pozitív, véges számnak kell lennie.",
+        );
+      }
+      SCRATCH_OFFSET.copy(SCRATCH_DIRECTION)
+        .multiplyScalar(modelRadius + SHADOW_CONFIG.surfaceOffset)
+        .sub(SCRATCH_POSITION);
+      aircraftClone.position.add(SCRATCH_OFFSET);
+    }
     aircraftClone.visible = true;
   }
 
