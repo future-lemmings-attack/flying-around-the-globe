@@ -1,25 +1,25 @@
 import * as THREE from "three";
+import {
+  PUFF_CONTACT_RADIUS,
+  PUFF_DISPERSE_SPEED,
+  PUFF_END_SIZE,
+  PUFF_SPACING,
+  PUFF_START_SIZE,
+} from "./scale.ts";
 
 // Rózsaszín füst: fix méretű, körkörösen újrahasznált készlet, amely egyetlen
 // rajzolási hívással jelenik meg.
 
 /** Az egyszerre élő pamacsok legnagyobb száma. */
-export const MAX_PUFFS = 240;
+export const MAX_PUFFS = 480;
 /** Egy érintetlen pamacs élettartama másodpercben. */
 export const PUFF_LIFETIME = 6;
-/** Két pamacs távolsága a jelenet egységében; sebességtől független. */
-const SPACING = 0.06;
 /** Ennyi ideig nem reagál a gépre, különben az azonnal szétfújná (s). */
 const FRESH_TIME = 1;
-/** Ilyen közel érinti a gép a pamacsot (jelenetegység). */
-const CONTACT_RADIUS = 0.18;
-/** Az érintett pamacs eltűnésének ideje (s) és sodródási sebessége. */
+/** Az érintett pamacs eltűnésének ideje (s). */
 const DISPERSE_TIME = 0.6;
-const DISPERSE_SPEED = 0.5;
 const MAX_OPACITY = 0.8;
 const FADE_IN_TIME = 0.12;
-const START_SIZE = 0.2;
-const END_SIZE = 0.6;
 
 const vertexShader = /* glsl */ `
   attribute float aOpacity;
@@ -165,13 +165,14 @@ export function createSmoke(scene: THREE.Scene) {
           puff.position.addScaledVector(puff.velocity, delta);
         } else if (
           puff.age > FRESH_TIME &&
-          puff.position.distanceToSquared(planePosition) < CONTACT_RADIUS ** 2
+          puff.position.distanceToSquared(planePosition) <
+            PUFF_CONTACT_RADIUS ** 2
         ) {
           puff.dispersed = 0;
           puff.velocity
             .subVectors(puff.position, planePosition)
             .normalize()
-            .multiplyScalar(DISPERSE_SPEED);
+            .multiplyScalar(PUFF_DISPERSE_SPEED);
         }
         puff.alive = puff.age < PUFF_LIFETIME && puff.dispersed < DISPERSE_TIME;
       }
@@ -190,7 +191,7 @@ export function createSmoke(scene: THREE.Scene) {
           point.copy(last);
           if (distance > 0) point.addScaledVector(travel, untilNext / distance);
           emit(point);
-          untilNext += SPACING;
+          untilNext += PUFF_SPACING;
         }
         untilNext -= distance;
         last.copy(tail);
@@ -203,7 +204,8 @@ export function createSmoke(scene: THREE.Scene) {
         const life = puff.age / PUFF_LIFETIME;
         const spread = Math.max(0, puff.dispersed) / DISPERSE_TIME;
         const size =
-          (START_SIZE + (END_SIZE - START_SIZE) * Math.sqrt(life)) *
+          (PUFF_START_SIZE +
+            (PUFF_END_SIZE - PUFF_START_SIZE) * Math.sqrt(life)) *
           (1 + spread * 0.6);
         matrix
           .makeBasis(puff.tangent, puff.bitangent, puff.normal)

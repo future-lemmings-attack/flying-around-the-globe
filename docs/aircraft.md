@@ -15,6 +15,7 @@ rotate the model, never the flight state or the camera.
 | `src/livery.ts`    | Generated textures: paint, gloss, reflected sky      |
 | `src/smoke.ts`     | Pink smoke puffs                                     |
 | `src/trail.ts`     | Two white wingtip trails                             |
+| `src/scale.ts`     | Sizes and distances, see [scale.md](scale.md)        |
 | `src/speed.ts`     | km/h conversion and the `#speed` HUD element         |
 | `src/main.ts`      | Connects the parts in the animation loop             |
 
@@ -113,8 +114,10 @@ three draw calls: the body, the transparent canopy and the propeller.
 | `SPEED_RESPONSE`, `TURN_RESPONSE`        | `src/flight.ts`    | 1.5, 6 per second      |
 | `FLIP_DURATION`                          | `src/maneuvers.ts` | 0.5 s                  |
 | `MANEUVER_DURATION`                      | `src/maneuvers.ts` | loop 2.2 s, roll 1.4 s |
-| `LOOP_RADIUS`                            | `src/maneuvers.ts` | 0.3                    |
-| `MAX_PUFFS`, `PUFF_LIFETIME`, `SPACING`  | `src/smoke.ts`     | 240, 6 s, 0.06         |
+| `PLANE_SCALE`                            | `src/scale.ts`     | 0.2                    |
+| `LOOP_RADIUS`                            | `src/scale.ts`     | 0.15                   |
+| `MAX_PUFFS`, `PUFF_LIFETIME`             | `src/smoke.ts`     | 480, 6 s               |
+| `PUFF_SPACING`                           | `src/scale.ts`     | 0.03                   |
 | `LIFETIME`                               | `src/trail.ts`     | 0.9 s                  |
 | `CRUISE_KMH`                             | `src/speed.ts`     | 240                    |
 

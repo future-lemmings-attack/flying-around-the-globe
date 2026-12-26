@@ -446,7 +446,7 @@ test("AC19: az érintett pamacs szétsodródik, a friss és a távoli nem", () =
 
 test("AC20: a pamacsok száma korlátos, a helyük újrahasznosul", () => {
   const smoke = createSmoke(new Scene());
-  assert.equal(MAX_PUFFS, 240);
+  assert.equal(MAX_PUFFS, 480);
   smoke.toggle();
   const buffer = smoke.mesh.instanceMatrix.array;
   const tail = new Vector3(0, 10, 0);

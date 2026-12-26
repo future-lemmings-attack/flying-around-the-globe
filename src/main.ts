@@ -9,14 +9,19 @@ import { createCompass } from "./compass.ts";
 import { createInput } from "./input.ts";
 import { createManeuvers, stepFlight } from "./maneuvers.ts";
 import { createPlane } from "./plane.ts";
+import {
+  ALTITUDE,
+  CAMERA_ALTITUDE,
+  DISSIPATE_ANGLE,
+  FLIGHT_ALTITUDE,
+  RADIUS,
+} from "./scale.ts";
 import { createSmoke } from "./smoke.ts";
 import { createSpeedometer } from "./speed.ts";
 import { createTrails } from "./trail.ts";
 import "./style.css";
 import { createClouds } from "./clouds.ts";
 
-const RADIUS = 10;
-const ALTITUDE = 0.14;
 function requiredElement(selector: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(selector);
   if (!element)
@@ -134,6 +139,10 @@ async function start() {
         maneuver: maneuvers.active,
         smoke: smoke.enabled,
         puffs: smoke.mesh.count,
+        // Magasságok a felszín felett, és a kamera lemaradása (rad).
+        cameraAltitude: camera.position.length() - RADIUS,
+        planeAltitude: plane.group.position.length() - RADIUS,
+        cameraLag: camera.position.angleTo(flight.position),
       }),
     });
   }
@@ -153,7 +162,7 @@ async function start() {
     speedometer.update(flight.speed);
     plane.group.position
       .copy(flight.position)
-      .multiplyScalar(RADIUS + ALTITUDE + 0.08);
+      .multiplyScalar(RADIUS + FLIGHT_ALTITUDE);
     right.crossVectors(flight.position, flight.heading).normalize();
     basis.makeBasis(right, flight.position, flight.heading);
     plane.group.quaternion.setFromRotationMatrix(basis);
@@ -163,12 +172,14 @@ async function start() {
     trails.update(plane.trailOrigins, right, delta);
     smoke.update(plane.tail, plane.center, delta);
     // Ütközésvizsgálat és a felhők meglökése.
-    dissipateClouds(clouds, flight.position, 0.025, flight.heading);
+    dissipateClouds(clouds, flight.position, DISSIPATE_ANGLE, flight.heading);
 
     // A felhők mozgásának és áttetszőségének frissítése.
     cloudSystem.update(time / 1000, delta, flight.position);
 
-    cameraPosition.copy(flight.position).multiplyScalar(RADIUS + 3.2);
+    cameraPosition
+      .copy(flight.position)
+      .multiplyScalar(RADIUS + CAMERA_ALTITUDE);
     const smoothing = firstFrame ? 1 : 1 - Math.exp(-5 * delta);
     camera.position.lerp(cameraPosition, smoothing);
     camera.up.copy(flight.heading);

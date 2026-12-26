@@ -9,14 +9,13 @@ import {
 } from "./livery.ts";
 import type { Band, Swatch } from "./livery.ts";
 import type { Maneuvers } from "./maneuvers.ts";
+import { PLANE_SCALE } from "./scale.ts";
 
 // Légcsavaros műrepülőgép. A modell tengelyei: +Z előre, +Y felfelé, X oldalra.
 // A test minden alkatrésze egyetlen geometriába olvad, a festésüket egy közös
 // textúra adja, ezért a test egy rajzolási hívás. Külön háló csak az, ami
 // átlátszó (kabintető) vagy mozog (légcsavar).
 
-/** A modell egységének mérete a jelenetben. */
-const SCALE = 0.4;
 /** A törzs két vége a modell Z tengelyén. */
 const TAIL_Z = -0.44;
 const NOSE_Z = 0.4;
@@ -459,7 +458,7 @@ export function createPlane() {
   propeller.renderOrder = 4;
 
   const model = new THREE.Group();
-  model.scale.setScalar(SCALE);
+  model.scale.setScalar(PLANE_SCALE);
   model.add(body, canopy, propeller);
   const group = new THREE.Group();
   group.add(model);

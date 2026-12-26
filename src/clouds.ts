@@ -1,5 +1,11 @@
 import * as THREE from "three";
 import type { Cloud } from "./flight.ts";
+import {
+  CLOUD_GROUP_SPREAD,
+  CLOUD_HEIGHT,
+  CLOUD_MIN_DISTANCE,
+  CLOUD_WIDTH,
+} from "./scale.ts";
 
 const CLOUD_GROUP_COUNT = 11;
 const MIN_CLOUDS_PER_GROUP = 18;
@@ -11,11 +17,11 @@ const CLOUD_RESPAWN_THRESHOLD = 23;
 const APPEAR_SECONDS = 4;
 
 // A felhők csak a kép közepe körül léteznek. Szögtávolságok onnan mérve (rad);
-// 16:9-es képernyőn a sarok kb. 0,24, 32:9-esen kb. 0,43 radiánra van.
+// a képernyő sarka 16:9-en kb. 0,13, 21:9-en 0,17, 32:9-en 0,29 radiánra van.
 /** Ennél messzebb kerülve egy csoport a terület túloldalára kerül át. */
-const REGION_EXIT = 0.66;
+const REGION_EXIT = 0.33;
 /** Ebben a sávban, a képernyőn kívül lépnek be az áthelyezett csoportok. */
-const REGION_ENTRY = { min: 0.5, max: 0.58 };
+const REGION_ENTRY = { min: 0.25, max: 0.29 };
 
 const vertexShader = `
   varying vec2 vUv;
@@ -251,7 +257,6 @@ export function createClouds(
       MIN_CLOUDS_PER_GROUP +
       Math.floor(random() * (MAX_CLOUDS_PER_GROUP - MIN_CLOUDS_PER_GROUP + 1));
 
-    const MIN_DISTANCE = 0.045;
     const MAX_ATTEMPTS = 30;
 
     const groupDirections: THREE.Vector3[] = [];
@@ -263,7 +268,7 @@ export function createClouds(
 
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         const angle = random() * Math.PI * 2;
-        const distance = Math.pow(random(), 1.3) * 0.4;
+        const distance = Math.pow(random(), 1.3) * CLOUD_GROUP_SPREAD;
 
         const irregularityX = 0.65 + random() * 0.7;
         const irregularityY = 0.65 + random() * 0.7;
@@ -279,7 +284,8 @@ export function createClouds(
           .normalize();
 
         const hasEnoughSpace = groupDirections.every(
-          (existing) => existing.distanceTo(candidate) >= MIN_DISTANCE / radius,
+          (existing) =>
+            existing.distanceTo(candidate) >= CLOUD_MIN_DISTANCE / radius,
         );
 
         if (hasEnoughSpace) {
@@ -296,8 +302,8 @@ export function createClouds(
 
       groupDirections.push(direction);
 
-      const width = (0.22 + random() * 0.22) * 1.8;
-      const height = (0.18 + random() * 0.28) * 1.8;
+      const width = between(CLOUD_WIDTH);
+      const height = between(CLOUD_HEIGHT);
 
       const material = new THREE.ShaderMaterial({
         vertexShader,
