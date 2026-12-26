@@ -15,7 +15,9 @@
     "prepare": "husky",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "check:earth": "node scripts/check-earth.mjs --local",
+    "check:earth:lock": "node scripts/check-earth.mjs --lock-only"
   },
   "dependencies": {
     "three": "^0.187.0"
