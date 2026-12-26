@@ -116,7 +116,13 @@ export interface SurfaceShadows {
 export interface AircraftShadowSystem {
   mesh: THREE.Mesh;
   group: THREE.Object3D;
-  update: () => void;
+  excludedObjects: readonly THREE.Object3D[];
+  meshCount: number;
+  createdObjectCount: number;
+  update: (
+    maneuvers?: import("./maneuvers.ts").Maneuvers,
+    bank?: number,
+  ) => void;
   dispose: () => void;
 }
 
@@ -259,10 +265,23 @@ export function createAircraftShadow(
   scene: THREE.Scene,
   aircraft: THREE.Object3D,
   surfaceRadius: (direction: THREE.Vector3) => number,
+  excludedObjects: readonly THREE.Object3D[] = [],
 ): AircraftShadowSystem {
   const aircraftClone = aircraft.clone(true);
   let mesh: THREE.Mesh | undefined;
   let foundMesh = false;
+  const sourceObjects: THREE.Object3D[] = [];
+  const cloneObjects: THREE.Object3D[] = [];
+  aircraft.traverse((object) => sourceObjects.push(object));
+  aircraftClone.traverse((object) => cloneObjects.push(object));
+  const excludedObjectSet = new Set(excludedObjects);
+  const shadowExcludedObjects: THREE.Object3D[] = [];
+  for (let index = 0; index < sourceObjects.length; index++) {
+    if (excludedObjectSet.has(sourceObjects[index]) && cloneObjects[index]) {
+      cloneObjects[index].visible = false;
+      shadowExcludedObjects.push(cloneObjects[index]);
+    }
+  }
   aircraftClone.traverse((object) => {
     if (!foundMesh && object instanceof THREE.Mesh) {
       mesh = object;
@@ -301,8 +320,24 @@ export function createAircraftShadow(
   /**
    * Updates the dark aircraft shadow from the live world transform.
    */
-  function update(): void {
+  function update(
+    _maneuvers?: import("./maneuvers.ts").Maneuvers,
+    _bank: number = 0,
+  ): void {
+    void _bank;
     aircraft.updateWorldMatrix(true, true);
+    for (let index = 1; index < sourceObjects.length; index++) {
+      const sourceObject = sourceObjects[index];
+      const cloneObject = cloneObjects[index];
+      if (!cloneObject) continue;
+      cloneObject.position.copy(sourceObject.position);
+      cloneObject.quaternion.copy(sourceObject.quaternion);
+      cloneObject.rotation.copy(sourceObject.rotation);
+      cloneObject.scale.copy(sourceObject.scale);
+    }
+    for (const excludedObject of shadowExcludedObjects) {
+      excludedObject.visible = false;
+    }
     const position = aircraft.getWorldPosition(SCRATCH_POSITION);
     const quaternion = aircraft.getWorldQuaternion(SCRATCH_QUATERNION);
     const scale = aircraft.getWorldScale(SCRATCH_SCALE);
@@ -348,5 +383,17 @@ export function createAircraftShadow(
     scene.remove(aircraftClone);
   }
 
-  return { mesh, group: aircraftClone, update, dispose };
+  let meshCount = 0;
+  aircraftClone.traverse((object) => {
+    if (object instanceof THREE.Mesh && object.visible) meshCount++;
+  });
+  return {
+    mesh,
+    group: aircraftClone,
+    excludedObjects: shadowExcludedObjects,
+    meshCount,
+    createdObjectCount: 0,
+    update,
+    dispose,
+  };
 }

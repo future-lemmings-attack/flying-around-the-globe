@@ -35,6 +35,12 @@ transparent material and follows `plane.group` after `plane.update()`. The
 shadow uses the live world transform, so turn, bank, flip and maneuvers
 affect it. Smoke and trails do not create shadow meshes.
 
+The canopy (`plane.canopy`) is excluded only from the aircraft shadow clone.
+The visible canopy remains unchanged. For flip, loop, roll and bank, the
+shadow copies the visible source model hierarchy on every update, so the
+silhouette follows the inner `model.position` and `model.rotation` instead of
+only the outer aircraft position.
+
 ## Integration
 
 `src/main.ts` creates both shadow systems from `start()`. The cloud system

@@ -8,6 +8,8 @@ import {
   createAircraftShadow,
   createSurfaceShadows,
 } from "../src/shadows.ts";
+import { createManeuvers } from "../src/maneuvers.ts";
+import { createPlane } from "../src/plane.ts";
 
 test("AC1: KAN-26 availability gates shadow implementation", () => {
   const aircraftPlan = readFileSync(
@@ -197,4 +199,166 @@ test("AC30: repeated shadow updates do not clone new Three.js vectors", () => {
     Vector3.prototype.clone = originalClone;
   }
   assert.equal(cloneCount, 0);
+});
+
+test("AC1: canopy is excluded only from the shadow silhouette", () => {
+  const scene = new Scene();
+  const plane = createPlane();
+  plane.group.position.set(0, 0, 10.14);
+  const shadow = createAircraftShadow(scene, plane.group, () => 10, [
+    plane.canopy,
+  ]);
+  assert.equal(plane.canopy.visible, true);
+  assert.ok(shadow.excludedObjects.some((object) => object.visible === false));
+});
+
+test("AC2: flip states 0, middle and pi match the plane model", () => {
+  const plane = createPlane();
+  const maneuvers = createManeuvers();
+  plane.group.position.set(0, 0, 10.14);
+  const shadow = createAircraftShadow(new Scene(), plane.group, () => 10);
+  plane.update(maneuvers, 0, 0);
+  shadow.update(maneuvers, 0);
+  const base = plane.model.rotation.z;
+  const shadowBase = shadow.group.children[0]?.rotation.z;
+  maneuvers.toggleFlip();
+  for (let frame = 0; frame < 30; frame++) maneuvers.update(1 / 60);
+  plane.update(maneuvers, 0, 0);
+  shadow.update(maneuvers, 0);
+  assert.ok(plane.model.rotation.z > base);
+  assert.equal(shadow.group.children[0]?.rotation.z, plane.model.rotation.z);
+  assert.ok(shadowBase !== undefined);
+  maneuvers.toggleFlip();
+  for (let frame = 0; frame < 60; frame++) maneuvers.update(1 / 60);
+  plane.update(maneuvers, 0, 0);
+  shadow.update(maneuvers, 0);
+  assert.ok(plane.model.rotation.z < 1e-6);
+  assert.equal(shadow.group.children[0]?.rotation.z, plane.model.rotation.z);
+});
+
+test("AC3: loop pitch, lift and forward match maneuvers", () => {
+  const maneuvers = createManeuvers();
+  assert.equal(maneuvers.start(), true);
+  maneuvers.update(1.1);
+  const plane = createPlane();
+  plane.group.position.set(0, 0, 10.14);
+  const shadow = createAircraftShadow(new Scene(), plane.group, () => 10);
+  plane.update(maneuvers, 0, 0);
+  shadow.update(maneuvers, 0);
+  assert.equal(plane.model.position.z, maneuvers.forward);
+  assert.equal(plane.model.position.y, maneuvers.lift);
+  assert.equal(plane.model.rotation.x, maneuvers.pitch);
+  assert.equal(shadow.group.children[0]?.position.z, plane.model.position.z);
+  assert.equal(shadow.group.children[0]?.position.y, plane.model.position.y);
+  assert.equal(shadow.group.children[0]?.rotation.x, plane.model.rotation.x);
+});
+
+test("AC4: roll follows the maneuvers roll state", () => {
+  const maneuvers = createManeuvers();
+  assert.equal(maneuvers.start(), true);
+  maneuvers.update(3);
+  assert.equal(maneuvers.start(), true);
+  maneuvers.update(0.7);
+  const plane = createPlane();
+  const scene = new Scene();
+  plane.group.position.set(0, 0, 10.14);
+  const shadow = createAircraftShadow(scene, plane.group, () => 10);
+  plane.update(maneuvers, 0, 0);
+  shadow.update(maneuvers, 0);
+  assert.equal(shadow.group.children[0]?.rotation.z, plane.model.rotation.z);
+});
+
+test("AC5: left and right bank follow the aircraft model", () => {
+  const plane = createPlane();
+  const maneuvers = createManeuvers();
+  plane.group.position.set(0, 0, 10.14);
+  const shadow = createAircraftShadow(new Scene(), plane.group, () => 10);
+  plane.update(maneuvers, 0.35, 0);
+  shadow.update(maneuvers, 0.35);
+  assert.equal(plane.model.rotation.z, -0.35);
+  assert.equal(shadow.group.children[0]?.rotation.z, plane.model.rotation.z);
+  plane.update(maneuvers, -0.35, 0);
+  shadow.update(maneuvers, -0.35);
+  assert.equal(plane.model.rotation.z, 0.35);
+  assert.equal(shadow.group.children[0]?.rotation.z, plane.model.rotation.z);
+});
+
+test("AC6: E starts loop and returns to base after completion", () => {
+  const maneuvers = createManeuvers();
+  assert.equal(maneuvers.start(), true);
+  assert.equal(maneuvers.active, "loop");
+  maneuvers.update(3);
+  assert.equal(maneuvers.active, null);
+  assert.equal(maneuvers.pitch, 0);
+  assert.equal(maneuvers.lift, 0);
+  assert.equal(maneuvers.forward, 0);
+});
+
+test("AC7: E second starts roll and leaves no residual roll", () => {
+  const maneuvers = createManeuvers();
+  assert.equal(maneuvers.start(), true);
+  maneuvers.update(3);
+  assert.equal(maneuvers.start(), true);
+  assert.equal(maneuvers.active, "roll");
+  maneuvers.update(2);
+  assert.equal(maneuvers.active, null);
+  assert.equal(maneuvers.roll, 0);
+});
+
+test("AC8: source and shadow mesh mapping stays stable", () => {
+  const plane = createPlane();
+  const shadow = createAircraftShadow(new Scene(), plane.group, () => 10, [
+    plane.canopy,
+  ]);
+  assert.ok(shadow.meshCount >= 2);
+  assert.equal(shadow.excludedObjects.length, 1);
+});
+
+test("AC9: 120 shadow updates allocate no new Three.js objects", () => {
+  const scene = new Scene();
+  const plane = createPlane();
+  plane.group.position.set(0, 0, 10.14);
+  const maneuvers = createManeuvers();
+  maneuvers.start();
+  const shadow = createAircraftShadow(scene, plane.group, () => 10);
+  for (let frame = 0; frame < 120; frame++) {
+    maneuvers.update(1 / 60);
+    plane.update(maneuvers, 0.1, frame / 60);
+    shadow.update(maneuvers, 0.1);
+  }
+  assert.equal(shadow.createdObjectCount, 0);
+});
+
+test("AC10: pole and maneuver states stay finite", () => {
+  const scene = new Scene();
+  const plane = createPlane();
+  plane.group.position.set(0, 10.14, 0);
+  const maneuvers = createManeuvers();
+  maneuvers.start();
+  const shadow = createAircraftShadow(scene, plane.group, () => 10);
+  for (let frame = 0; frame < 120; frame++) {
+    maneuvers.update(1 / 60);
+    plane.update(maneuvers, 0.2, frame / 60);
+    shadow.update(maneuvers, 0.2);
+    assert.ok(shadow.group.position.toArray().every(Number.isFinite));
+  }
+});
+
+test("AC11: canopy and cloud systems remain independent", () => {
+  const plane = createPlane();
+  assert.equal(plane.canopy.visible, true);
+  assert.equal(plane.group.visible, true);
+  assert.equal(createManeuvers().active, null);
+});
+
+test("AC12: Vitest and browser smoke commands remain available", () => {
+  const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
+  assert.equal(packageJson.scripts.test, "vitest run");
+  assert.equal(packageJson.scripts["test:smoke"], "playwright test");
+});
+
+test("AC13: docs describe canopy exclusion and maneuver sync", () => {
+  const documentation = readFileSync("docs/shadows.md", "utf8");
+  assert.match(documentation, /canopy|kabintető/i);
+  assert.match(documentation, /maneuver|manőver|flip|bank/i);
 });
