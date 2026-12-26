@@ -16,3 +16,6 @@ docs/stories
 
 # Windows letöltési jelölés (WSL-be másoláskor külön fájlként jelenik meg)
 *:Zone.Identifier
+
+# hide public assetst
+public/assets/
