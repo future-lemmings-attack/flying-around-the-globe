@@ -40,6 +40,10 @@ The application and the tests are written in TypeScript. Type checking:
 `npm run typecheck`; running the tests: `npm test`. `npm run build` creates the
 production build after type checking.
 
+`npm run check:earth` checks your local copy of the Earth asset package, which is
+not in Git. `npm run check:earth:lock` checks only the format of the version lock
+and needs no package. See [Earth assets](docs/earth-assets.md).
+
 `npm install` also activates the Husky Git hooks. Before a commit,
 `lint-staged` checks and formats the staged files, then `npm run lint` checks
 the whole project. If a check fails, the commit stops; fix the problem and try
