@@ -292,7 +292,7 @@ export function createAircraftShadow(
         color: 0x171a1f,
         transparent: true,
         opacity: 0.22,
-        depthWrite: false,
+        depthWrite: true,
         side: THREE.DoubleSide,
       });
     }
