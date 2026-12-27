@@ -10,7 +10,7 @@ aircraft silhouette shadow.
 
 - azimuth: 45 degrees, measured from north toward east
 - zenith: 30 degrees
-- surface offset: 0.01 world units
+- surface offset: 0.08 world units
 
 `calculateShadowOffset(position, height, config?)` receives a world position,
 the current object height above the surface and optional configuration. It
@@ -35,7 +35,10 @@ transparent material and follows `plane.group` after `plane.update()`. The
 shadow uses the live world transform, so turn, bank, flip and maneuvers
 affect it. Smoke and trails do not create shadow meshes.
 
-Shadow meshes render before the clouds, allowing clouds to cover the shadow.
+Shadow meshes render before the clouds without writing to the depth buffer.
+This lets transparent clouds cover even shadow geometry that extends above
+the cloud layer during a maneuver, while the shadow still tests against
+existing surface depth.
 Callers can exclude specific aircraft objects, such as the canopy, from the
 shadow clone without changing the visible aircraft. For flip, loop, roll and
 bank, the shadow follows the model's rotation and forward movement, while its
