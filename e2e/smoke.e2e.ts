@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ viewport: { width: 1280, height: 720 } });
+
 interface SmokeState {
   controls: {
     accelerate: boolean;

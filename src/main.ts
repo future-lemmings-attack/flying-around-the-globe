@@ -21,6 +21,8 @@ import { createSpeedometer } from "./speed.ts";
 import { createTrails } from "./trail.ts";
 import "./style.css";
 import { createClouds } from "./clouds.ts";
+import { createCloudShadows } from "./cloudShadow.ts";
+import { createAircraftShadow } from "./shadows.ts";
 
 function requiredElement(selector: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(selector);
@@ -117,6 +119,13 @@ async function start() {
     KeyG: () => smoke.toggle(),
   });
   const cloudSystem = createClouds(scene, RADIUS, ALTITUDE, flight.position);
+  const cloudShadows = createCloudShadows(
+    scene,
+    cloudSystem.clouds,
+    cloudSystem.meshes,
+    () => RADIUS,
+  );
+  const aircraftShadow = createAircraftShadow(scene, plane.group, () => RADIUS);
   const { clouds } = cloudSystem;
   const cameraPosition = new THREE.Vector3();
   const lookAt = new THREE.Vector3();
@@ -168,6 +177,7 @@ async function start() {
     plane.group.quaternion.setFromRotationMatrix(basis);
     bank = updateBank(bank, controls, delta);
     plane.update(maneuvers, bank, time / 1000);
+    aircraftShadow.update(maneuvers, bank, plane.model);
     // A csíkok és a füst a látható géptől indulnak, így a hurkot is kirajzolják.
     trails.update(plane.trailOrigins, right, delta);
     smoke.update(plane.tail, plane.center, delta);
@@ -176,6 +186,7 @@ async function start() {
 
     // A felhők mozgásának és áttetszőségének frissítése.
     cloudSystem.update(time / 1000, delta, flight.position);
+    cloudShadows.update();
 
     cameraPosition
       .copy(flight.position)

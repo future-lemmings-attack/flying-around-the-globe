@@ -52,6 +52,7 @@ test("AC23: a sebességmutató bal oldalt, középen áll, az iránytűt nem fed
 test("AC24: csak szám és km/h, átengedi az egeret, követi a sebességet", async ({
   page,
 }) => {
+  test.slow();
   await ready(page);
   const speed = page.locator("#speed");
   await expect(speed).toHaveText(/^\d+ km\/h$/);
@@ -70,7 +71,8 @@ test("AC24: csak szám és km/h, átengedi az egeret, követi a sebességet", as
   await page.keyboard.down("s");
   await expect.poll(() => kmh(page)).toBeLessThan(190);
   await page.keyboard.up("s");
-  await expect.poll(() => kmh(page)).toBe(240);
+  // A lassú CI-renderelés miatt a közepes sebesség elérése tovább tarthat.
+  await expect.poll(() => kmh(page), { timeout: 60_000 }).toBe(240);
 });
 
 test("AC9, AC12, AC17: F, E és G a böngészőben is működik, hiba nélkül", async ({

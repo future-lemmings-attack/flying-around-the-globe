@@ -18,6 +18,7 @@ rotate the model, never the flight state or the camera.
 | `src/scale.ts`     | Sizes and distances, see [scale.md](scale.md)        |
 | `src/speed.ts`     | km/h conversion and the `#speed` HUD element         |
 | `src/main.ts`      | Connects the parts in the animation loop             |
+| `src/shadows.ts`   | Aircraft silhouette and shared shadow calculations   |
 
 ## Controls
 
@@ -40,7 +41,9 @@ rotate the model, never the flight state or the camera.
 3. `plane.update()` applies the flip, the maneuver and the bank to the inner
    `model`, then computes `tail`,
    `center` and `trailOrigins` in world coordinates.
-4. `trails.update()` and `smoke.update()` use these visible positions, so they
+4. `aircraftShadow.update()` copies the live inner model hierarchy into the
+   surface shadow; the canopy is hidden only in that clone.
+5. `trails.update()` and `smoke.update()` use these visible positions, so they
    also draw the loop. Clouds still react to the real flight position.
 
 ## Speed and turning
