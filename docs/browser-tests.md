@@ -22,17 +22,18 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 
 ## Files
 
-| File                      | Covers                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------ |
-| `e2e/smoke.e2e.ts`        | Startup, WebGL, flight keys, no browser errors                                 |
-| `e2e/aircraft.e2e.ts`     | Plane, maneuvers and smoke                                                     |
-| `e2e/compass.e2e.ts`      | Compass HUD                                                                    |
-| `e2e/cloud-shape.e2e.ts`  | A drifting cloud fades out and disappears                                      |
-| `e2e/scale.e2e.ts`        | Proportions of the scene                                                       |
-| `e2e/loading.e2e.ts`      | Quality screen and graphics probe, see [Graphics quality](graphics-quality.md) |
-| `e2e/startGame.ts`        | Shared helper that opens the game and starts the flight                        |
-| `e2e/earth-assets.e2e.ts` | Decoding of the Earth maps                                                     |
-| `e2e/fixtures/earth/`     | Small sample package, see [Earth assets](earth-assets.md)                      |
+| File                          | Covers                                                                           |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| `e2e/smoke.e2e.ts`            | Startup, WebGL, flight keys, no browser errors                                   |
+| `e2e/aircraft.e2e.ts`         | Plane, maneuvers and smoke                                                       |
+| `e2e/compass.e2e.ts`          | Compass HUD                                                                      |
+| `e2e/cloud-shape.e2e.ts`      | A drifting cloud fades out and disappears                                        |
+| `e2e/scale.e2e.ts`            | Proportions of the scene                                                         |
+| `e2e/loading.e2e.ts`          | Quality screen and graphics probe, see [Graphics quality](graphics-quality.md)   |
+| `e2e/device-detection.e2e.ts` | Joystick or keyboard on phones, tablets and laptops, see [Controls](controls.md) |
+| `e2e/startGame.ts`            | Shared helper that opens the game and starts the flight                          |
+| `e2e/earth-assets.e2e.ts`     | Decoding of the Earth maps                                                       |
+| `e2e/fixtures/earth/`         | Small sample package, see [Earth assets](earth-assets.md)                        |
 
 ## Smoke mode
 
@@ -40,8 +41,9 @@ The server runs with `--mode smoke`, which changes two things:
 
 - `/earth/` serves the sample package instead of the developer's own copy.
 - `window.__flightSmoke()` returns the current state of the game: the chosen detail level
-  (`resolution`), the pressed controls, bank, number of rendered frames, speed, flip,
-  maneuver, smoke, and the altitudes of the plane and the camera. It is a snapshot; changing it does not affect the game.
+  (`resolution`), the detected control scheme (`controlScheme`), the pressed controls,
+  bank, number of rendered frames, speed, flip, maneuver, smoke, and the altitudes of the
+  plane and the camera. It is a snapshot; changing it does not affect the game.
 
 ## Slow rendering
 

@@ -6,6 +6,10 @@ import {
   updateBank,
 } from "./flight.ts";
 import { createCompass } from "./compass.ts";
+import {
+  detectControlScheme,
+  readInputSignals,
+} from "./controls/deviceDetection.ts";
 import { createInput } from "./input.ts";
 import { createManeuvers, stepFlight } from "./maneuvers.ts";
 import { createPlane } from "./plane.ts";
@@ -141,6 +145,10 @@ async function start() {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  // Decided once per start, before and independently of the graphics quality. It has no
+  // visible effect until the joystick exists (KAN-43, KAN-44).
+  const controlScheme = detectControlScheme(readInputSignals());
+
   // The new Earth maps are not used yet, so the level has no visible effect.
   const resolution = await selectResolution(renderer);
   if (!resolution) return;
@@ -218,6 +226,8 @@ async function start() {
       value: () => ({
         // The detail level chosen on the quality screen.
         resolution,
+        // "joystick" or "keyboard", detected at startup.
+        controlScheme,
         controls: { ...controls },
         bank,
         frames: renderedFrames,
