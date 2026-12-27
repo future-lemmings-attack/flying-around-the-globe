@@ -144,7 +144,8 @@ each other off.
 Cloud shadows are maintained by `src/cloudShadow.ts` and use the shared offset
 calculation in `src/shadows.ts`. The shadow position follows the cloud height,
 the 45-degree azimuth and the 30-degree zenith; lifecycle visibility and mesh
-recycling remain synchronized with the cloud system.
+recycling remain synchronized with the cloud system. The shadows are not drawn
+on the body of the plane; see [Surface shadows](shadows.md).
 
 ## Performance
 
@@ -186,3 +187,6 @@ Otherwise the number of clouds will slowly grow or shrink.
 - `tests/flight.test.ts`: contact detection and the direction of the push.
 - `e2e/cloud-shape.e2e.ts`: the drawn WebGL image of a cloud fades and
   disappears.
+- `tests/cloud-shadow.test.ts`: surface height and visibility of a cloud shadow,
+  invalid surface radius, disposal and the stencil test.
+- `e2e/cloud-shadow-fix.e2e.ts`: cloud shadows are not drawn on the plane.

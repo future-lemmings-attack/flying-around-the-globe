@@ -42,7 +42,7 @@ rotate the model, never the flight state or the camera.
    `model`, then computes `tail`,
    `center` and `trailOrigins` in world coordinates.
 4. `aircraftShadow.update()` copies the live inner model hierarchy into the
-   surface shadow; the canopy is hidden only in that clone.
+   surface shadow, including the canopy (see [Surface shadows](shadows.md)).
 5. `trails.update()` and `smoke.update()` use these visible positions, so they
    also draw the loop. Clouds still react to the real flight position.
 

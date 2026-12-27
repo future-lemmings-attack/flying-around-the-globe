@@ -22,15 +22,19 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 
 ## Files
 
-| File                      | Covers                                                    |
-| ------------------------- | --------------------------------------------------------- |
-| `e2e/smoke.e2e.ts`        | Startup, WebGL, flight keys, no browser errors            |
-| `e2e/aircraft.e2e.ts`     | Plane, maneuvers and smoke                                |
-| `e2e/compass.e2e.ts`      | Compass HUD                                               |
-| `e2e/cloud-shape.e2e.ts`  | A drifting cloud fades out and disappears                 |
-| `e2e/scale.e2e.ts`        | Proportions of the scene                                  |
-| `e2e/earth-assets.e2e.ts` | Decoding of the Earth maps                                |
-| `e2e/fixtures/earth/`     | Small sample package, see [Earth assets](earth-assets.md) |
+| File                                  | Covers                                                    |
+| ------------------------------------- | --------------------------------------------------------- |
+| `e2e/smoke.e2e.ts`                    | Startup, WebGL, flight keys, no browser errors            |
+| `e2e/aircraft.e2e.ts`                 | Plane, maneuvers and smoke                                |
+| `e2e/compass.e2e.ts`                  | Compass HUD                                               |
+| `e2e/cloud-shape.e2e.ts`              | A drifting cloud fades out and disappears                 |
+| `e2e/shadow-cloud-occlusion.e2e.ts`   | Clouds cover the shadow of the plane                      |
+| `e2e/shadow-aircraft-layering.e2e.ts` | The plane covers its own shadow                           |
+| `e2e/uniform-aircraft-shadow.e2e.ts`  | The shadow of the plane has one even shade                |
+| `e2e/cloud-shadow-fix.e2e.ts`         | Cloud shadows are not drawn on the plane                  |
+| `e2e/scale.e2e.ts`                    | Proportions of the scene                                  |
+| `e2e/earth-assets.e2e.ts`             | Decoding of the Earth maps                                |
+| `e2e/fixtures/earth/`                 | Small sample package, see [Earth assets](earth-assets.md) |
 
 ## Smoke mode
 

@@ -22,11 +22,10 @@ uses a stable alternate axis so the offset stays finite.
 
 ## Cloud shadows
 
-`createSurfaceShadows()` keeps a single mesh for each active cloud mesh. It
-derives height and surface radius on every update, copies cloud scale and
-visibility, and releases retired mappings. `createCloudShadows()` in
-`src/cloudShadow.ts` uses the same offset calculation for the existing soft
-cloud shader.
+The game uses `createCloudShadows()` in `src/cloudShadow.ts`, which draws the
+shadows with the soft cloud shader and reuses the meshes of removed clouds.
+`createSurfaceShadows()` in `src/shadows.ts` is a simpler variant with the same
+offset calculation; the game does not use it.
 
 The cloud shadows sit `surfaceOffset` above the surface, so a banked or rolling
 wing can dip below them. To keep them off the aircraft, their material tests
@@ -68,3 +67,14 @@ after the live object state has changed.
 For a future sun model, replace the azimuth and zenith source passed to
 `calculateShadowOffset()`. Cloud and aircraft renderers do not need to change
 their surface placement contract.
+
+## Tests
+
+- `tests/shadows.test.ts`: offset calculation, `createSurfaceShadows()` and the
+  aircraft shadow.
+- `tests/cloud-shadow.test.ts`: `createCloudShadows()`.
+- `tests/aircraft-shadow-exclusions.test.ts`,
+  `tests/shadow-maneuver-height.test.ts`, `tests/shadow-render-order.test.ts`:
+  exclusions, height during maneuvers and render order of the aircraft shadow.
+- `e2e/*shadow*.e2e.ts`: pixel tests of the layering of the shadows, the clouds
+  and the plane, see [Browser tests](browser-tests.md).
