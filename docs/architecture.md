@@ -5,26 +5,27 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 
 ## Modules
 
-| File                         | Role                                                     | Details                                 |
-| ---------------------------- | -------------------------------------------------------- | --------------------------------------- |
-| `src/main.ts`                | Startup, globe, camera and the frame loop                | this document                           |
-| `src/flight.ts`              | Flight state, movement on the sphere, geographic helpers | [Aircraft](aircraft.md)                 |
-| `src/input.ts`               | Keyboard state and one-shot keys                         | [Aircraft](aircraft.md)                 |
-| `src/maneuvers.ts`           | Flip, loop and roll; `stepFlight()`                      | [Aircraft](aircraft.md)                 |
-| `src/plane.ts`               | The plane model                                          | [Aircraft](aircraft.md)                 |
-| `src/livery.ts`              | Generated textures of the plane                          | [Aircraft](aircraft.md)                 |
-| `src/trail.ts`               | Wingtip trails                                           | [Aircraft](aircraft.md)                 |
-| `src/smoke.ts`               | Pink smoke                                               | [Aircraft](aircraft.md)                 |
-| `src/speed.ts`               | Speed HUD                                                | [Aircraft](aircraft.md)                 |
-| `src/clouds.ts`              | Cloud groups                                             | [Clouds](clouds.md)                     |
-| `src/cloudShadow.ts`         | Soft shadows of the clouds                               | `docs/shadows.md`                       |
-| `src/shadows.ts`             | Shared shadow rules and the shadow of the plane          | `docs/shadows.md`                       |
-| `src/compass.ts`             | Compass HUD                                              | [Compass HUD](compass.md)               |
-| `src/scale.ts`               | Sizes and distances                                      | [Scale](scale.md)                       |
-| `src/qualityScreen.ts`       | Screen for choosing the detail level                     | [Graphics quality](graphics-quality.md) |
-| `src/earth/quality.ts`       | Recommendation of the detail level                       | [Graphics quality](graphics-quality.md) |
-| `src/earth/graphicsProbe.ts` | Measurement of the frame times                           | [Graphics quality](graphics-quality.md) |
-| `src/earth/assets.ts`        | Loader of the new Earth maps; not used by the game yet   | [Earth assets](earth-assets.md)         |
+| File                              | Role                                                     | Details                                 |
+| --------------------------------- | -------------------------------------------------------- | --------------------------------------- |
+| `src/main.ts`                     | Startup, globe, camera and the frame loop                | this document                           |
+| `src/flight.ts`                   | Flight state, movement on the sphere, geographic helpers | [Aircraft](aircraft.md)                 |
+| `src/input.ts`                    | Keyboard state and one-shot keys                         | [Aircraft](aircraft.md)                 |
+| `src/controls/deviceDetection.ts` | Chooses joystick or keyboard at startup                  | [Controls](controls.md)                 |
+| `src/maneuvers.ts`                | Flip, loop and roll; `stepFlight()`                      | [Aircraft](aircraft.md)                 |
+| `src/plane.ts`                    | The plane model                                          | [Aircraft](aircraft.md)                 |
+| `src/livery.ts`                   | Generated textures of the plane                          | [Aircraft](aircraft.md)                 |
+| `src/trail.ts`                    | Wingtip trails                                           | [Aircraft](aircraft.md)                 |
+| `src/smoke.ts`                    | Pink smoke                                               | [Aircraft](aircraft.md)                 |
+| `src/speed.ts`                    | Speed HUD                                                | [Aircraft](aircraft.md)                 |
+| `src/clouds.ts`                   | Cloud groups                                             | [Clouds](clouds.md)                     |
+| `src/cloudShadow.ts`              | Soft shadows of the clouds                               | `docs/shadows.md`                       |
+| `src/shadows.ts`                  | Shared shadow rules and the shadow of the plane          | `docs/shadows.md`                       |
+| `src/compass.ts`                  | Compass HUD                                              | [Compass HUD](compass.md)               |
+| `src/scale.ts`                    | Sizes and distances                                      | [Scale](scale.md)                       |
+| `src/qualityScreen.ts`            | Screen for choosing the detail level                     | [Graphics quality](graphics-quality.md) |
+| `src/earth/quality.ts`            | Recommendation of the detail level                       | [Graphics quality](graphics-quality.md) |
+| `src/earth/graphicsProbe.ts`      | Measurement of the frame times                           | [Graphics quality](graphics-quality.md) |
+| `src/earth/assets.ts`             | Loader of the new Earth maps; not used by the game yet   | [Earth assets](earth-assets.md)         |
 
 Only `src/main.ts` connects the parts. The movement, input and speed modules do not
 touch the scene, so Vitest can test them without a browser.
@@ -36,15 +37,17 @@ touch the scene, so Vitest can test them without a browser.
 1. It creates the renderer, with the pixel ratio limited to 1.5, and adds its canvas to
    `#app`.
 2. It creates the scene, the camera and the lights.
-3. `selectResolution()` measures the device and waits until the player chooses a detail
+3. `detectControlScheme()` chooses the joystick or the keyboard for the whole session, see
+   [Controls](controls.md). The choice is not used yet.
+4. `selectResolution()` measures the device and waits until the player chooses a detail
    level, see [Graphics quality](graphics-quality.md). The level is not used yet.
-4. It loads `earth.png` and waits for it. Nothing of the game is drawn until the image
+5. It loads `earth.png` and waits for it. Nothing of the game is drawn until the image
    arrives.
-5. It brightens the dark ocean pixels on a canvas and uses the result as the texture of
+6. It brightens the dark ocean pixels on a canvas and uses the result as the texture of
    the globe, a sphere with the radius `RADIUS`.
-6. It creates the flight above southern Africa (30° S, 26° E), heading north, and then
+7. It creates the flight above southern Africa (30° S, 26° E), heading north, and then
    the HUD, the plane, the trails, the smoke, the input, the clouds and the shadows.
-7. It starts the loop with `renderer.setAnimationLoop()`.
+8. It starts the loop with `renderer.setAnimationLoop()`.
 
 ## Frame loop
 
