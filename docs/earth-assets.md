@@ -258,8 +258,12 @@ The check never updates the lock. Change it by hand:
    `manifestSha256` in the sample's own `earth-assets.lock.json`.
 6. The tests use `v1.3.0` in `tests/earth-fixture.ts` and `tests/earth-server.test.ts`
    for their generated package. They do not depend on the real version.
-7. Run `npm run check:earth` and
-   `npx vitest run tests/earth-assets.test.ts tests/earth-server.test.ts`.
+7. Update `EARTH_SIZES` in `src/earth/quality.ts`: the version, and for each level the sum
+   of the `bytes` of its four maps and `terrain.bin` in the new `manifest.json`. Then
+   update the expected values in `tests/quality.test.ts` and `e2e/loading.e2e.ts`, and the
+   table in [Graphics quality](graphics-quality.md#data-sizes).
+8. Run `npm run check:earth` and
+   `npx vitest run tests/earth-assets.test.ts tests/earth-server.test.ts tests/quality.test.ts`.
 
 ## Before you change the code
 

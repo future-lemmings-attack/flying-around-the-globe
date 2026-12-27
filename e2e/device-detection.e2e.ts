@@ -176,3 +176,93 @@ test("AC6: the keyboard still turns the plane in joystick mode", async ({
     .toBeGreaterThan(0.2);
   await page.keyboard.up("a");
 });
+
+// KAN-33: the guide on the quality screen shows only the detected controls.
+const keyboardGuide = (page: Page) =>
+  page.getByRole("region", { name: "Irányítás billentyűzettel" });
+const touchGuide = (page: Page) =>
+  page.getByRole("region", { name: "Irányítás érintéssel" });
+const comingSoon = (page: Page) =>
+  page.getByText("Az érintéses irányítás hamarosan érkezik.");
+
+/** Checks that one guide is visible and that the player cannot choose the controls. */
+async function expectOnlyGuide(page: Page, expected: "keyboard" | "touch") {
+  const keyboard = expected === "keyboard";
+  await expect(keyboardGuide(page)).toBeVisible({ visible: keyboard });
+  await expect(touchGuide(page)).toBeVisible({ visible: !keyboard });
+  await expect(comingSoon(page)).toBeVisible({ visible: !keyboard });
+  await expect(page.getByRole("radio")).toHaveCount(4);
+  await expect(
+    page.locator("#quality :is(select, [type=checkbox])"),
+  ).toHaveCount(0);
+  await expect(page.locator("#quality button")).toHaveCount(1);
+}
+
+for (const [name, expected] of [
+  ["iPhone 13", "touch"],
+  ["iPad Pro 11", "touch"],
+  ["Desktop Chrome", "keyboard"],
+] as const)
+  test(`KAN-33 AC8, AC10: ${name} shows only the ${expected} guide`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const { userAgent, viewport, isMobile, hasTouch } = devices[name];
+    const page = await browser.newPage({
+      ...{ baseURL, userAgent, viewport, isMobile, hasTouch },
+    });
+    await page.goto("/");
+    await expectOnlyGuide(page, expected);
+    const guide = expected === "touch" ? touchGuide(page) : keyboardGuide(page);
+    const topics =
+      expected === "touch"
+        ? ["joystick", "fordulás", "gyorsítás", "műrepülés", "füst"]
+        : ["W", "S", "A", "D", "F", "E", "G", "fordulás", "műrepülés", "füst"];
+    for (const topic of topics) await expect(guide).toContainText(topic);
+    await page.close();
+  });
+
+test.describe("the guide on a laptop with a touchscreen", () => {
+  test.use({ viewport: { width: 1280, height: 720 }, hasTouch: true });
+
+  test("KAN-33 AC8, AC10: touching and resizing keep the keyboard guide", async ({
+    page,
+  }) => {
+    await emulate(page, "laptop");
+    await page.goto("/");
+    await expectOnlyGuide(page, "keyboard");
+    await page.getByRole("radio", { name: /– 1K/ }).tap();
+    await page.setViewportSize({ width: 390, height: 700 });
+    await setDevice(page, "phone");
+    await expectOnlyGuide(page, "keyboard");
+  });
+});
+
+for (const device of ["phone", "laptop"] as const)
+  test.describe(`on a small screen of a ${device}`, () => {
+    test.use({ viewport: { width: 320, height: 568 } });
+
+    test("KAN-33 AC11: the screen fits and the start button can be reached", async ({
+      page,
+    }) => {
+      await emulate(page, device);
+      // The reasons of the disabled levels are the longest texts.
+      await page.addInitScript(() => {
+        const original = WebGL2RenderingContext.prototype.getParameter;
+        WebGL2RenderingContext.prototype.getParameter = function (name) {
+          return name === this.MAX_TEXTURE_SIZE
+            ? 1024
+            : original.call(this, name);
+        };
+      });
+      await page.goto("/");
+      await expectOnlyGuide(page, device === "phone" ? "touch" : "keyboard");
+      const overflow = await page
+        .locator("#quality")
+        .evaluate((form) => form.scrollWidth - form.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      const button = page.getByRole("button", { name: "Repülés indítása" });
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toBeInViewport({ ratio: 1 });
+    });
+  });

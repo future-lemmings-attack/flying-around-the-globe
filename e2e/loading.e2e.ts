@@ -359,3 +359,162 @@ test("AC6: the game passes VITE_EARTH_RESOLUTION to the recommendation", async (
   await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 1K");
   await expect(level(page, "4K")).toBeEnabled();
 });
+
+// KAN-33: data sizes, reasons of the disabled levels and the ways to start.
+const size = (page: Page) => page.getByText(/^Adatcsomag mérete:/);
+const sizes = { "1K": "0,63 MiB", "2K": "1,45 MiB", "4K": "4,10 MiB" } as const;
+const levelNames = ["1K", "2K", "4K"] as const;
+/** Lets the clock run and waits for the flight. Returns the level it started with. */
+async function startedLevel(page: Page) {
+  await page.clock.resume();
+  await expect
+    .poll(async () => (await state(page))?.frames ?? 0)
+    .toBeGreaterThan(1);
+  return (await state(page))?.resolution;
+}
+
+test("KAN-33 AC1: the status and the size wait for the measurement", async ({
+  page,
+}) => {
+  await openWithClock(page, 16);
+  await expect(measuring(page)).toBeVisible();
+  await expect(size(page)).toHaveText("Adatcsomag mérete: a felmérés után");
+  // Screen readers announce the changes of the size.
+  await expect(size(page)).toHaveAttribute("aria-live", "polite");
+  await expect(auto(page)).toBeChecked();
+  await finishProbe(page);
+  await expect(auto(page)).toBeChecked();
+  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 4K");
+});
+
+for (const [pace, recommended] of [
+  [16, "4K"],
+  [30, "2K"],
+  [50, "1K"],
+] as const)
+  test(`KAN-33 AC2: the size follows the choice and the recommended ${recommended}`, async ({
+    page,
+  }) => {
+    await openWithClock(page, pace);
+    await finishProbe(page);
+    await expect(size(page)).toHaveText(
+      `Adatcsomag mérete: ${sizes[recommended]}`,
+    );
+    for (const name of levelNames) {
+      await expect(level(page, name)).toHaveAccessibleName(
+        new RegExp(`– ${name} · ${sizes[name]}$`),
+      );
+      await level(page, name).check();
+      await expect(size(page)).toHaveText(`Adatcsomag mérete: ${sizes[name]}`);
+    }
+    await auto(page).check();
+    await expect(size(page)).toHaveText(
+      `Adatcsomag mérete: ${sizes[recommended]}`,
+    );
+  });
+
+for (const [criterion, limit, disabled, enabled] of [
+  ["AC3", 1024, { "2K": 2048, "4K": 4096 }, ["1K"]],
+  ["AC9", 2048, { "4K": 4096 }, ["1K", "2K"]],
+] as const)
+  test(`KAN-33 ${criterion}: a limit of ${limit} disables levels with a reason`, async ({
+    page,
+  }) => {
+    await openWithClock(page, 16, limit);
+    for (const [name, needed] of Object.entries(disabled)) {
+      const option = level(page, name as "2K" | "4K");
+      await expect(option).toBeDisabled();
+      const reason = `(ezen az eszközön nem támogatott: ${needed} képpontos textúra kell hozzá, az eszköz határa ${limit})`;
+      await expect(page.getByText(reason)).toBeVisible();
+      expect(await option.evaluate(labelText)).toContain(reason);
+    }
+    for (const name of enabled) {
+      await expect(level(page, name)).toBeEnabled();
+      await expect(level(page, name)).not.toHaveAccessibleName(/támogatott/);
+    }
+    await finishProbe(page);
+    await expect(auto(page)).toHaveAccessibleName(
+      `Automatikus – ajánlott ${enabled.at(-1)}`,
+    );
+  });
+
+/** Returns the text of the label of an option, with single spaces. */
+function labelText(input: Element) {
+  const label = (input as HTMLInputElement).labels?.[0];
+  return label?.textContent.replace(/\s+/g, " ") ?? "";
+}
+
+test("KAN-33 AC4: a supported level above the recommendation can be started", async ({
+  page,
+}) => {
+  await openWithClock(page, 30);
+  await finishProbe(page);
+  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 2K");
+  await level(page, "4K").check();
+  await expect(size(page)).toHaveText("Adatcsomag mérete: 4,10 MiB");
+  await startButton(page).click();
+  expect(await startedLevel(page)).toBe("4k");
+});
+
+test("KAN-33 AC5: a late result keeps the manual choice and its size", async ({
+  page,
+}) => {
+  await openWithClock(page, 16);
+  await expect(measuring(page)).toBeVisible();
+  await level(page, "1K").check();
+  await finishProbe(page);
+  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 4K");
+  await expect(level(page, "1K")).toBeChecked();
+  await expect(size(page)).toHaveText("Adatcsomag mérete: 0,63 MiB");
+  await startButton(page).click();
+  expect(await startedLevel(page)).toBe("1k");
+});
+
+test("KAN-33 AC6: the keyboard starts the game with the chosen level", async ({
+  page,
+}) => {
+  await openWithClock(page, 16);
+  await finishProbe(page);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(level(page, "2K")).toBeChecked();
+  await expect(size(page)).toHaveText("Adatcsomag mérete: 1,45 MiB");
+  await page.keyboard.press("Tab");
+  await expect(startButton(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  expect(await startedLevel(page)).toBe("2k");
+});
+
+test.describe("on a touchscreen", () => {
+  test.use({ hasTouch: true });
+
+  test("KAN-33 AC6: touching starts the game with the chosen level", async ({
+    page,
+  }) => {
+    await openWithClock(page, 16);
+    await level(page, "2K").tap();
+    await expect(size(page)).toHaveText("Adatcsomag mérete: 1,45 MiB");
+    await startButton(page).tap();
+    expect(await startedLevel(page)).toBe("2k");
+  });
+});
+
+test("KAN-33 AC7: choosing and showing sizes requests nothing of the Earth", async ({
+  page,
+}) => {
+  const requests = earthRequests(page);
+  await openWithClock(page, 16);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await expect(size(page)).toBeVisible();
+  for (const name of levelNames) await level(page, name).check();
+  await finishProbe(page);
+  for (const name of levelNames) await level(page, name).check();
+  await auto(page).check();
+  await expect(size(page)).toHaveText("Adatcsomag mérete: 4,10 MiB");
+  await page.waitForLoadState("networkidle");
+  expect(requests).toEqual([]);
+  await startButton(page).click();
+  await page.clock.resume();
+  await expect.poll(() => requests).toEqual(["/earth.png"]);
+});

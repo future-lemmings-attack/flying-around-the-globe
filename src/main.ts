@@ -9,6 +9,7 @@ import { createCompass } from "./compass.ts";
 import {
   detectControlScheme,
   readInputSignals,
+  type ControlScheme,
 } from "./controls/deviceDetection.ts";
 import { createInput } from "./input.ts";
 import { createManeuvers, stepFlight } from "./maneuvers.ts";
@@ -28,7 +29,7 @@ import { createClouds } from "./clouds.ts";
 import { createCloudShadows } from "./cloudShadow.ts";
 import type { EarthResolution } from "./earth/assets.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
-import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
+import { recommendResolution } from "./earth/quality.ts";
 import { chooseResolution } from "./qualityScreen.ts";
 import { createAircraftShadow } from "./shadows.ts";
 
@@ -56,12 +57,14 @@ interface OptionalSignals {
 /**
  * Measures the device and lets the player choose the detail level of the Earth. No
  * picture of the Earth may be requested before this ends.
- * Input: the renderer of the game, already sized.
+ * Input: the renderer of the game, already sized, and the control scheme, whose guide
+ * the screen shows.
  * Returns the chosen level, or undefined after showing an error if the device does not
  * support even 1K; rejects if VITE_EARTH_RESOLUTION has a wrong value.
  */
 async function selectResolution(
   renderer: THREE.WebGLRenderer,
+  controlScheme: ControlScheme,
 ): Promise<EarthResolution | undefined> {
   const { maxTextureSize } = renderer.capabilities;
   /** Input: the measured frame times. Returns the level for this device. */
@@ -100,7 +103,8 @@ async function selectResolution(
   );
   const resolution = await chooseResolution(
     requiredElement("#quality") as HTMLFormElement,
-    supportedResolutions(maxTextureSize),
+    maxTextureSize,
+    controlScheme,
     recommendation,
   );
   stop();
@@ -145,12 +149,12 @@ async function start() {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  // Decided once per start, before and independently of the graphics quality. It has no
-  // visible effect until the joystick exists (KAN-43, KAN-44).
+  // Decided once per start, before and independently of the graphics quality. It only
+  // selects the guide until the joystick exists (KAN-43, KAN-44).
   const controlScheme = detectControlScheme(readInputSignals());
 
   // The new Earth maps are not used yet, so the level has no visible effect.
-  const resolution = await selectResolution(renderer);
+  const resolution = await selectResolution(renderer, controlScheme);
   if (!resolution) return;
 
   const image = await new THREE.ImageLoader().loadAsync(

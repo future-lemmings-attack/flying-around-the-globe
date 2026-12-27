@@ -76,7 +76,8 @@
     </svg>
     <!-- Sebességmutató HUD (KAN-26): a szöveget a src/speed.ts frissíti. -->
     <div id="speed" aria-hidden="true">200 km/h</div>
-    <!-- Minőségválasztó (KAN-32): a src/qualityScreen.ts jeleníti meg és kezeli. -->
+    <!-- Minőségválasztó (KAN-32) és vezérlési útmutató (KAN-33): a
+         src/qualityScreen.ts jeleníti meg és kezeli. -->
     <form id="quality" aria-labelledby="quality-title" hidden>
       <h1 id="quality-title">Grafikai minőség</h1>
       <p role="status">A grafikai teljesítmény felmérése…</p>
@@ -85,14 +86,46 @@
         <span id="quality-auto">Automatikus</span>
       </label>
       <label>
-        <input type="radio" name="quality" value="1k" /> Alacsony – 1K
+        <input type="radio" name="quality" value="1k" />
+        <span>Alacsony – 1K</span>
       </label>
       <label>
-        <input type="radio" name="quality" value="2k" /> Közepes – 2K
+        <input type="radio" name="quality" value="2k" />
+        <span>Közepes – 2K</span>
       </label>
       <label>
-        <input type="radio" name="quality" value="4k" /> Magas – 4K
+        <input type="radio" name="quality" value="4k" />
+        <span>Magas – 4K</span>
       </label>
+      <!-- A választott szint adatmérete (KAN-33). -->
+      <p id="quality-size" aria-live="polite"></p>
+      <!-- Csak a felismert vezérlés útmutatója jelenik meg (KAN-33). -->
+      <section data-scheme="keyboard" aria-labelledby="keyboard-guide" hidden>
+        <h2 id="keyboard-guide">Irányítás billentyűzettel</h2>
+        <dl>
+          <dt>W / S</dt>
+          <dd>gyorsítás / lassítás</dd>
+          <dt>A / D</dt>
+          <dd>fordulás balra / jobbra</dd>
+          <dt>F</dt>
+          <dd>háton repülés</dd>
+          <dt>E</dt>
+          <dd>műrepülés</dd>
+          <dt>G</dt>
+          <dd>füst be / ki</dd>
+        </dl>
+      </section>
+      <section data-scheme="joystick" aria-labelledby="touch-guide" hidden>
+        <h2 id="touch-guide">Irányítás érintéssel</h2>
+        <dl>
+          <dt>Bal oldali joystick</dt>
+          <dd>húzás oldalra: fordulás, fel / le: gyorsítás / lassítás</dd>
+          <dt>Jobb oldali gombok</dt>
+          <dd>háton repülés, műrepülés, füst</dd>
+        </dl>
+        <!-- A joystick és a gombok elkészültekor törlendő (KAN-43, KAN-44). -->
+        <p>Az érintéses irányítás hamarosan érkezik.</p>
+      </section>
       <button type="submit">Repülés indítása</button>
     </form>
     <div id="error" role="alert" hidden></div>

@@ -1,7 +1,8 @@
 # Graphics quality
 
 Before the flight the game measures the device and recommends a detail level for the
-Earth: 1K, 2K or 4K. The player accepts it or picks another level. No picture of the
+Earth: 1K, 2K or 4K. The player accepts it or picks another level, and sees the data size
+of the choice and the guide of the detected [controls](controls.md). No picture of the
 Earth is requested before the start button is pressed.
 
 The game still flies with `earth.png`, so **the chosen level has no visible effect yet**.
@@ -9,20 +10,22 @@ The choice is not saved either: every start measures again.
 
 ## Files
 
-| File                         | Role                                                                  |
-| ---------------------------- | --------------------------------------------------------------------- |
-| `src/earth/quality.ts`       | Limits and the decision. No DOM or WebGL, tested with Vitest          |
-| `src/earth/graphicsProbe.ts` | Draws the test scene and collects the frame times                     |
-| `src/qualityScreen.ts`       | The screen: options, recommendation and start button                  |
-| `src/main.ts`                | `selectResolution()` reads the browser signals and connects the parts |
-| `index.html`                 | The elements of the screen, in the `#quality` form                    |
+| File                         | Role                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| `src/earth/quality.ts`       | Limits, data sizes and the decision. No DOM or WebGL, tested with Vitest |
+| `src/earth/graphicsProbe.ts` | Draws the test scene and collects the frame times                        |
+| `src/qualityScreen.ts`       | The screen: options, sizes, control guide and start button               |
+| `src/main.ts`                | `selectResolution()` reads the browser signals and connects the parts    |
+| `index.html`                 | The elements of the screen, in the `#quality` form                       |
 
-| Function                                            | Result                                                                           |
-| --------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `supportedResolutions(maxTextureSize)`              | The levels that fit into a texture, in ascending order                           |
-| `recommendResolution(samples, signals)`             | The recommended level, or `undefined` if not even 1K is supported                |
-| `measureFrameTimes(renderer, signal)`               | The frame times in milliseconds; rejects if it is cancelled or the drawing fails |
-| `chooseResolution(form, supported, recommendation)` | The level that is valid when the player presses the start button                 |
+| Function                                                                | Result                                                                           |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `supportedResolutions(maxTextureSize)`                                  | The levels that fit into a texture, in ascending order                           |
+| `recommendResolution(samples, signals)`                                 | The recommended level, or `undefined` if not even 1K is supported                |
+| `measureFrameTimes(renderer, signal)`                                   | The frame times in milliseconds; rejects if it is cancelled or the drawing fails |
+| `textureWidth(level)`                                                   | The width of the maps in pixels                                                  |
+| `formatSize(bytes)`                                                     | The size as text in MiB, with a decimal comma                                    |
+| `chooseResolution(form, maxTextureSize, controlScheme, recommendation)` | The level that is valid when the player presses the start button                 |
 
 ## The probe
 
@@ -70,13 +73,40 @@ no effect.
 `VITE_EARTH_RESOLUTION` limits only the recommendation. The player can still pick every
 level that `MAX_TEXTURE_SIZE` allows.
 
+## Data sizes
+
+`EARTH_SIZES` in `src/earth/quality.ts` holds the package version and the size of the five
+files that a level needs: its `land.webp`, `ocean.webp`, `surface.png` and `lakes.png`, and
+the shared `terrain.bin`.
+
+| Level | Bytes     | MiB  |
+| ----- | --------- | ---- |
+| 1K    | 662,042   | 0.63 |
+| 2K    | 1,519,264 | 1.45 |
+| 4K    | 4,300,449 | 4.10 |
+
+- **They are constants**, because the manifest is not in Git, and downloading it would be
+  an Earth request before the start.
+- **They must follow the package version.** A test fails if `EARTH_SIZES.version` differs
+  from `earth-assets.lock.json`. It cannot check the bytes; see
+  [Changing the version](earth-assets.md#changing-the-version).
+- **The screen shows the size of the package, not of the real download.** The game still
+  downloads only `earth.png`, whichever level is chosen.
+
 ## The screen
 
 - The automatic mode is selected first. In this mode the start button waits for the
   recommendation.
 - The other levels can be used during the measurement. Starting cancels the probe.
 - The recommendation changes only the label of the automatic mode, never the selection.
-- Levels that do not fit into a texture are disabled and say so.
+- The `#quality-size` line shows the size of the level that would start now: the picked
+  one, or the recommended one in automatic mode. Until the recommendation arrives, it says
+  that the size is known after the measurement. Screen readers announce its changes.
+- Levels that do not fit into a texture are disabled. The label gives the reason with the
+  needed width and the limit of the device, for example 4096 and 2048 pixels.
+- A supported level above the recommendation can be picked and started.
+- The guide of the detected controls is above the start button. The controls cannot be
+  chosen here.
 - It covers the HUD. The controls and the frame loop are created only after the start.
 
 ## Errors
@@ -102,6 +132,9 @@ player can still pick 1K.
   33 ms per frame, so the recommendation is 2K even on a fast device.
 - **Read `import.meta.env` values one by one.** Passing the whole object puts every
   `VITE_` value into the public build.
+
+- **Keep the names of the options and of the button.** `e2e/startGame.ts` finds them by
+  their text, and most browser tests start the game with it.
 
 The tests are in `tests/quality.test.ts` and `e2e/loading.e2e.ts`; see
 [Browser tests](browser-tests.md#controlling-the-time).

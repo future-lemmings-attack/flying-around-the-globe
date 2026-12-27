@@ -81,6 +81,23 @@ canvas {
   margin: 0 0.6rem 0 0;
   accent-color: #5df06e;
 }
+#quality p {
+  margin: 0.4rem 0;
+}
+/* Vezérlési útmutató (KAN-33): a művelet a vezérlő mellett áll. */
+#quality h2 {
+  margin: 0.75rem 0 0;
+  font-size: 1.1rem;
+}
+#quality dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 1rem;
+  margin: 0.4rem 0;
+}
+#quality dd {
+  margin: 0;
+}
 #quality button {
   margin-top: 0.75rem;
   padding: 0.8rem 1.5rem;
