@@ -14,7 +14,7 @@ Execution: inline
 - Törlés: `git branch -D`, csak ha az ág benne van a `refs/remotes/origin/develop`-ban, nem `main`/`develop`, és nincs worktree-ben kicsekkolva.
 - Szövegek: `Törölve: <ág> (<hash>)`, `Törölhető: <ág> (<hash>)`, `Semmi nem törlődött.`, `Kihagyva (ki van csekkolva): <ág>`, `Nincs törölhető ág.`, `Használat: npm run branch:clean [-- --dry-run]`.
 
-## 1. feladat: elfogadási tesztek (AC1–AC13)
+## 1. feladat: elfogadási tesztek (AC1–AC13) ✅
 
 Fájl: `tests/clean-branches.test.ts` (új). Elvárt eredmény: mind a 13 piros, mert még nincs script, bejegyzés és leírás.
 
@@ -240,7 +240,7 @@ test("AC13: the development document describes the command", () => {
 - Futtatás: `npx vitest run tests/clean-branches.test.ts` → 13 FAIL.
 - Commit (a specfájllal és a tervvel együtt): `test: add branch cleanup acceptance tests`.
 
-## 2. feladat: script és npm bejegyzés (AC1–AC12)
+## 2. feladat: script és npm bejegyzés (AC1–AC12) ✅
 
 Fájlok: `scripts/clean-branches.sh` (új, futtatható, fejléckommentben cél, bemenet, kilépési kódok), `package.json` (`branch:clean`).
 
@@ -254,7 +254,7 @@ Fájlok: `scripts/clean-branches.sh` (új, futtatható, fejléckommentben cél, 
 - Ellenőrzés: `npx vitest run tests/clean-branches.test.ts` (csak AC13 piros), `bash -n scripts/clean-branches.sh`, `npx eslint tests/clean-branches.test.ts`, `npx prettier --check tests/clean-branches.test.ts package.json`, `npm run typecheck`, majd `graphify update .`.
 - Commit: `feat: add merged branch cleanup script`.
 
-## 3. feladat: fejlesztői leírás (AC13)
+## 3. feladat: fejlesztői leírás (AC13) ✅
 
 Fájl: `docs/development.md`, angolul (a `tests/docs.test.ts` tiltja az ékezetes szöveget).
 

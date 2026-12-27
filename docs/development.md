@@ -1,6 +1,6 @@
 # Development scripts
 
-This document describes the two shell scripts of the repository. For the first setup see
+This document describes the three shell scripts of the repository. For the first setup see
 the [README](../README.md#getting-started), and for the Git hooks see
 [Git hooks and Husky](HUSKY.md).
 
@@ -56,3 +56,39 @@ scripts/graphify-build.sh --full
 After a code change `graphify update .` is enough. The script also creates the HTML view
 again. After a branch switch the
 [post-checkout hook](HUSKY.md#graphify-on-checkout) updates the graph.
+
+## `scripts/clean-branches.sh`
+
+Deletes the local branches that are already merged into `origin/develop`.
+
+```bash
+npm run branch:clean
+npm run branch:clean -- --dry-run
+```
+
+The script runs `git fetch origin develop` first, so a stale local `develop` does not
+matter. It does not ask for confirmation; use `--dry-run` to see the list without
+deleting anything.
+
+It keeps:
+
+- `main` and `develop`,
+- every branch that is checked out in any worktree,
+- every branch with commits that are not in `origin/develop`, even if its remote branch
+  is gone.
+
+It never changes remote branches. A new branch without its own commits counts as merged,
+so it is deleted unless it is checked out. A squash or rebase merge is not recognised.
+
+Each deleted branch is printed with its short commit hash; restore one with
+`git branch <name> <hash>`. The messages are Hungarian.
+
+| Exit code | Meaning                                                             |
+| --------- | ------------------------------------------------------------------- |
+| 0         | Success, also when there is nothing to delete                       |
+| 1         | Not a git repository, the fetch failed, or a branch was not deleted |
+| 2         | Unknown argument; nothing is deleted                                |
+
+The script deletes with `git branch -D`, because `-d` compares with `HEAD` or the
+upstream. The `--merged refs/remotes/origin/develop` filter is the only safety check, so
+keep it when you change the script. The tests are in `tests/clean-branches.test.ts`.
