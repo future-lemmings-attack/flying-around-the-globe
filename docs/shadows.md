@@ -28,6 +28,12 @@ visibility, and releases retired mappings. `createCloudShadows()` in
 `src/cloudShadow.ts` uses the same offset calculation for the existing soft
 cloud shader.
 
+The cloud shadows sit `surfaceOffset` above the surface, so a banked or rolling
+wing can dip below them. To keep them off the aircraft, their material tests
+`AIRCRAFT_STENCIL_BIT` (set by the opaque body) and skips the marked pixels. It
+never writes the stencil buffer. The transparent canopy and propeller are not
+marked, so a shadow can still show through them where no opaque part is behind.
+
 ## Aircraft shadow
 
 `createAircraftShadow()` clones the current aircraft, applies a dark
@@ -41,7 +47,10 @@ the cloud layer during a maneuver, while the shadow still tests against
 existing surface depth. The renderer requests a stencil buffer: the opaque
 aircraft body marks its visible pixels, and the aircraft shadow skips those
 pixels. This prevents the three-dimensional shadow from drawing over the
-body without changing cloud ordering. The transparent canopy and propeller
+body without changing cloud ordering. A separate stencil bit marks pixels
+already shaded in the current frame, so overlapping shadow meshes and faces
+blend only once. The renderer must clear the stencil buffer for each frame.
+The transparent canopy and propeller
 still render after the shadow with their original materials. Renderer
 initialization fails explicitly if the stencil buffer is unavailable.
 Callers can exclude specific aircraft objects, such as the canopy, from the

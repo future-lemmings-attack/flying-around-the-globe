@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import type { Cloud } from "./flight.ts";
-import { calculateShadowOffsetInto, SHADOW_CONFIG } from "./shadows.ts";
+import {
+  AIRCRAFT_STENCIL_BIT,
+  calculateShadowOffsetInto,
+  SHADOW_CONFIG,
+} from "./shadows.ts";
 
 const SHADOW_OPACITY = 0.18;
 
@@ -61,6 +65,13 @@ export function createCloudShadows(
     material.depthTest = true;
     material.transparent = true;
     material.side = THREE.DoubleSide;
+    // A bedőlt szárny az árnyék síkja alá kerülhet: a repülő törzsének
+    // jelölt képpontjait kihagyjuk, a stencil puffert nem írjuk.
+    material.stencilWrite = true; // a stencil-vizsgálat bekapcsolása
+    material.stencilWriteMask = 0;
+    material.stencilFunc = THREE.NotEqualStencilFunc;
+    material.stencilRef = AIRCRAFT_STENCIL_BIT;
+    material.stencilFuncMask = AIRCRAFT_STENCIL_BIT;
 
     const shadow = new THREE.Mesh(cloudMesh.geometry.clone(), material);
 

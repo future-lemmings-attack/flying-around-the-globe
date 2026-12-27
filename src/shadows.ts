@@ -3,6 +3,9 @@ import * as THREE from "three";
 /** Stencil bit reserved for the visible aircraft body. */
 export const AIRCRAFT_STENCIL_BIT = 1;
 
+/** Stencil bit marking pixels already shaded by the aircraft shadow. */
+const AIRCRAFT_SHADOW_STENCIL_BIT = 2;
+
 /** Default shadow direction and surface placement configuration. */
 export const SHADOW_CONFIG = Object.freeze({
   azimuthDegrees: 45,
@@ -286,6 +289,7 @@ export function createAircraftShadow(
       shadowExcludedObjects.push(cloneObjects[index]);
     }
   }
+  // A clear stencil passes; invert sets only the shadow bit after blending.
   aircraftClone.traverse((object) => {
     if (!foundMesh && object instanceof THREE.Mesh) {
       mesh = object;
@@ -300,10 +304,11 @@ export function createAircraftShadow(
         depthWrite: false,
         side: THREE.DoubleSide,
         stencilWrite: true,
-        stencilWriteMask: 0,
-        stencilFunc: THREE.NotEqualStencilFunc,
-        stencilRef: AIRCRAFT_STENCIL_BIT,
-        stencilFuncMask: AIRCRAFT_STENCIL_BIT,
+        stencilWriteMask: AIRCRAFT_SHADOW_STENCIL_BIT,
+        stencilFunc: THREE.EqualStencilFunc,
+        stencilRef: 0,
+        stencilFuncMask: AIRCRAFT_STENCIL_BIT | AIRCRAFT_SHADOW_STENCIL_BIT,
+        stencilZPass: THREE.InvertStencilOp,
       });
     }
   });
@@ -318,10 +323,11 @@ export function createAircraftShadow(
         depthWrite: false,
         side: THREE.DoubleSide,
         stencilWrite: true,
-        stencilWriteMask: 0,
-        stencilFunc: THREE.NotEqualStencilFunc,
-        stencilRef: AIRCRAFT_STENCIL_BIT,
-        stencilFuncMask: AIRCRAFT_STENCIL_BIT,
+        stencilWriteMask: AIRCRAFT_SHADOW_STENCIL_BIT,
+        stencilFunc: THREE.EqualStencilFunc,
+        stencilRef: 0,
+        stencilFuncMask: AIRCRAFT_STENCIL_BIT | AIRCRAFT_SHADOW_STENCIL_BIT,
+        stencilZPass: THREE.InvertStencilOp,
       }),
     );
     aircraftClone.add(mesh);
