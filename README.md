@@ -34,6 +34,15 @@ in the bottom-right corner shows the direction of travel relative to
 geographic north (see [Compass HUD](docs/compass.md)). Clouds that the plane touches
 drift away and disappear (see [Clouds](docs/clouds.md)).
 
+## Developer documentation
+
+- [Architecture](docs/architecture.md): startup, the frame loop and the modules
+- [Development scripts](docs/development.md): `start.sh` and the knowledge graph script
+- [Browser tests](docs/browser-tests.md): running and writing Playwright tests
+- [Logic coverage](docs/COVERAGE.md): measured modules and thresholds
+- [Continuous Integration](docs/ci.md): the CI workflow and the deployment
+- [Other GitHub workflows](docs/workflows.md): release, branch rules and security checks
+
 ## Checks
 
 The application and the tests are written in TypeScript. Type checking:
@@ -53,15 +62,7 @@ again. Before a push, `npm test` and `npm run typecheck` run; if a check fails,
 the push stops. Both hooks print a `pre-commit:` or `pre-push:` line before
 each step, so you can see which check is running or failed.
 
-<<<<<<< Updated upstream
 For the complete guide, see [Git hooks and Husky](docs/HUSKY.md).
-=======
-
-For the complete English guide, see [Git hooks and Husky](docs/HUSKY.md).
-
-Commit csak `feature/<név>` vagy `bugfix/<név>` nevű ágon engedélyezett, nem üres névvel. A `main`, `develop` és a detached HEAD állapot tiltott. A commitüzenetet a Commitlint ellenőrzi a Conventional Commits szabályai szerint, például `feat: új funkció` vagy `fix(api): hibajavítás`. Az automatikus merge- és revertüzenetekre is érvényes az ellenőrzés.
-
-> > > > > > > Stashed changes
 
 Commits are only allowed on branches named `feature/<name>` or
 `bugfix/<name>`, with a non-empty name. `main`, `develop` and a detached HEAD

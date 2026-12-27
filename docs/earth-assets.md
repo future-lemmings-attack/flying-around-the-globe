@@ -7,10 +7,11 @@ finds these problems by comparing the copy with a version lock that is in Git.
 
 The dev server and the local preview serve the same copy at `/earth/<version>/`, so
 the Earth can be tried without a network connection. The game itself does not
-request these files yet.
+request these files yet: the [browser loader](#the-browser-loader) is ready, but
+nothing calls it.
 
-The check and the server only read local files. Neither downloads the package, and
-the check is not part of the Git hooks or CI.
+The check and the server only read local files. Neither downloads the package. CI
+checks only the lock, because the package is not available there.
 
 ## Files
 
@@ -25,7 +26,9 @@ the check is not part of the Git hooks or CI.
 | `manifest.json` (in package) | version, and the path, size and SHA-256 of each file      |
 | `.env.development.local`     | optional, ignored by Git; can set another folder          |
 | `e2e/fixtures/earth/`        | small sample package of the smoke mode, with its own lock |
-| `tests/earth-assets.test.ts` | tests of the check                                        |
+| `src/earth/assets.ts`        | the browser loader                                        |
+| `tests/earth-assets.test.ts` | tests of the check and of the browser loader              |
+| `e2e/earth-assets.e2e.ts`    | the loader in a real browser, with the sample package     |
 | `tests/earth-server.test.ts` | tests of the server                                       |
 | `tests/earth-fixture.ts`     | generated package used by both tests                      |
 
@@ -140,6 +143,73 @@ value. The rule is in `checkSource()` in `scripts/earth-server.ts`. The CI side 
 files: tiny one-colour images and a flat, zero-filled `terrain.bin`. Prettier and Git
 leave the folder unchanged, because any changed byte in `manifest.json` breaks its
 hash.
+
+## The browser loader
+
+`src/earth/assets.ts` downloads and decodes the files for the game. It has no user
+interface and does not choose the resolution; the caller does both.
+
+```ts
+const loader = createEarthLoader();
+const layers = await loader.load("2k", {
+  onProgress: ({ file, completed, total }) => {},
+  signal: controller.signal,
+});
+```
+
+`createEarthLoader()` reads the build variables once and sends no request. Its optional
+settings replace them, which is mainly useful in tests.
+
+| `VITE_EARTH_ASSET_SOURCE` | Address of the files                                                             |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| empty or `local`          | `<application base>/earth/<lock version>/`                                       |
+| `remote`                  | `<VITE_EARTH_ASSET_BASE_URL>/<lock version>/`; must be a path on the same origin |
+
+A wrong setting throws an error that names the variable. The address never changes
+afterwards, so a retry is simply another `load()` call on the same loader. Requests use
+`same-origin` mode and refuse redirects. There is no fallback address.
+
+### Loading and progress
+
+`load(resolution, options)` starts five requests at once: `land.webp`, `ocean.webp`,
+`surface.png` and `lakes.png` of the chosen level (`1k`, `2k` or `4k`) and
+`terrain.bin`. It resolves only when all five are decoded:
+
+- `land`, `ocean`: sRGB textures.
+- `surface`, `lakes`: `NoColorSpace` textures, because their pixels are data.
+- `terrain`: a `Uint16Array` of 513 × 257 samples, row by row from north to south.
+- `dispose()`: frees everything.
+
+`onProgress` is called once per file, after it is decoded, in the order of completion.
+
+### Errors and cancelling
+
+| Rejected with            | When                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `EarthAssetError`        | A file failed. `file` is its path in the package. `status` is the HTTP status, or `undefined` if no response arrived. |
+| the reason of the signal | The caller aborted the `AbortSignal`.                                                                                 |
+
+In both cases the other requests stop, and the finished layers are freed. The caller
+gets no partial result. The loader has no timeout and never retries by itself.
+Cancelling after a successful load has no effect.
+
+### Water layers
+
+`loadWater(options)` loads `wave-a.png`, `wave-b.png` and `noise.png` as `waveA`, `waveB`
+and `noise`. It rejects without a request until `markFirstFrame()` is called, which the
+game must do after its first playable frame. If it fails, the layers of `load()` stay
+usable.
+
+### Before you change the loader
+
+- **Free the bitmaps:** `Texture.dispose()` does not close the `ImageBitmap`. Always use
+  the `dispose()` of the result.
+- **Image direction:** Three.js ignores `Texture.flipY` for bitmaps, so the image is
+  flipped while decoding. A browser test checks the direction.
+- **No colour conversion:** `wave-b.png` has an sRGB tag and `noise.png` an alpha channel.
+  Without the decoding options the browser would change their values.
+- **`import.meta.env`:** read its values one by one. Passing the whole object puts every
+  `VITE_` value into the public build.
 
 ## What `npm run check:earth` verifies
 

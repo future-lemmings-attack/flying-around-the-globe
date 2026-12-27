@@ -1,0 +1,82 @@
+# Architecture
+
+The game is a single page without a framework. `index.html` contains the HUD elements,
+and `src/main.ts` creates the Three.js scene and runs the animation loop.
+
+## Modules
+
+| File                  | Role                                                     | Details                         |
+| --------------------- | -------------------------------------------------------- | ------------------------------- |
+| `src/main.ts`         | Startup, globe, camera and the frame loop                | this document                   |
+| `src/flight.ts`       | Flight state, movement on the sphere, geographic helpers | [Aircraft](aircraft.md)         |
+| `src/input.ts`        | Keyboard state and one-shot keys                         | [Aircraft](aircraft.md)         |
+| `src/maneuvers.ts`    | Flip, loop and roll; `stepFlight()`                      | [Aircraft](aircraft.md)         |
+| `src/plane.ts`        | The plane model                                          | [Aircraft](aircraft.md)         |
+| `src/livery.ts`       | Generated textures of the plane                          | [Aircraft](aircraft.md)         |
+| `src/trail.ts`        | Wingtip trails                                           | [Aircraft](aircraft.md)         |
+| `src/smoke.ts`        | Pink smoke                                               | [Aircraft](aircraft.md)         |
+| `src/speed.ts`        | Speed HUD                                                | [Aircraft](aircraft.md)         |
+| `src/clouds.ts`       | Cloud groups                                             | [Clouds](clouds.md)             |
+| `src/compass.ts`      | Compass HUD                                              | [Compass HUD](compass.md)       |
+| `src/scale.ts`        | Sizes and distances                                      | [Scale](scale.md)               |
+| `src/earth/assets.ts` | Loader of the new Earth maps; not used by the game yet   | [Earth assets](earth-assets.md) |
+
+Only `src/main.ts` connects the parts. The movement, input and speed modules do not
+touch the scene, so Vitest can test them without a browser.
+
+## Startup
+
+`start()` runs once, in this order:
+
+1. It creates the renderer, with the pixel ratio limited to 1.5, and adds its canvas to
+   `#app`.
+2. It creates the scene, the camera and the lights.
+3. It loads `earth.png` and waits for it. Nothing is drawn until the image arrives.
+4. It brightens the dark ocean pixels on a canvas and uses the result as the texture of
+   the globe, a sphere with the radius `RADIUS`.
+5. It creates the flight above southern Africa (30° S, 26° E), heading north, and then
+   the HUD, the plane, the trails, the smoke, the input and the clouds.
+6. It starts the loop with `renderer.setAnimationLoop()`.
+
+## Frame loop
+
+The time step is in seconds and is limited to 0.05, so a slow frame or a return to the
+tab does not make the plane jump. Below 20 frames per second the game therefore runs
+slower than real time.
+
+1. `stepFlight()` moves the maneuver and the flight.
+2. The compass and the speed HUD are updated.
+3. The plane is placed on its path and gets its bank and maneuver.
+4. The trails and the smoke follow the visible plane.
+5. `dissipateClouds()` pushes away the touched clouds, then the clouds move.
+6. The camera follows, and the scene is rendered.
+
+The order matters: steps 3 to 6 use the position from step 1, and step 4 needs the world
+coordinates from step 3.
+
+## Coordinates and camera
+
+`flight.position` is a unit vector from the centre of the Earth, and `flight.heading` is
+a unit vector tangent to the surface. Objects are placed by multiplying the position by
+`RADIUS` plus an altitude from `src/scale.ts`. +Y is geographic north.
+
+The camera is above the plane at `CAMERA_ALTITUDE` and looks down at it. Its up direction
+is the heading, so the direction of travel always points up on the screen. It approaches
+its place exponentially, except in the first frame, where it jumps there.
+
+## Errors
+
+`showError()` logs the cause and shows a message in `#error`. The messages are Hungarian,
+like the rest of the user interface. It is used in two cases:
+
+- `start()` fails: WebGL is not available or `earth.png` cannot be loaded.
+- `webglcontextlost`: the browser took away the graphics context. The player has to
+  reload the page.
+
+A missing HTML element throws an error in `requiredElement()`. For `#app` and `#error`
+this happens before `showError()` can work, so the message is only in the console.
+
+## Smoke mode
+
+With `--mode smoke`, `start()` also publishes `window.__flightSmoke()` for the
+[browser tests](browser-tests.md). A normal build does not contain it.

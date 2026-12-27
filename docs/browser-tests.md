@@ -1,0 +1,61 @@
+# Browser tests
+
+The Playwright tests in `e2e/` run the real game in headless Chromium. They cover what
+Vitest cannot: WebGL, image decoding, layout and `src/main.ts`.
+
+## Running
+
+```bash
+npx playwright install chromium
+npm run test:smoke
+npx playwright test e2e/compass.e2e.ts
+```
+
+The first command is needed once, and again after a Playwright update. On Linux,
+`npx playwright install-deps chromium` installs missing system libraries.
+
+Playwright starts its own Vite server on port 4173 and stops it at the end. The port must
+be free, because `playwright.config.ts` does not reuse a running server.
+
+In CI the `browser-smoke` job runs them for pull requests to `develop` and `main`, after
+`checks`. See [Continuous Integration](ci.md).
+
+## Files
+
+| File                      | Covers                                                    |
+| ------------------------- | --------------------------------------------------------- |
+| `e2e/smoke.e2e.ts`        | Startup, WebGL, flight keys, no browser errors            |
+| `e2e/aircraft.e2e.ts`     | Plane, maneuvers and smoke                                |
+| `e2e/compass.e2e.ts`      | Compass HUD                                               |
+| `e2e/cloud-shape.e2e.ts`  | A drifting cloud fades out and disappears                 |
+| `e2e/scale.e2e.ts`        | Proportions of the scene                                  |
+| `e2e/earth-assets.e2e.ts` | Decoding of the Earth maps                                |
+| `e2e/fixtures/earth/`     | Small sample package, see [Earth assets](earth-assets.md) |
+
+## Smoke mode
+
+The server runs with `--mode smoke`, which changes two things:
+
+- `/earth/` serves the sample package instead of the developer's own copy.
+- `window.__flightSmoke()` returns the current state of the game: the pressed controls,
+  bank, number of rendered frames, speed, flip, maneuver, smoke, and the altitudes of the
+  plane and the camera. It is a snapshot; changing it does not affect the game.
+
+## Slow rendering
+
+Chromium uses SwiftShader, a software WebGL renderer, so the tests give the same result
+without a graphics card. It draws only a few frames per second in CI. One frame moves the
+game by at most 0.05 seconds, so the plane also flies slower than in real time. For this
+reason a test may run for 60 seconds, and an expectation waits up to 20 seconds.
+
+## Writing a test
+
+- Name the file `e2e/<topic>.e2e.ts`; other names are not picked up.
+- Wait for a state with `expect.poll()` and `__flightSmoke()`. Do not use fixed delays or
+  count on a number of frames per second.
+- Wait until `frames` is above 1 before you use the game.
+- If a test needs a new value, add it to `__flightSmoke()` in `src/main.ts`, inside the
+  smoke condition, so that it stays out of the production build.
+- To test one module without the game, import it on an empty page, as
+  `e2e/earth-assets.e2e.ts` does.
+- Pure logic belongs in Vitest, which is much faster.

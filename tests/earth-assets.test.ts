@@ -1,5 +1,6 @@
-// Behaviour tests for scripts/check-earth.mjs. Each run uses a temporary project
-// with a small generated package, so the real Earth package is not needed.
+// Behaviour tests for scripts/check-earth.mjs and for the browser loader in
+// src/earth/assets.ts. The script runs in temporary projects with a small generated
+// package, so the real Earth package is not needed. The loader gets fake responses.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -13,7 +14,8 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { test } from "vitest";
+import { NoColorSpace, SRGBColorSpace, Texture } from "three";
+import { afterEach, test, vi } from "vitest";
 import {
   defaultPackage,
   lockName,
@@ -413,4 +415,477 @@ test("the smoke sample is a valid package", () => {
     assertPasses(result);
     assert.match(result.stdout, /^Verified 16 files$/m);
   });
+});
+
+// --- KAN-31: the browser loader in src/earth/assets.ts ---
+
+/** Imported on demand, so that the KAN-28 tests above do not depend on it. */
+const loaderModule = () => import("../src/earth/assets.ts");
+const levels = ["1k", "2k", "4k"] as const;
+const maps = ["land.webp", "ocean.webp", "surface.png", "lakes.png"];
+const startupFiles = (level: string) => [
+  ...maps.map((name) => `${level}/${name}`),
+  "terrain.bin",
+];
+const prefix = "/earth/v1.3.0/";
+
+/** A request that the test answers by hand. */
+interface FakeRequest {
+  file: string;
+  url: string;
+  init: RequestInit;
+  respond: (status?: number, body?: BodyInit) => void;
+  fail: (cause: Error) => void;
+}
+
+/** A decoded image; the test can see whether it was closed. */
+interface FakeBitmap {
+  file: string;
+  closed: number;
+  options: ImageBitmapOptions;
+}
+
+/**
+ * Replaces fetch() and createImageBitmap() until the end of the test.
+ * Input: files whose decoding waits for finishDecoding().
+ * Returns the requests and the decoded bitmaps, in the order they happened.
+ */
+function fakeBrowser(heldFiles: string[] = []) {
+  const requests: FakeRequest[] = [];
+  const bitmaps: FakeBitmap[] = [];
+  const held = new Map<string, () => void>();
+  vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => {
+    const file = url.split("/v1.3.0/")[1];
+    return new Promise<Response>((resolve, reject) => {
+      const abort = () => reject(init.signal?.reason);
+      if (init.signal?.aborted) return abort();
+      init.signal?.addEventListener("abort", abort);
+      requests.push({
+        ...{ file, url, init, fail: reject },
+        respond: (status = 200, body) =>
+          resolve(
+            new Response(
+              body ??
+                (file === "terrain.bin" ? new Uint8Array(terrainBytes) : file),
+              { status },
+            ),
+          ),
+      });
+    });
+  });
+  vi.stubGlobal(
+    "createImageBitmap",
+    async (blob: Blob, options: ImageBitmapOptions) => {
+      const file = await blob.text();
+      if (file === "damaged") throw new Error("cannot decode");
+      if (heldFiles.includes(file))
+        await new Promise<void>((resolve) => held.set(file, resolve));
+      const bitmap = { file, closed: 0, options, close: () => bitmap.closed++ };
+      bitmaps.push(bitmap);
+      return bitmap;
+    },
+  );
+  const find = (file: string) => {
+    const found = requests.find((request) => request.file === file);
+    assert.ok(found, `no request for ${file}`);
+    return found;
+  };
+  return {
+    requests,
+    bitmaps,
+    find,
+    files: () => requests.map(({ file }) => file).sort(),
+    respondAll: () => requests.forEach(({ respond }) => respond()),
+    finishDecoding: (file: string) => held.get(file)?.(),
+  };
+}
+
+/** Lets every already possible promise step finish. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+/** Returns what the promise was rejected with; fails if it was fulfilled. */
+async function rejection(promise: Promise<unknown>): Promise<unknown> {
+  return promise.then(
+    () => assert.fail("the operation must fail"),
+    (cause) => cause,
+  );
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+test("KAN-31 AC1: each level requests its four maps and the shared terrain", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const { version } = JSON.parse(readFileSync(join(root, lockName), "utf8"));
+  for (const settings of [
+    { source: "local" },
+    { source: "" },
+    { source: "remote", baseUrl: "/earth" },
+  ])
+    for (const level of levels) {
+      const browser = fakeBrowser();
+      const loading = createEarthLoader(settings).load(level);
+      browser.respondAll();
+      await loading;
+      assert.deepEqual(
+        browser.requests.map(({ url }) => url).sort(),
+        startupFiles(level)
+          .map((file) => `/earth/${version}/${file}`)
+          .sort(),
+      );
+    }
+  const nested = fakeBrowser();
+  const loading = createEarthLoader({
+    source: "local",
+    appBase: "/game/",
+  }).load("1k");
+  nested.respondAll();
+  await loading;
+  for (const { url } of nested.requests)
+    assert.ok(url.startsWith(`/game/earth/${version}/`), url);
+});
+
+test("KAN-31 AC2: all five requests start before the first response", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const browser = fakeBrowser();
+  const loading = createEarthLoader({ source: "local" }).load("2k");
+  await settle();
+  assert.deepEqual(browser.files(), startupFiles("2k").sort());
+  browser.respondAll();
+  await loading;
+  assert.equal(browser.requests.length, 5);
+});
+
+test("KAN-31 AC3: colours are sRGB, data layers are decoded unchanged", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const browser = fakeBrowser();
+  const loader = createEarthLoader({ source: "local" });
+  const loading = loader.load("4k");
+  browser.respondAll();
+  const { land, ocean, surface, lakes } = await loading;
+  loader.markFirstFrame();
+  const loadingWater = loader.loadWater();
+  browser.respondAll();
+  const { waveA, waveB, noise } = await loadingWater;
+
+  for (const texture of [land, ocean])
+    assert.equal(texture.colorSpace, SRGBColorSpace);
+  for (const texture of [surface, lakes, waveA, waveB, noise])
+    assert.equal(texture.colorSpace, NoColorSpace);
+  assert.equal(browser.bitmaps.length, 7);
+  for (const { file, options } of browser.bitmaps) {
+    assert.equal(options.colorSpaceConversion, "none", file);
+    assert.equal(options.premultiplyAlpha, "none", file);
+    assert.equal(options.imageOrientation, "flipY", file);
+  }
+  // Each layer holds its own image, and Three.js uploads it.
+  const layers = { land, ocean, surface, lakes };
+  for (const [name, texture] of Object.entries(layers)) {
+    const image = texture.image as unknown as FakeBitmap;
+    assert.match(image.file, new RegExp(`^4k/${name}\\.`));
+    assert.ok(texture.version > 0, name);
+  }
+});
+
+test("KAN-31 AC4: every prepared file is counted once, in completion order", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const browser = fakeBrowser(["1k/lakes.png"]);
+  const events: { file: string; completed: number; total: number }[] = [];
+  let done = false;
+  const loading = createEarthLoader({ source: "local" })
+    .load("1k", { onProgress: (event) => events.push({ ...event }) })
+    .then(() => (done = true));
+
+  const reversed = startupFiles("1k").reverse();
+  for (const file of reversed) {
+    browser.find(file).respond();
+    await settle();
+  }
+  // lakes.png has arrived but is not decoded yet, so it is not counted.
+  const others = reversed.filter((file) => file !== "1k/lakes.png");
+  assert.deepEqual(
+    events.map(({ file }) => file),
+    others,
+  );
+  assert.equal(done, false);
+
+  browser.finishDecoding("1k/lakes.png");
+  await loading;
+  assert.deepEqual(
+    events,
+    [...others, "1k/lakes.png"].map((file, index) => ({
+      file,
+      completed: index + 1,
+      total: 5,
+    })),
+  );
+});
+
+test("KAN-31 AC5: cancelling stops the requests and frees every resource", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const dispose = vi.spyOn(Texture.prototype, "dispose");
+  const browser = fakeBrowser(["2k/surface.png"]);
+  const loader = createEarthLoader({ source: "local" });
+  const controller = new AbortController();
+  const onProgress = vi.fn();
+  const failure = rejection(
+    loader.load("2k", { onProgress, signal: controller.signal }),
+  );
+  for (const file of ["2k/land.webp", "2k/ocean.webp", "terrain.bin"])
+    browser.find(file).respond();
+  browser.find("2k/surface.png").respond();
+  await settle();
+  assert.equal(onProgress.mock.calls.length, 3);
+
+  const reason = new Error("the player left");
+  controller.abort(reason);
+  assert.equal(await failure, reason);
+  for (const { file, init } of browser.requests)
+    assert.equal(init.signal?.aborted, true, file);
+  assert.equal(dispose.mock.calls.length, 2);
+  assert.deepEqual(
+    browser.bitmaps.map(({ file, closed }) => [file, closed]),
+    [
+      ["2k/land.webp", 1],
+      ["2k/ocean.webp", 1],
+    ],
+  );
+  // The image whose decoding ends after the cancellation is closed too.
+  browser.finishDecoding("2k/surface.png");
+  await settle();
+  assert.equal(browser.bitmaps.length, 3);
+  assert.equal(browser.bitmaps[2].closed, 1);
+  assert.equal(onProgress.mock.calls.length, 3);
+
+  // A signal that is already cancelled starts nothing.
+  const count = browser.requests.length;
+  const early = loader.load("2k", { signal: controller.signal });
+  assert.equal(await rejection(early), reason);
+  assert.equal(browser.requests.length, count);
+
+  // After a successful load the textures belong to the caller.
+  const next = new AbortController();
+  const second = fakeBrowser();
+  const loading = loader.load("2k", { signal: next.signal });
+  second.respondAll();
+  const layers = await loading;
+  next.abort();
+  await settle();
+  assert.ok(second.bitmaps.every(({ closed }) => closed === 0));
+  layers.dispose();
+  layers.dispose();
+  assert.ok(second.bitmaps.every(({ closed }) => closed === 1));
+});
+
+test("KAN-31 AC6: an error names the file and the HTTP status", async () => {
+  const { createEarthLoader, EarthAssetError } = await loaderModule();
+  const cases: [string, (request: FakeRequest) => void, number | undefined][] =
+    [
+      ["4k/lakes.png", ({ respond }) => respond(404, "missing"), 404],
+      ["terrain.bin", ({ respond }) => respond(429, "wait"), 429],
+      ["4k/land.webp", ({ fail }) => fail(new TypeError("offline")), undefined],
+      ["4k/surface.png", ({ respond }) => respond(200, "damaged"), 200],
+      ["terrain.bin", ({ respond }) => respond(200, "short"), 200],
+    ];
+  for (const [file, answer, status] of cases) {
+    const browser = fakeBrowser();
+    const failure = rejection(
+      createEarthLoader({ source: "local" }).load("4k"),
+    );
+    browser.find("4k/ocean.webp").respond();
+    await settle();
+    answer(browser.find(file));
+    const error = await failure;
+    assert.ok(error instanceof EarthAssetError, String(error));
+    assert.equal(error.file, file);
+    assert.equal(error.status, status);
+    assert.ok(error.message.includes(file), error.message);
+    if (status) assert.ok(error.message.includes(String(status)));
+    for (const request of browser.requests)
+      assert.equal(request.init.signal?.aborted, true, request.file);
+    assert.ok(browser.bitmaps.length > 0);
+    assert.ok(browser.bitmaps.every(({ closed }) => closed === 1));
+  }
+});
+
+test("KAN-31 AC7: a retry requests the same addresses", async () => {
+  const { createEarthLoader } = await loaderModule();
+  vi.stubEnv("VITE_EARTH_ASSET_SOURCE", "remote");
+  vi.stubEnv("VITE_EARTH_ASSET_BASE_URL", "/earth");
+  const loader = createEarthLoader();
+  const first = fakeBrowser();
+  const failure = rejection(loader.load("1k"));
+  first.find("1k/land.webp").respond(404, "missing");
+  await failure;
+  await settle();
+  // No other address is tried after the failure.
+  assert.equal(first.requests.length, 5);
+
+  vi.stubEnv("VITE_EARTH_ASSET_SOURCE", "local");
+  vi.stubEnv("VITE_EARTH_ASSET_BASE_URL", "/other");
+  vi.stubEnv("BASE_URL", "/moved/");
+  const second = fakeBrowser();
+  const loading = loader.load("1k");
+  second.respondAll();
+  await loading;
+  const urls = (browser: typeof first) =>
+    browser.requests.map(({ url }) => url);
+  assert.deepEqual(urls(second), urls(first));
+});
+
+test("KAN-31 AC8: the water layers wait for the first playable frame", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const browser = fakeBrowser();
+  const loader = createEarthLoader({ source: "local" });
+  const loading = loader.load("1k");
+  browser.respondAll();
+  await loading;
+  assert.match(String(await rejection(loader.loadWater())), /first frame/i);
+  assert.equal(browser.requests.length, 5);
+
+  loader.markFirstFrame();
+  const water = loader.loadWater();
+  assert.deepEqual(
+    browser.requests.slice(5).map(({ url }) => url),
+    ["wave-a.png", "wave-b.png", "noise.png"].map((file) => prefix + file),
+  );
+  browser.respondAll();
+  await water;
+});
+
+test("KAN-31 AC9: optional layers, the manifest and licences are not requested", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const browser = fakeBrowser();
+  const loader = createEarthLoader({ source: "local" });
+  await settle();
+  assert.equal(browser.requests.length, 0);
+  const loading = loader.load("4k");
+  browser.respondAll();
+  await loading;
+  loader.markFirstFrame();
+  await settle();
+  assert.equal(browser.requests.length, 5);
+  const water = loader.loadWater();
+  browser.respondAll();
+  await water;
+  await settle();
+  assert.equal(browser.requests.length, 8);
+  for (const { file } of browser.requests)
+    assert.doesNotMatch(file, /manifest|LICENSE|ATTRIB|rivers|cities|night/);
+});
+
+test("KAN-31 AC10: only a same-origin path is accepted as the base address", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const browser = fakeBrowser();
+  for (const baseUrl of [
+    "https://pub-1.r2.dev/earth",
+    "//pub-1.r2.dev/earth",
+    "/\\pub-1.r2.dev/earth",
+    "earth",
+    "",
+    undefined,
+  ])
+    assert.throws(
+      () => createEarthLoader({ source: "remote", baseUrl }),
+      /VITE_EARTH_ASSET_BASE_URL/,
+      String(baseUrl),
+    );
+  assert.throws(
+    () => createEarthLoader({ source: "cdn" }),
+    /VITE_EARTH_ASSET_SOURCE.*cdn/,
+  );
+  assert.equal(browser.requests.length, 0);
+
+  const loader = createEarthLoader({
+    source: "local",
+    baseUrl: "https://pub-1.r2.dev/earth",
+  });
+  const loading = loader.load("1k");
+  browser.respondAll();
+  await loading;
+  loader.markFirstFrame();
+  const water = loader.loadWater();
+  browser.respondAll();
+  await water;
+  for (const { url, init } of browser.requests) {
+    assert.ok(url.startsWith(prefix), url);
+    assert.equal(init.mode, "same-origin", url);
+    assert.equal(init.redirect, "error", url);
+  }
+});
+
+test("KAN-31 AC12: the loader is documented and its coverage is measured", () => {
+  const read = (path: string) => readFileSync(join(root, path), "utf8");
+  const guide = read("docs/earth-assets.md").split(
+    "\n## The browser loader\n",
+  )[1];
+  assert.ok(guide, "docs/earth-assets.md must describe the loader");
+  for (const text of [
+    ...["src/earth/assets.ts", "createEarthLoader", "load(", "onProgress"],
+    ...["AbortSignal", "EarthAssetError", "status", "dispose()"],
+    ...["markFirstFrame()", "loadWater("],
+  ])
+    assert.ok(guide.includes(text), text);
+  assert.ok(read("vitest.config.ts").includes('"src/earth/assets.ts"'));
+});
+
+test("KAN-31: a trailing slash in the base address is ignored", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const browser = fakeBrowser();
+  const loading = createEarthLoader({
+    source: "remote",
+    baseUrl: "/earth/",
+  }).load("1k");
+  browser.respondAll();
+  await loading;
+  for (const { url } of browser.requests)
+    assert.ok(url.startsWith(prefix), url);
+});
+
+test("KAN-31: terrain samples are read as little-endian", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const browser = fakeBrowser();
+  const loading = createEarthLoader({ source: "local" }).load("1k");
+  const bytes = Uint8Array.from(
+    { length: terrainBytes },
+    (_, i) => 1 + (i % 2),
+  );
+  browser.find("terrain.bin").respond(200, bytes);
+  browser.respondAll();
+  const { terrain } = await loading;
+  assert.equal(terrain.length, 131_841);
+  assert.ok(terrain.every((sample) => sample === 0x0201));
+});
+
+test("KAN-31: a missing wave texture keeps the loaded layers", async () => {
+  const { createEarthLoader, EarthAssetError } = await loaderModule();
+  const browser = fakeBrowser();
+  const loader = createEarthLoader({ source: "local" });
+  const loading = loader.load("1k");
+  browser.respondAll();
+  await loading;
+  loader.markFirstFrame();
+  const failure = rejection(loader.loadWater());
+  browser.find("wave-b.png").respond(404, "missing");
+  const error = await failure;
+  assert.ok(error instanceof EarthAssetError);
+  assert.equal(error.file, "wave-b.png");
+  assert.equal(browser.bitmaps.length, 4);
+  assert.ok(browser.bitmaps.every(({ closed }) => closed === 0));
+});
+
+test("KAN-31: two failures report the first one", async () => {
+  const { createEarthLoader, EarthAssetError } = await loaderModule();
+  const browser = fakeBrowser();
+  const failure = rejection(createEarthLoader({ source: "local" }).load("1k"));
+  browser.find("1k/ocean.webp").respond(404, "missing");
+  browser.find("1k/lakes.png").respond(403, "forbidden");
+  const error = await failure;
+  assert.ok(error instanceof EarthAssetError);
+  assert.equal(error.file, "1k/ocean.webp");
+  // Vitest fails the run if the second failure stays unhandled.
+  await settle();
 });
