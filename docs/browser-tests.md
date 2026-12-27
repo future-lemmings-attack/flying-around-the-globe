@@ -48,7 +48,8 @@ The server runs with `--mode smoke`, which changes two things:
 Chromium uses SwiftShader, a software WebGL renderer, so the tests give the same result
 without a graphics card. It draws only a few frames per second in CI. One frame moves the
 game by at most 0.05 seconds, so the plane also flies slower than in real time. For this
-reason a test may run for 60 seconds, and an expectation waits up to 20 seconds.
+reason a test may run for 180 seconds, and an expectation waits up to 60 seconds.
+Parallel tests slow each other down, so use a small window if the size does not matter.
 
 ## Controlling the time
 

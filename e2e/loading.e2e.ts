@@ -56,6 +56,13 @@ async function openWithClock(page: Page, pace: number, maxTextureSize = 4096) {
             )
           : 0;
       window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+      // The recommendation must not depend on the machine that runs the tests.
+      for (const [name, value] of [
+        ["hardwareConcurrency", 8],
+        ["deviceMemory", 8],
+        ["connection", undefined],
+      ])
+        Object.defineProperty(navigator, name as string, { get: () => value });
       const original = WebGL2RenderingContext.prototype.getParameter;
       WebGL2RenderingContext.prototype.getParameter = function (name) {
         return name === this.MAX_TEXTURE_SIZE
