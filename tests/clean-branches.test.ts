@@ -4,9 +4,11 @@ import { spawnSync } from "node:child_process";
 import {
   accessSync,
   constants,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -75,8 +77,12 @@ function helpers(dir: string) {
   };
   const branches = () =>
     git("for-each-ref", "--format=%(refname:short)", "refs/heads").split("\n");
-  const clean = (...args: string[]) =>
-    spawnSync("bash", [script, ...args], { cwd: work, env, encoding: "utf8" });
+  const run = (cwd: string, args: string[]) =>
+    spawnSync("bash", [script, ...args], { cwd, env, encoding: "utf8" });
+  /** Runs the script in the clone, or with `clean.in` in another directory. */
+  const clean = Object.assign((...args: string[]) => run(work, args), {
+    in: (cwd: string) => run(cwd, []),
+  });
   return { dir, work, git, branch, branches, clean };
 }
 
@@ -213,4 +219,56 @@ test("AC13: the development document describes the command", () => {
   const text = readFileSync(join(root, "docs", "development.md"), "utf8");
   assert.ok(text.includes("npm run branch:clean"));
   assert.ok(text.includes("--dry-run"));
+});
+
+test("deletes the rest when one deletion fails", () => {
+  withClone(({ work, branch, branches, clean }) => {
+    branch("feature/a", true);
+    branch("feature/c", true);
+    // A lock file makes git refuse to delete this one ref.
+    writeFileSync(join(work, ".git", "refs", "heads", "feature", "a.lock"), "");
+    const result = clean();
+    assert.equal(result.status, 1);
+    assert.deepEqual(
+      branches().filter((name) => name.startsWith("feature/")),
+      ["feature/a"],
+    );
+  });
+});
+
+test("fails outside a git repository", () => {
+  withClone(({ dir, clean }) => {
+    const result = clean.in(dir);
+    assert.equal(result.status, 1);
+    assert.notEqual(result.stderr, "");
+  });
+});
+
+test("works with a detached HEAD", () => {
+  withClone(({ git, branch, branches, clean }) => {
+    branch("feature/a", true);
+    git("checkout", "--detach");
+    const result = clean();
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!branches().includes("feature/a"));
+  });
+});
+
+test("works from a subdirectory", () => {
+  withClone(({ work, branch, branches, clean }) => {
+    branch("feature/a", true);
+    mkdirSync(join(work, "sub"));
+    const result = clean.in(join(work, "sub"));
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!branches().includes("feature/a"));
+  });
+});
+
+test("rejects a second argument", () => {
+  withClone(({ branch, branches, clean }) => {
+    branch("feature/a", true);
+    const result = clean("--dry-run", "--force");
+    assert.equal(result.status, 2);
+    assert.ok(branches().includes("feature/a"));
+  });
 });
