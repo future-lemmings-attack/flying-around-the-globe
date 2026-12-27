@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startGame } from "./startGame.ts";
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -18,7 +19,7 @@ const state = (page: Page) =>
       ).__flightSmoke?.() ?? null,
   );
 const ready = async (page: Page) => {
-  expect((await page.goto("/"))?.ok()).toBe(true);
+  await startGame(page);
   await expect
     .poll(async () => (await state(page))?.frames ?? 0)
     .toBeGreaterThan(1);
@@ -78,7 +79,9 @@ test("AC24: csak szám és km/h, átengedi az egeret, követi a sebességet", as
 test("AC9, AC12, AC17: F, E és G a böngészőben is működik, hiba nélkül", async ({
   page,
 }) => {
-  test.slow();
+  // A két manőver legalább 72 képkocka. A méret itt nem számít, a kisebb ablak
+  // viszont gyorsítja a szoftveres rajzolást.
+  await page.setViewportSize({ width: 640, height: 360 });
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());

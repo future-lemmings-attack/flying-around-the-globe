@@ -76,6 +76,25 @@
     </svg>
     <!-- Sebességmutató HUD (KAN-26): a szöveget a src/speed.ts frissíti. -->
     <div id="speed" aria-hidden="true">200 km/h</div>
+    <!-- Minőségválasztó (KAN-32): a src/qualityScreen.ts jeleníti meg és kezeli. -->
+    <form id="quality" aria-labelledby="quality-title" hidden>
+      <h1 id="quality-title">Grafikai minőség</h1>
+      <p role="status">A grafikai teljesítmény felmérése…</p>
+      <label>
+        <input type="radio" name="quality" value="auto" checked />
+        <span id="quality-auto">Automatikus</span>
+      </label>
+      <label>
+        <input type="radio" name="quality" value="1k" /> Alacsony – 1K
+      </label>
+      <label>
+        <input type="radio" name="quality" value="2k" /> Közepes – 2K
+      </label>
+      <label>
+        <input type="radio" name="quality" value="4k" /> Magas – 4K
+      </label>
+      <button type="submit">Repülés indítása</button>
+    </form>
     <div id="error" role="alert" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

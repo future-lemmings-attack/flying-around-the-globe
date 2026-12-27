@@ -22,6 +22,10 @@ import { createTrails } from "./trail.ts";
 import "./style.css";
 import { createClouds } from "./clouds.ts";
 import { createCloudShadows } from "./cloudShadow.ts";
+import type { EarthResolution } from "./earth/assets.ts";
+import { measureFrameTimes } from "./earth/graphicsProbe.ts";
+import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
+import { chooseResolution } from "./qualityScreen.ts";
 import { createAircraftShadow } from "./shadows.ts";
 
 function requiredElement(selector: string): HTMLElement {
@@ -37,6 +41,67 @@ function showError(message: string, cause: unknown) {
   console.error(message, cause);
   error.textContent = message;
   error.hidden = false;
+}
+
+/** Signals that not every browser provides, so the DOM types do not contain them. */
+interface OptionalSignals {
+  deviceMemory?: number;
+  connection?: { saveData?: boolean; effectiveType?: string };
+}
+
+/**
+ * Measures the device and lets the player choose the detail level of the Earth. No
+ * picture of the Earth may be requested before this ends.
+ * Input: the renderer of the game, already sized.
+ * Returns the chosen level, or undefined after showing an error if the device does not
+ * support even 1K; rejects if VITE_EARTH_RESOLUTION has a wrong value.
+ */
+async function selectResolution(
+  renderer: THREE.WebGLRenderer,
+): Promise<EarthResolution | undefined> {
+  const { maxTextureSize } = renderer.capabilities;
+  /** Input: the measured frame times. Returns the level for this device. */
+  const recommend = (samples: number[]) => {
+    const { deviceMemory, connection } = navigator as OptionalSignals;
+    return recommendResolution(samples, {
+      maxTextureSize,
+      shorterSide: Math.min(window.innerWidth, window.innerHeight),
+      configured: import.meta.env.VITE_EARTH_RESOLUTION,
+      cores: navigator.hardwareConcurrency,
+      memory: deviceMemory,
+      saveData: connection?.saveData,
+      effectiveType: connection?.effectiveType,
+    });
+  };
+  // Without samples it already shows whether the device and the setting are usable.
+  const fallback = recommend([]);
+  if (!fallback) {
+    showError(
+      "Az eszköz grafikája nem támogatja a játékhoz szükséges legkisebb (1K) felbontást.",
+      `MAX_TEXTURE_SIZE: ${maxTextureSize}`,
+    );
+    return undefined;
+  }
+
+  const probe = new AbortController();
+  const stop = () => probe.abort();
+  renderer.domElement.addEventListener("webglcontextlost", stop);
+  const recommendation = measureFrameTimes(renderer, probe.signal).then(
+    (samples) => recommend(samples) ?? fallback,
+    (cause) => {
+      if (!probe.signal.aborted)
+        console.error("The graphics probe failed.", cause);
+      return fallback;
+    },
+  );
+  const resolution = await chooseResolution(
+    requiredElement("#quality") as HTMLFormElement,
+    supportedResolutions(maxTextureSize),
+    recommendation,
+  );
+  stop();
+  renderer.domElement.removeEventListener("webglcontextlost", stop);
+  return resolution;
 }
 
 async function start() {
@@ -68,6 +133,17 @@ async function start() {
   const light = new THREE.DirectionalLight(0xffffff, 1.3);
   light.position.set(6, 12, 8);
   scene.add(light);
+
+  // Already needed on the quality screen, which can also be resized.
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // The new Earth maps are not used yet, so the level has no visible effect.
+  const resolution = await selectResolution(renderer);
+  if (!resolution) return;
 
   const image = await new THREE.ImageLoader().loadAsync(
     `${import.meta.env.BASE_URL}earth.png`,
@@ -140,6 +216,8 @@ async function start() {
     Object.defineProperty(window, "__flightSmoke", {
       configurable: true,
       value: () => ({
+        // The detail level chosen on the quality screen.
+        resolution,
         controls: { ...controls },
         bank,
         frames: renderedFrames,
@@ -155,12 +233,6 @@ async function start() {
       }),
     });
   }
-
-  window.addEventListener("resize", () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
 
   renderer.setAnimationLoop((time) => {
     const delta =

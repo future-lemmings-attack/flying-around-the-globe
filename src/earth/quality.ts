@@ -1,0 +1,125 @@
+// Decides which detail level of the Earth maps suits the device. It works only with
+// numbers and settings, without DOM or WebGL. The frame times come from
+// graphicsProbe.ts. The rules are described in docs/graphics-quality.md.
+import type { EarthResolution } from "./assets.ts";
+
+// The limits below are provisional: they have to be tuned with the KAN-48 measurements.
+
+/** Frame intervals at the start of the probe that are not samples. */
+export const PROBE_WARMUP_FRAMES = 5;
+/** Number of samples in a complete measurement. */
+export const PROBE_SAMPLES = 60;
+/** Longest time of the probe, in milliseconds. */
+export const PROBE_TIME_LIMIT = 2000;
+
+/** 4K needs a median and a 95th percentile up to these values, in milliseconds. */
+const SMOOTH_MEDIAN = 20;
+const SMOOTH_PERCENTILE = 34;
+/** Above either of these values the device is slow, in milliseconds. */
+const SLOW_MEDIAN = 40;
+const SLOW_PERCENTILE = 80;
+/** Fewest samples that can prove that the median or the percentile is slow. */
+const SLOW_MEDIAN_SAMPLES = 5;
+const SLOW_PERCENTILE_SAMPLES = 20;
+
+/** 4K needs at least these values; a missing signal does not count. */
+const MIN_SHORTER_SIDE = 600;
+const MIN_CORES = 3;
+const MIN_MEMORY = 4;
+
+/** The detail levels in ascending order, with the width of their maps in pixels. */
+const LEVELS: readonly [level: EarthResolution, width: number][] = [
+  ["1k", 1024],
+  ["2k", 2048],
+  ["4k", 4096],
+];
+
+/** What is known about the device. Browsers do not provide every optional value. */
+export interface GraphicsSignals {
+  /** MAX_TEXTURE_SIZE of WebGL, in pixels. */
+  maxTextureSize: number;
+  /** Shorter side of the window, in CSS pixels. */
+  shorterSide: number;
+  /** VITE_EARTH_RESOLUTION: upper limit of the recommendation; empty means 4K. */
+  configured?: string;
+  /** navigator.hardwareConcurrency: number of logical processors. */
+  cores?: number;
+  /** navigator.deviceMemory, in gigabytes. */
+  memory?: number;
+  /** navigator.connection.saveData: the player asked for less data traffic. */
+  saveData?: boolean;
+  /** navigator.connection.effectiveType, for example "4g". */
+  effectiveType?: string;
+}
+
+/**
+ * Lists the levels whose maps fit into a texture.
+ * Input: MAX_TEXTURE_SIZE in pixels.
+ * Returns the supported levels in ascending order; empty if not even 1K fits.
+ */
+export function supportedResolutions(
+  maxTextureSize: number,
+): EarthResolution[] {
+  return LEVELS.filter(([, width]) => width <= maxTextureSize).map(
+    ([level]) => level,
+  );
+}
+
+/**
+ * Rates the measured speed alone.
+ * Input: the frame times in milliseconds, in any order; may be empty.
+ * Returns the level that the speed allows; 2K if there are too few samples.
+ */
+function rateFrameTimes(samples: readonly number[]): EarthResolution {
+  const count = samples.length;
+  const sorted = [...samples].sort((a, b) => a - b);
+  // The two middle elements are the same one if the count is odd.
+  const median =
+    (sorted[Math.floor((count - 1) / 2)] + sorted[Math.floor(count / 2)]) / 2;
+  // Nearest rank: with few samples this is the largest one.
+  const percentile = sorted[Math.ceil(0.95 * count) - 1];
+
+  if (count >= SLOW_MEDIAN_SAMPLES && median > SLOW_MEDIAN) return "1k";
+  if (count >= SLOW_PERCENTILE_SAMPLES && percentile > SLOW_PERCENTILE)
+    return "1k";
+  if (
+    count >= PROBE_SAMPLES &&
+    median <= SMOOTH_MEDIAN &&
+    percentile <= SMOOTH_PERCENTILE
+  )
+    return "4k";
+  return "2k";
+}
+
+/**
+ * Recommends a detail level: the measured level, lowered by the limits of the device
+ * and of the build.
+ * Input: the frame times in milliseconds and the signals of the device.
+ * Returns the level, or undefined if the device does not support even 1K; throws an
+ * error naming VITE_EARTH_RESOLUTION if its value is wrong.
+ */
+export function recommendResolution(
+  samples: readonly number[],
+  signals: GraphicsSignals,
+): EarthResolution | undefined {
+  const { configured, cores, memory, saveData, effectiveType } = signals;
+  const order = LEVELS.map(([level]) => level as string);
+  const configuredIndex = order.indexOf(configured || "4k");
+  if (configuredIndex < 0)
+    throw new Error(
+      `Invalid VITE_EARTH_RESOLUTION: expected "1k", "2k" or "4k", received ${JSON.stringify(configured)}.`,
+    );
+  const limited =
+    signals.shorterSide < MIN_SHORTER_SIDE ||
+    (cores !== undefined && cores < MIN_CORES) ||
+    (memory !== undefined && memory < MIN_MEMORY) ||
+    saveData === true ||
+    (effectiveType !== undefined && effectiveType !== "4g");
+  const index = Math.min(
+    order.indexOf(rateFrameTimes(samples)),
+    configuredIndex,
+    order.indexOf(limited ? "2k" : "4k"),
+    supportedResolutions(signals.maxTextureSize).length - 1,
+  );
+  return LEVELS[index]?.[0];
+}

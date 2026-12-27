@@ -3,11 +3,12 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.e2e.ts",
-  timeout: 60_000,
+  timeout: 180_000,
   // A CI szoftveres WebGL-je csak néhány képkockát rajzol másodpercenként, a
   // szimuláció pedig képkockánként legfeljebb 0,05 s-ot lép, ezért az
-  // alapértelmezett 5 s kevés a repülő mozgására váró ellenőrzéseknek.
-  expect: { timeout: 20_000 },
+  // alapértelmezett 5 s kevés a repülő mozgására váró ellenőrzéseknek. Egy hurok
+  // legalább 44 képkocka, ami párhuzamos tesztek mellett 20 s-nál tovább is tarthat.
+  expect: { timeout: 60_000 },
   use: {
     baseURL: "http://127.0.0.1:4173",
     browserName: "chromium",
