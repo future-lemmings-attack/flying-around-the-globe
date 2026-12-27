@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startGame } from "./startGame.ts";
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -8,7 +9,7 @@ const frames = (page: Page) =>
     () => (window as unknown as SmokeWindow).__flightSmoke?.().frames ?? 0,
   );
 const ready = async (page: Page) => {
-  expect((await page.goto("/"))?.ok()).toBe(true);
+  await startGame(page);
   await expect.poll(() => frames(page)).toBeGreaterThan(1);
 };
 const dialAngle = (page: Page) =>

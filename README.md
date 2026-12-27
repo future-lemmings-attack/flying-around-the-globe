@@ -26,7 +26,8 @@ npm install
 npm run dev
 ```
 
-Open the address shown in the terminal. The plane flies straight on its own;
+Open the address shown in the terminal, choose the graphics quality and press the start
+button. The plane flies straight on its own;
 **A** and **D** turn left and right, **W** speeds up and **S** slows down. **F**
 flips the plane upside down, **E** starts a loop or a roll, and **G** switches the
 pink smoke on and off (see [Aircraft](docs/aircraft.md)). The compass
@@ -38,6 +39,8 @@ drift away and disappear (see [Clouds](docs/clouds.md)).
 
 - [Architecture](docs/architecture.md): startup, the frame loop and the modules
 - [Development scripts](docs/development.md): `start.sh` and the knowledge graph script
+- [Controls](docs/controls.md): joystick or keyboard, and how the game chooses
+- [Graphics quality](docs/graphics-quality.md): the probe and the recommended detail level
 - [Browser tests](docs/browser-tests.md): running and writing Playwright tests
 - [Logic coverage](docs/COVERAGE.md): measured modules and thresholds
 - [Continuous Integration](docs/ci.md): the CI workflow and the deployment

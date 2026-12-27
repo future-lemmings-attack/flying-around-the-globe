@@ -1,0 +1,178 @@
+// The control scheme that the running game chooses on phones, tablets and laptops.
+import { devices, expect, test, type Page } from "@playwright/test";
+import { startGame } from "./startGame.ts";
+
+interface DeviceState {
+  controlScheme: string;
+  resolution: string;
+  frames: number;
+  bank: number;
+}
+const state = (page: Page) =>
+  page.evaluate(
+    () =>
+      (
+        window as unknown as { __flightSmoke?: () => DeviceState }
+      ).__flightSmoke?.() ?? null,
+  );
+const scheme = async (page: Page) => (await state(page))?.controlScheme;
+/** Waits until the game draws, so the detection is certainly over. */
+const flying = (page: Page) =>
+  expect.poll(async () => (await state(page))?.frames ?? 0).toBeGreaterThan(1);
+
+type Device = "phone" | "laptop";
+
+/**
+ * Makes the browser report the signals of a phone or of a laptop with a touchscreen.
+ * Input: the page before it is opened, and the device until setDevice() changes it.
+ */
+async function emulate(page: Page, device: Device) {
+  await page.addInitScript((initial) => {
+    const signals = {
+      phone: {
+        userAgent: "Mozilla/5.0 (Linux; Android 10; K) Chrome/140.0.0.0 Mobile",
+        platform: "Linux armv81",
+        maxTouchPoints: 5,
+        matching: [
+          "(pointer: coarse)",
+          "(any-pointer: coarse)",
+          "(hover: none)",
+        ],
+      },
+      laptop: {
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0.0.0",
+        platform: "Win32",
+        maxTouchPoints: 10,
+        matching: [
+          ...["(pointer: fine)", "(any-pointer: fine)", "(hover: hover)"],
+          "(any-pointer: coarse)",
+        ],
+      },
+    };
+    const current = () =>
+      signals[(sessionStorage.getItem("device") ?? initial) as Device];
+    for (const name of ["userAgent", "platform", "maxTouchPoints"] as const)
+      Object.defineProperty(navigator, name, { get: () => current()[name] });
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const list = original(query);
+      if (/pointer|hover/.test(query))
+        Object.defineProperty(list, "matches", {
+          get: () => current().matching.includes(query),
+        });
+      return list;
+    };
+  }, device);
+}
+/** Changes the signals of an open page; they survive a reload. */
+const setDevice = (page: Page, device: Device) =>
+  page.evaluate((name) => {
+    sessionStorage.setItem("device", name);
+    window.dispatchEvent(new Event("resize"));
+  }, device);
+
+for (const name of ["iPhone 13", "Pixel 7", "iPad Pro 11"])
+  test(`AC1: the game chooses the joystick on ${name}`, async ({
+    browser,
+    baseURL,
+  }) => {
+    // Playwright emulates the browser name, the touchscreen and the media queries.
+    const { userAgent, viewport, isMobile, hasTouch } = devices[name];
+    const page = await browser.newPage({
+      ...{ baseURL, userAgent, viewport, isMobile, hasTouch },
+    });
+    await startGame(page);
+    await flying(page);
+    expect(await scheme(page)).toBe("joystick");
+    await page.close();
+  });
+
+test.describe("on a laptop with a touchscreen", () => {
+  test.use({ viewport: { width: 1280, height: 720 }, hasTouch: true });
+
+  test("AC2, AC3: resizing and touching keep the keyboard", async ({
+    page,
+  }) => {
+    await emulate(page, "laptop");
+    await page.addInitScript(() => {
+      window.addEventListener("touchstart", () => {
+        document.documentElement.dataset.touched = "true";
+      });
+    });
+    const touched = page.locator("html[data-touched]");
+    await page.goto("/");
+    // On the quality screen.
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.getByRole("radio", { name: /– 1K/ }).tap();
+    await expect(touched).toHaveCount(1);
+    await page.getByRole("button", { name: "Repülés indítása" }).tap();
+    await flying(page);
+    expect(await scheme(page)).toBe("keyboard");
+    // During the flight.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.touchscreen.tap(195, 350);
+    const { frames } = (await state(page))!;
+    await expect
+      .poll(async () => (await state(page))!.frames)
+      .toBeGreaterThan(frames + 1);
+    expect(await scheme(page)).toBe("keyboard");
+  });
+});
+
+test("AC3: signals that change after the start do not matter", async ({
+  page,
+}) => {
+  await emulate(page, "laptop");
+  await page.goto("/");
+  await expect(page.getByRole("radio", { name: /– 1K/ })).toBeVisible();
+  await setDevice(page, "phone");
+  await page.getByRole("radio", { name: /– 1K/ }).check();
+  await page.getByRole("button", { name: "Repülés indítása" }).click();
+  await flying(page);
+  expect(await scheme(page)).toBe("keyboard");
+  await setDevice(page, "laptop");
+  await setDevice(page, "phone");
+  expect(await scheme(page)).toBe("keyboard");
+});
+
+for (const [device, expected] of [
+  ["phone", "joystick"],
+  ["laptop", "keyboard"],
+] as const)
+  test(`AC4: every graphics mode starts with the ${expected} on a ${device}`, async ({
+    page,
+  }) => {
+    // The other device comes first, so a remembered decision would be noticed.
+    await emulate(page, device === "phone" ? "laptop" : "phone");
+    await startGame(page);
+    await flying(page);
+    expect(await scheme(page)).not.toBe(expected);
+    await setDevice(page, device);
+    for (const [mode, level] of [
+      [/Automatikus/, /^[124]k$/],
+      [/– 1K/, /^1k$/],
+      [/– 2K/, /^2k$/],
+      [/– 4K/, /^4k$/],
+    ]) {
+      await page.reload();
+      await page.getByRole("radio", { name: mode }).check();
+      await page.getByRole("button", { name: "Repülés indítása" }).click();
+      await expect.poll(() => scheme(page)).toBe(expected);
+      expect((await state(page))?.resolution).toMatch(level);
+    }
+  });
+
+test("AC6: the keyboard still turns the plane in joystick mode", async ({
+  page,
+}) => {
+  await emulate(page, "phone");
+  await startGame(page);
+  await flying(page);
+  expect(await scheme(page)).toBe("joystick");
+  await page.keyboard.down("a");
+  await expect
+    .poll(async () => (await state(page))?.bank ?? 0)
+    .toBeGreaterThan(0.2);
+  await page.keyboard.up("a");
+});

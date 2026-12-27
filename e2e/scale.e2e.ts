@@ -1,5 +1,6 @@
 // A kamera és a gép tényleges magassága a futó játékban.
 import { expect, test, type Page } from "@playwright/test";
+import { startGame } from "./startGame.ts";
 
 test.use({ viewport: { width: 640, height: 360 } });
 
@@ -22,7 +23,7 @@ const state = (page: Page) =>
 test("AC5, AC6, AC9: a kamera 1,6, a gép 0,11 magasan halad, lemaradás nélkül", async ({
   page,
 }) => {
-  expect((await page.goto("/"))?.ok()).toBe(true);
+  await startGame(page);
   await expect
     .poll(async () => (await state(page))?.frames ?? 0)
     .toBeGreaterThan(1);
