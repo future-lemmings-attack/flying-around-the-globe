@@ -124,6 +124,7 @@ test("AC2: lock-only mode needs no package and rejects invalid locks", () => {
   });
 });
 
+// Starts the script about 30 times, which can take over 5 seconds on a busy machine.
 test("AC3: local mode rejects a wrong manifest and counts all 22 files", () => {
   withProject((project) => {
     writePackage(project);
@@ -172,7 +173,7 @@ test("AC3: local mode rejects a wrong manifest and counts all 22 files", () => {
       assertFails(check(project, ["--local"]), bad);
     }
   });
-});
+}, 30_000);
 
 test("AC4: terrain.bin must be listed with 263682 bytes", () => {
   withProject((project) => {

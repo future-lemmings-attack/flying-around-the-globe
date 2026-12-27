@@ -17,6 +17,8 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/smoke.ts`        | Pink smoke                                               | [Aircraft](aircraft.md)         |
 | `src/speed.ts`        | Speed HUD                                                | [Aircraft](aircraft.md)         |
 | `src/clouds.ts`       | Cloud groups                                             | [Clouds](clouds.md)             |
+| `src/cloudShadow.ts`  | Soft shadows of the clouds                               | `docs/shadows.md`               |
+| `src/shadows.ts`      | Shared shadow rules and the shadow of the plane          | `docs/shadows.md`               |
 | `src/compass.ts`      | Compass HUD                                              | [Compass HUD](compass.md)       |
 | `src/scale.ts`        | Sizes and distances                                      | [Scale](scale.md)               |
 | `src/earth/assets.ts` | Loader of the new Earth maps; not used by the game yet   | [Earth assets](earth-assets.md) |
@@ -35,7 +37,7 @@ touch the scene, so Vitest can test them without a browser.
 4. It brightens the dark ocean pixels on a canvas and uses the result as the texture of
    the globe, a sphere with the radius `RADIUS`.
 5. It creates the flight above southern Africa (30° S, 26° E), heading north, and then
-   the HUD, the plane, the trails, the smoke, the input and the clouds.
+   the HUD, the plane, the trails, the smoke, the input, the clouds and the shadows.
 6. It starts the loop with `renderer.setAnimationLoop()`.
 
 ## Frame loop
@@ -47,8 +49,9 @@ slower than real time.
 1. `stepFlight()` moves the maneuver and the flight.
 2. The compass and the speed HUD are updated.
 3. The plane is placed on its path and gets its bank and maneuver.
-4. The trails and the smoke follow the visible plane.
-5. `dissipateClouds()` pushes away the touched clouds, then the clouds move.
+4. The shadow of the plane, the trails and the smoke follow the visible plane.
+5. `dissipateClouds()` pushes away the touched clouds, then the clouds move, and their
+   shadows follow.
 6. The camera follows, and the scene is rendered.
 
 The order matters: steps 3 to 6 use the position from step 1, and step 4 needs the world
