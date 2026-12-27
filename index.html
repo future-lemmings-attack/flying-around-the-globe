@@ -99,6 +99,11 @@
       </label>
       <!-- A választott szint adatmérete (KAN-33). -->
       <p id="quality-size" aria-live="polite"></p>
+      <!-- A választott mód mentése a következő indításhoz (KAN-34). -->
+      <label>
+        <input type="checkbox" id="quality-remember" />
+        <span>Remember my choice</span>
+      </label>
       <!-- Csak a felismert vezérlés útmutatója jelenik meg (KAN-33). -->
       <section data-scheme="keyboard" aria-labelledby="keyboard-guide" hidden>
         <h2 id="keyboard-guide">Keyboard controls</h2>
@@ -128,6 +133,14 @@
       </section>
       <button type="submit">Start flight</button>
     </form>
+    <!-- Mentett automatikus mód mérése közben látszik, a választó helyén (KAN-34). -->
+    <div id="measuring" role="status" lang="en" hidden>
+      Measuring graphics performance…
+    </div>
+    <!-- Újra megnyitja a minőségválasztót (KAN-34). -->
+    <button id="change-quality" type="button" lang="en" hidden>
+      Change quality
+    </button>
     <div id="error" role="alert" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

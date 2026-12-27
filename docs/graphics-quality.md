@@ -3,29 +3,32 @@
 Before the flight the game measures the device and recommends a detail level for the
 Earth: 1K, 2K or 4K. The player accepts it or picks another level, and sees the data size
 of the choice and the guide of the detected [controls](controls.md). No picture of the
-Earth is requested before the start button is pressed.
+Earth is requested before the start button is pressed. A returning player can skip this
+screen, see [The saved mode](#the-saved-mode).
 
 The game still flies with `earth.png`, so **the chosen level has no visible effect yet**.
-The choice is not saved either: every start measures again.
 
 ## Files
 
-| File                         | Role                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| `src/earth/quality.ts`       | Limits, data sizes and the decision. No DOM or WebGL, tested with Vitest |
-| `src/earth/graphicsProbe.ts` | Draws the test scene and collects the frame times                        |
-| `src/qualityScreen.ts`       | The screen: options, sizes, control guide and start button               |
-| `src/main.ts`                | `selectResolution()` reads the browser signals and connects the parts    |
-| `index.html`                 | The elements of the screen, in the `#quality` form                       |
+| File                         | Role                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `src/earth/quality.ts`       | Limits, data sizes and the decision. No DOM or WebGL, tested with Vitest                                    |
+| `src/earth/graphicsProbe.ts` | Draws the test scene and collects the frame times                                                           |
+| `src/qualityScreen.ts`       | The screen: options, sizes, control guide and start button                                                  |
+| `src/qualityStorage.ts`      | Reads, saves and removes the saved mode                                                                     |
+| `src/main.ts`                | `selectResolution()` reads the browser signals, decides whether the screen is needed and connects the parts |
+| `index.html`                 | The `#quality` form, the `#measuring` status and the `#change-quality` button                               |
 
-| Function                                                                | Result                                                                           |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `supportedResolutions(maxTextureSize)`                                  | The levels that fit into a texture, in ascending order                           |
-| `recommendResolution(samples, signals)`                                 | The recommended level, or `undefined` if not even 1K is supported                |
-| `measureFrameTimes(renderer, signal)`                                   | The frame times in milliseconds; rejects if it is cancelled or the drawing fails |
-| `textureWidth(level)`                                                   | The width of the maps in pixels                                                  |
-| `formatSize(bytes)`                                                     | The size as text in MiB, with two decimals                                       |
-| `chooseResolution(form, maxTextureSize, controlScheme, recommendation)` | The level that is valid when the player presses the start button                 |
+| Function                                                                       | Result                                                                           |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `supportedResolutions(maxTextureSize)`                                         | The levels that fit into a texture, in ascending order                           |
+| `recommendResolution(samples, signals)`                                        | The recommended level, or `undefined` if not even 1K is supported                |
+| `measureFrameTimes(renderer, signal)`                                          | The frame times in milliseconds; rejects if it is cancelled or the drawing fails |
+| `textureWidth(level)`                                                          | The width of the maps in pixels                                                  |
+| `parseQualityMode(value)`                                                      | The mode if the saved text is valid, otherwise `undefined`                       |
+| `readQualityMode()`, `saveQualityMode(mode)`, `clearQualityMode()`             | The saved mode; they never throw                                                 |
+| `formatSize(bytes)`                                                            | The size as text in MiB, with two decimals                                       |
+| `chooseResolution(form, maxTextureSize, controlScheme, recommendation, saved)` | The level that is valid when the player presses the start button                 |
 
 ## The probe
 
@@ -110,14 +113,43 @@ the shared `terrain.bin`.
   chosen here.
 - It covers the HUD. The controls and the frame loop are created only after the start.
 
+## The saved mode
+
+With "Remember my choice" the start button saves the selected mode in `localStorage`, under
+the key `earth-quality`. The value is `auto`, `1k`, `2k` or `4k`, and nothing else is
+stored. The automatic mode is saved as `auto`, not as the recommended level.
+
+At the next start the first matching row decides:
+
+| Order | Case                                           | Result                                    |
+| ----- | ---------------------------------------------- | ----------------------------------------- |
+| 1     | not even 1K is supported                       | error message                             |
+| 2     | the address ends with `#choose-quality`        | quality screen                            |
+| 3     | nothing is saved, or the value is wrong        | quality screen                            |
+| 4     | a saved level that the device supports         | starts at once, without the probe         |
+| 5     | a saved level that the device does not support | quality screen, in automatic mode         |
+| 6     | saved `auto`                                   | new probe behind `#measuring`, then start |
+
+- **A saved level may be above the recommendation.** The player chose it, so only
+  `MAX_TEXTURE_SIZE` can refuse it.
+- **Removing:** clearing the checkbox removes the saved mode at once. Starting without the
+  checkbox removes it too, even a wrong value.
+- **Changing:** the "Change quality" button is visible during the flight, and from the
+  beginning if the screen was skipped. It adds `#choose-quality` to the address and reloads
+  the page, so the flight starts again. The screen removes the mark from the address, and
+  the next reload follows the saved mode again.
+- **Blocked storage:** even reading the `localStorage` property can throw.
+  `src/qualityStorage.ts` turns every error into a console warning, so the game starts, but
+  nothing is remembered. The mark is in the address for the same reason.
+
 ## Errors
 
-| Case                          | Result                                                            |
-| ----------------------------- | ----------------------------------------------------------------- |
-| `MAX_TEXTURE_SIZE` below 1024 | Message in `#error`; no probe, no screen and no download          |
-| Wrong `VITE_EARTH_RESOLUTION` | The start fails before the screen; the console names the variable |
-| The probe fails               | Logged in the console; the recommendation is at most 2K           |
-| The WebGL context is lost     | The probe stops, and the usual message asks for a reload          |
+| Case                          | Result                                                                                  |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| `MAX_TEXTURE_SIZE` below 1024 | Message in `#error`; no probe, no screen and no download                                |
+| Wrong `VITE_EARTH_RESOLUTION` | The start fails before the screen; the console names the variable                       |
+| The probe fails               | Logged in the console; the recommendation is at most 2K                                 |
+| The WebGL context is lost     | The probe stops, and the usual message asks for a reload; a saved `auto` does not start |
 
 A device so slow that it draws fewer than 5 samples in 2 seconds gets 2K, not 1K. The
 player can still pick 1K.
@@ -137,5 +169,5 @@ player can still pick 1K.
 - **Keep the names of the options and of the button.** `e2e/startGame.ts` finds them by
   their text, and most browser tests start the game with it.
 
-The tests are in `tests/quality.test.ts` and `e2e/loading.e2e.ts`; see
+The tests are in `tests/quality.test.ts`, `tests/qualityStorage.test.ts` and `e2e/loading.e2e.ts`; see
 [Browser tests](browser-tests.md#controlling-the-time).

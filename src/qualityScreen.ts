@@ -9,7 +9,9 @@ import {
   formatSize,
   supportedResolutions,
   textureWidth,
+  type QualityMode,
 } from "./earth/quality.ts";
+import { clearQualityMode, saveQualityMode } from "./qualityStorage.ts";
 
 /**
  * Finds an element of the screen.
@@ -46,9 +48,11 @@ function describeLevels(form: HTMLFormElement, maxTextureSize: number) {
  * Shows the screen and waits for the start button. The automatic mode is selected
  * first, and the button waits for the recommendation in that mode. The arriving
  * recommendation never changes the selected mode. The size of the valid level is always
- * shown, and so is the guide of the detected controls.
- * Input: the form in index.html, MAX_TEXTURE_SIZE in pixels, the control scheme, and
- * the recommendation, which must not reject.
+ * shown, and so is the guide of the detected controls. The start button saves the
+ * selected mode or removes the saved one, as the checkbox tells.
+ * Input: the form in index.html, MAX_TEXTURE_SIZE in pixels, the control scheme, the
+ * recommendation, which must not reject, and the saved mode, if there is a valid one. A
+ * saved level that the device does not support is replaced by the automatic mode.
  * Returns the chosen level; in automatic mode that is the recommended one.
  */
 export function chooseResolution(
@@ -56,17 +60,21 @@ export function chooseResolution(
   maxTextureSize: number,
   controlScheme: ControlScheme,
   recommendation: Promise<EarthResolution>,
+  saved: QualityMode | undefined,
 ): Promise<EarthResolution> {
   const status = part(form, "[role=status]");
   const autoLabel = part(form, "#quality-auto");
   const size = part(form, "#quality-size");
+  const remember = part<HTMLInputElement>(form, "#quality-remember");
   const button = part<HTMLButtonElement>(form, "button");
   let recommended: EarthResolution | undefined;
 
+  /** Returns the selected option; one of them is always selected. */
+  const selectedMode = () => new FormData(form).get("quality") as QualityMode;
   /** Returns the level of the selected option; undefined while it is not known. */
   const selected = () => {
-    const mode = new FormData(form).get("quality");
-    return mode === "auto" ? recommended : (mode as EarthResolution);
+    const mode = selectedMode();
+    return mode === "auto" ? recommended : mode;
   };
   /** Shows the size, and enables the button only if there is a level to start with. */
   const update = () => {
@@ -80,6 +88,15 @@ export function chooseResolution(
 
   describeLevels(form, maxTextureSize);
   part(form, `[data-scheme="${controlScheme}"]`).hidden = false;
+  remember.checked = saved !== undefined;
+  if (saved) {
+    const option = part<HTMLInputElement>(form, `input[value="${saved}"]`);
+    option.checked = !option.disabled;
+  }
+  // The player must not have to start the flight to get rid of the saved mode.
+  remember.addEventListener("change", () => {
+    if (!remember.checked) clearQualityMode();
+  });
   form.addEventListener("change", update);
   update();
   form.hidden = false;
@@ -97,6 +114,8 @@ export function chooseResolution(
       event.preventDefault();
       const level = selected();
       if (!level) return;
+      if (remember.checked) saveQualityMode(selectedMode());
+      else clearQualityMode();
       form.hidden = true;
       resolve(level);
     });

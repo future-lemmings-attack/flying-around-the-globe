@@ -12,6 +12,7 @@ Run `npm run test:coverage` with Node.js 24 to measure the modules listed under 
 - `src/livery.ts`
 - `src/maneuvers.ts`
 - `src/plane.ts`
+- `src/qualityStorage.ts`
 - `src/scale.ts`
 - `src/smoke.ts`
 - `src/speed.ts`

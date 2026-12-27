@@ -117,6 +117,46 @@ canvas {
   outline: 3px solid white;
   outline-offset: 3px;
 }
+/* Mentett automatikus mód mérése (KAN-34): a próba jelenetét eltakarja. */
+#measuring {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 1rem;
+  background: #102b3b;
+  color: white;
+  font:
+    18px system-ui,
+    sans-serif;
+  text-align: center;
+}
+#measuring[hidden] {
+  display: none;
+}
+/* Minőség módosítása (KAN-34): a jobb felső sarokban kis kijelzőn sem takarja a
+   sebességmérőt és az iránytűt. */
+#change-quality {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid white;
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 70%);
+  color: white;
+  font:
+    600 16px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+#change-quality[hidden] {
+  display: none;
+}
+#change-quality:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
 /* Sebességmutató HUD (KAN-26): bal oldalt, függőlegesen középen. */
 #speed {
   position: fixed;

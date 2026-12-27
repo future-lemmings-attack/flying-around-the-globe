@@ -22,18 +22,18 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 
 ## Files
 
-| File                          | Covers                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------ |
-| `e2e/smoke.e2e.ts`            | Startup, WebGL, flight keys, no browser errors                                             |
-| `e2e/aircraft.e2e.ts`         | Plane, maneuvers and smoke                                                                 |
-| `e2e/compass.e2e.ts`          | Compass HUD                                                                                |
-| `e2e/cloud-shape.e2e.ts`      | A drifting cloud fades out and disappears                                                  |
-| `e2e/scale.e2e.ts`            | Proportions of the scene                                                                   |
-| `e2e/loading.e2e.ts`          | Quality screen, data sizes and graphics probe, see [Graphics quality](graphics-quality.md) |
-| `e2e/device-detection.e2e.ts` | Joystick or keyboard and the control guide on each device, see [Controls](controls.md)     |
-| `e2e/startGame.ts`            | Shared helper that opens the game and starts the flight                                    |
-| `e2e/earth-assets.e2e.ts`     | Decoding of the Earth maps                                                                 |
-| `e2e/fixtures/earth/`         | Small sample package, see [Earth assets](earth-assets.md)                                  |
+| File                          | Covers                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `e2e/smoke.e2e.ts`            | Startup, WebGL, flight keys, no browser errors                                                         |
+| `e2e/aircraft.e2e.ts`         | Plane, maneuvers and smoke                                                                             |
+| `e2e/compass.e2e.ts`          | Compass HUD                                                                                            |
+| `e2e/cloud-shape.e2e.ts`      | A drifting cloud fades out and disappears                                                              |
+| `e2e/scale.e2e.ts`            | Proportions of the scene                                                                               |
+| `e2e/loading.e2e.ts`          | Quality screen, data sizes, saved mode and graphics probe, see [Graphics quality](graphics-quality.md) |
+| `e2e/device-detection.e2e.ts` | Joystick or keyboard and the control guide on each device, see [Controls](controls.md)                 |
+| `e2e/startGame.ts`            | Shared helper that opens the game and starts the flight                                                |
+| `e2e/earth-assets.e2e.ts`     | Decoding of the Earth maps                                                                             |
+| `e2e/fixtures/earth/`         | Small sample package, see [Earth assets](earth-assets.md)                                              |
 
 ## Smoke mode
 
@@ -66,7 +66,8 @@ moves the time, and `page.clock.resume()` lets the game run normally.
 - Wait for a state with `expect.poll()` and `__flightSmoke()`. Do not use fixed delays or
   count on a number of frames per second.
 - Open the game with `startGame(page)`. The flight starts only after the quality screen;
-  the helper picks 1K, so it does not wait for the probe.
+  the helper picks 1K, so it does not wait for the probe. It needs an empty storage,
+  because a saved mode skips the screen. Every Playwright test starts with one.
 - Wait until `frames` is above 1 before you use the game.
 - If a test needs a new value, add it to `__flightSmoke()` in `src/main.ts`, inside the
   smoke condition, so that it stays out of the production build.

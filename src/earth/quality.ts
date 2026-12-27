@@ -49,6 +49,21 @@ export const EARTH_SIZES: {
   bytes: { "1k": 662_042, "2k": 1_519_264, "4k": 4_300_449 },
 };
 
+/** What the player can select: the recommended level or a fixed one. */
+export type QualityMode = "auto" | EarthResolution;
+
+/**
+ * Checks a saved mode, which the player or an older version may have changed.
+ * Input: the saved text, or null if there is none.
+ * Returns the mode, or undefined if the text is not exactly one of them.
+ */
+export function parseQualityMode(
+  value: string | null,
+): QualityMode | undefined {
+  const modes: QualityMode[] = ["auto", ...LEVELS.map(([level]) => level)];
+  return modes.find((mode) => mode === value);
+}
+
 /** What is known about the device. Browsers do not provide every optional value. */
 export interface GraphicsSignals {
   /** MAX_TEXTURE_SIZE of WebGL, in pixels. */

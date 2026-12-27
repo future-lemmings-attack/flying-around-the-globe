@@ -16,7 +16,7 @@ const level = (page: Page, name: "1K" | "2K" | "4K") =>
 const startButton = (page: Page) =>
   page.getByRole("button", { name: "Start flight" });
 const measuring = (page: Page) =>
-  page.getByText("Measuring graphics performance…");
+  page.getByText("Measuring graphics performance…").filter({ visible: true });
 const state = (page: Page) =>
   page.evaluate(
     () => (window as unknown as TestWindow).__flightSmoke?.() ?? null,
@@ -196,6 +196,8 @@ test("AC11: the keyboard is enough, and the flight waits for the start", async (
   await expect(auto(page)).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(level(page, "1K")).toBeChecked();
+  // The checkbox is between the levels and the button.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(startButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -483,6 +485,7 @@ test("KAN-33 AC6: the keyboard starts the game with the chosen level", async ({
   await expect(level(page, "2K")).toBeChecked();
   await expect(size(page)).toHaveText("Data package size: 1.45 MiB");
   await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   await expect(startButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
   expect(await startedLevel(page)).toBe("2k");
@@ -520,3 +523,336 @@ test("KAN-33 AC7: choosing and showing sizes requests nothing of the Earth", asy
   await page.clock.resume();
   await expect.poll(() => requests).toEqual(["/earth.png"]);
 });
+
+// KAN-34: the saved mode, the starts without the quality screen and the way back.
+const remember = (page: Page) =>
+  page.getByRole("checkbox", { name: "Remember my choice" });
+const changeButton = (page: Page) =>
+  page.getByRole("button", { name: "Change quality" });
+const option = (page: Page, mode: string) =>
+  mode === "auto" ? auto(page) : level(page, mode.toUpperCase() as "1K");
+/** Returns everything that the game stored. */
+const stored = (page: Page) =>
+  page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
+/** Waits until the flight is ready, without moving the clock. Returns its level. */
+const readyLevel = async (page: Page) => {
+  await expect.poll(() => state(page)).not.toBeNull();
+  return (await state(page))?.resolution;
+};
+/** Tells whether the quality screen was visible at any time since the page opened. */
+const chooserSeen = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { __chooserSeen?: boolean }).__chooserSeen,
+  );
+
+/**
+ * Opens the game with a saved value. The clock stands, see openWithClock().
+ * Input: the value or null, the pace of the frames and MAX_TEXTURE_SIZE.
+ */
+async function openSaved(
+  page: Page,
+  value: string | null,
+  pace = 16,
+  maxTextureSize = 4096,
+) {
+  await page.addInitScript(() => {
+    new MutationObserver((records) => {
+      for (const { target } of records)
+        if (
+          (target as Element).id === "quality" &&
+          !(target as HTMLElement).hidden
+        )
+          Object.assign(window, { __chooserSeen: true });
+    }).observe(document, { subtree: true, attributeFilter: ["hidden"] });
+  });
+  await openWithClock(page, pace, maxTextureSize);
+  await expect(startButton(page)).toBeVisible();
+  await page.evaluate((saved) => {
+    if (saved !== null) localStorage.setItem("earth-quality", saved);
+  }, value);
+  // A test may hold back the picture of the Earth, so the page may never finish loading.
+  await page.reload({ waitUntil: "commit" });
+}
+
+for (const mode of ["auto", "1k", "2k", "4k"])
+  test(`KAN-34 AC1: starting with the checkbox saves ${mode}`, async ({
+    page,
+  }) => {
+    await openWithClock(page, 16);
+    await finishProbe(page);
+    await expect(remember(page)).not.toBeChecked();
+    await option(page, mode).check();
+    await remember(page).check();
+    expect(await stored(page)).toEqual({});
+    await startButton(page).click();
+    await readyLevel(page);
+    expect(await stored(page)).toEqual({ "earth-quality": mode });
+  });
+
+test("KAN-34 AC1: starting without the checkbox saves nothing", async ({
+  page,
+}) => {
+  await openWithClock(page, 16);
+  await level(page, "2K").check();
+  await expect(remember(page)).not.toBeChecked();
+  await startButton(page).click();
+  expect(await readyLevel(page)).toBe("2k");
+  expect(await stored(page)).toEqual({});
+});
+
+for (const mode of ["1k", "2k", "4k"])
+  test(`KAN-34 AC2: a saved ${mode} starts without the screen and the probe`, async ({
+    page,
+  }) => {
+    // The recommendation would be 2K. The clock stands, so a probe could not end.
+    await openSaved(page, mode, 30);
+    expect(await readyLevel(page)).toBe(mode);
+    await expect(measuring(page)).toBeHidden();
+    expect(await chooserSeen(page)).toBeUndefined();
+    expect(await startedLevel(page)).toBe(mode);
+  });
+
+test("KAN-34 AC2: a saved automatic mode measures at every start", async ({
+  page,
+}) => {
+  const requests = earthRequests(page);
+  await openSaved(page, "auto", 50);
+  for (const [pace, expected] of [
+    [50, "1k"],
+    [16, "4k"],
+    [0, "2k"],
+  ] as const) {
+    await setPace(page, pace);
+    await page.reload();
+    await expect(measuring(page)).toBeVisible();
+    await expect(measuring(page)).toHaveRole("status");
+    expect(requests).toEqual([]);
+    await finishProbe(page);
+    expect(await readyLevel(page)).toBe(expected);
+    expect(await chooserSeen(page)).toBeUndefined();
+    expect(requests.splice(0)).toEqual(["/earth.png"]);
+  }
+  expect(await stored(page)).toEqual({ "earth-quality": "auto" });
+});
+
+test("KAN-34 AC2: a lost WebGL context stops the automatic start", async ({
+  page,
+}) => {
+  const requests = earthRequests(page);
+  await openSaved(page, "auto");
+  await expect(measuring(page)).toBeVisible();
+  await page.locator("#app canvas").evaluate((canvas) => {
+    const gl = (canvas as HTMLCanvasElement).getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  });
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.clock.runFor(2500);
+  expect(await chooserSeen(page)).toBeUndefined();
+  expect(requests).toEqual([]);
+  expect(await state(page)).toBeNull();
+});
+
+test("KAN-34 AC3: a missing or wrong value brings back the screen", async ({
+  page,
+}) => {
+  const requests = earthRequests(page);
+  await openSaved(page, null);
+  for (const value of [null, "8k", "4K", "", '{"mode":"4k"}']) {
+    await page.evaluate((saved) => {
+      if (saved !== null) localStorage.setItem("earth-quality", saved);
+    }, value);
+    await page.reload();
+    await expect(startButton(page)).toBeVisible();
+    await expect(auto(page)).toBeChecked();
+    await expect(remember(page)).not.toBeChecked();
+    await finishProbe(page);
+    await expect(startButton(page)).toBeVisible();
+  }
+  expect(requests).toEqual([]);
+});
+
+test("KAN-34 AC3: a saved 4K that does not fit brings back the screen", async ({
+  page,
+}) => {
+  const requests = earthRequests(page);
+  await openSaved(page, "4k", 16, 2048);
+  await expect(startButton(page)).toBeVisible();
+  await expect(level(page, "4K")).toBeDisabled();
+  await expect(auto(page)).toBeChecked();
+  await expect(remember(page)).toBeChecked();
+  await finishProbe(page);
+  expect(requests).toEqual([]);
+  await startButton(page).click();
+  expect(await readyLevel(page)).toBe("2k");
+  expect(await stored(page)).toEqual({ "earth-quality": "auto" });
+});
+
+for (const broken of ["access", "getItem", "setItem", "removeItem"])
+  test(`KAN-34 AC4, AC5: the flight starts if ${broken} of the storage fails`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript((name) => {
+      const fail = () => {
+        throw new DOMException("denied", "SecurityError");
+      };
+      if (name === "access")
+        Object.defineProperty(window, "localStorage", { get: fail });
+      else Object.assign(Storage.prototype, { [name]: fail });
+      // The test itself uses the session storage.
+      const values = new Map<string, string>();
+      Object.defineProperty(window, "sessionStorage", {
+        value: { getItem: (key: string) => values.get(key) ?? null },
+      });
+    }, broken);
+    await openWithClock(page, 16);
+    for (const checked of [true, false]) {
+      await level(page, "1K").check();
+      await remember(page).setChecked(!checked);
+      await remember(page).setChecked(checked);
+      await startButton(page).click();
+      expect(await readyLevel(page)).toBe("1k");
+      await expect(page.getByRole("alert")).toBeHidden();
+      // The way back does not need the storage.
+      await changeButton(page).click();
+      await expect(startButton(page)).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
+
+test("KAN-34 AC5: the button in the flight changes the saved mode", async ({
+  page,
+}) => {
+  await openSaved(page, "1k");
+  expect(await startedLevel(page)).toBe("1k");
+  await changeButton(page).click();
+  await expect(startButton(page)).toBeVisible();
+  await expect(changeButton(page)).toBeHidden();
+  await expect(level(page, "1K")).toBeChecked();
+  await expect(remember(page)).toBeChecked();
+  expect(await stored(page)).toEqual({ "earth-quality": "1k" });
+  await level(page, "2K").check();
+  await startButton(page).click();
+  expect(await readyLevel(page)).toBe("2k");
+  expect(await stored(page)).toEqual({ "earth-quality": "2k" });
+  await page.reload();
+  expect(await readyLevel(page)).toBe("2k");
+  expect(await chooserSeen(page)).toBeUndefined();
+});
+
+test("KAN-34 AC5: the button works during the measurement", async ({
+  page,
+}) => {
+  const requests = earthRequests(page);
+  await openSaved(page, "auto");
+  await expect(measuring(page)).toBeVisible();
+  await changeButton(page).click();
+  await expect(startButton(page)).toBeVisible();
+  await expect(auto(page)).toBeChecked();
+  await expect(remember(page)).toBeChecked();
+  await finishProbe(page);
+  await expect(startButton(page)).toBeVisible();
+  expect(requests).toEqual([]);
+  // Without a decision the next start follows the saved mode again.
+  await page.reload();
+  await finishProbe(page);
+  expect(await readyLevel(page)).toBe("4k");
+  expect(await chooserSeen(page)).toBeUndefined();
+});
+
+test("KAN-34 AC5: the button works while the Earth is loading", async ({
+  page,
+}) => {
+  let requested = false;
+  // The answer never arrives.
+  await page.route("**/earth.png", () => {
+    requested = true;
+  });
+  await openSaved(page, "1k");
+  await expect.poll(() => requested).toBe(true);
+  await changeButton(page).click();
+  await expect(startButton(page)).toBeVisible();
+  await expect(level(page, "1K")).toBeChecked();
+  await expect(page.getByRole("alert")).toBeHidden();
+  expect(await state(page)).toBeNull();
+});
+
+test("KAN-34 AC6: clearing the checkbox removes the saved mode at once", async ({
+  page,
+}) => {
+  await openSaved(page, "2k");
+  await changeButton(page).click();
+  await expect(remember(page)).toBeChecked();
+  await remember(page).uncheck();
+  expect(await stored(page)).toEqual({});
+  await page.reload();
+  await expect(startButton(page)).toBeVisible();
+  await expect(remember(page)).not.toBeChecked();
+});
+
+test("KAN-34 AC6: starting without the checkbox removes a wrong value", async ({
+  page,
+}) => {
+  await openSaved(page, "8k");
+  await level(page, "1K").check();
+  await expect(remember(page)).not.toBeChecked();
+  await startButton(page).click();
+  expect(await readyLevel(page)).toBe("1k");
+  expect(await stored(page)).toEqual({});
+});
+
+test("KAN-34 AC8: the keyboard is enough to save and to change", async ({
+  page,
+}) => {
+  await openWithClock(page, 16);
+  await finishProbe(page);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await expect(remember(page)).toBeFocused();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(startButton(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  expect(await readyLevel(page)).toBe("1k");
+  expect(await stored(page)).toEqual({ "earth-quality": "1k" });
+  await page.keyboard.press("Tab");
+  await expect(changeButton(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(startButton(page)).toBeVisible();
+});
+
+for (const [width, height] of [
+  [320, 568],
+  [1280, 720],
+])
+  test.describe(`on a touchscreen of ${width} × ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true });
+
+    test("KAN-34 AC8: touching is enough, and the button covers nothing", async ({
+      page,
+    }) => {
+      await openWithClock(page, 16);
+      await expect(changeButton(page)).toBeHidden();
+      await level(page, "1K").tap();
+      await remember(page).tap();
+      await expect(remember(page)).toBeChecked();
+      await startButton(page).tap();
+      expect(await readyLevel(page)).toBe("1k");
+      await expect(changeButton(page)).toBeInViewport({ ratio: 1 });
+      const button = (await changeButton(page).boundingBox())!;
+      for (const selector of ["#compass", "#speed"]) {
+        const other = (await page.locator(selector).boundingBox())!;
+        const apart =
+          button.x + button.width <= other.x ||
+          other.x + other.width <= button.x ||
+          button.y + button.height <= other.y ||
+          other.y + other.height <= button.y;
+        expect(apart, selector).toBe(true);
+      }
+      await changeButton(page).tap();
+      await expect(startButton(page)).toBeVisible();
+      await expect(changeButton(page)).toBeHidden();
+    });
+  });
