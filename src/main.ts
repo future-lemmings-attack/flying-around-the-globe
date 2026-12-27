@@ -112,7 +112,14 @@ async function start() {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: "low-power",
+    stencil: true,
   });
+  if (!renderer.getContext().getContextAttributes()?.stencil) {
+    renderer.dispose();
+    throw new Error(
+      "A repülő árnyékához szükséges stencilpuffer nem érhető el.",
+    );
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
