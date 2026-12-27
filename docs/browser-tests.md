@@ -22,24 +22,26 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 
 ## Files
 
-| File                      | Covers                                                    |
-| ------------------------- | --------------------------------------------------------- |
-| `e2e/smoke.e2e.ts`        | Startup, WebGL, flight keys, no browser errors            |
-| `e2e/aircraft.e2e.ts`     | Plane, maneuvers and smoke                                |
-| `e2e/compass.e2e.ts`      | Compass HUD                                               |
-| `e2e/cloud-shape.e2e.ts`  | A drifting cloud fades out and disappears                 |
-| `e2e/scale.e2e.ts`        | Proportions of the scene                                  |
-| `e2e/earth-assets.e2e.ts` | Decoding of the Earth maps                                |
-| `e2e/fixtures/earth/`     | Small sample package, see [Earth assets](earth-assets.md) |
+| File                      | Covers                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------ |
+| `e2e/smoke.e2e.ts`        | Startup, WebGL, flight keys, no browser errors                                 |
+| `e2e/aircraft.e2e.ts`     | Plane, maneuvers and smoke                                                     |
+| `e2e/compass.e2e.ts`      | Compass HUD                                                                    |
+| `e2e/cloud-shape.e2e.ts`  | A drifting cloud fades out and disappears                                      |
+| `e2e/scale.e2e.ts`        | Proportions of the scene                                                       |
+| `e2e/loading.e2e.ts`      | Quality screen and graphics probe, see [Graphics quality](graphics-quality.md) |
+| `e2e/startGame.ts`        | Shared helper that opens the game and starts the flight                        |
+| `e2e/earth-assets.e2e.ts` | Decoding of the Earth maps                                                     |
+| `e2e/fixtures/earth/`     | Small sample package, see [Earth assets](earth-assets.md)                      |
 
 ## Smoke mode
 
 The server runs with `--mode smoke`, which changes two things:
 
 - `/earth/` serves the sample package instead of the developer's own copy.
-- `window.__flightSmoke()` returns the current state of the game: the pressed controls,
-  bank, number of rendered frames, speed, flip, maneuver, smoke, and the altitudes of the
-  plane and the camera. It is a snapshot; changing it does not affect the game.
+- `window.__flightSmoke()` returns the current state of the game: the chosen detail level
+  (`resolution`), the pressed controls, bank, number of rendered frames, speed, flip,
+  maneuver, smoke, and the altitudes of the plane and the camera. It is a snapshot; changing it does not affect the game.
 
 ## Slow rendering
 
@@ -48,11 +50,20 @@ without a graphics card. It draws only a few frames per second in CI. One frame 
 game by at most 0.05 seconds, so the plane also flies slower than in real time. For this
 reason a test may run for 60 seconds, and an expectation waits up to 20 seconds.
 
+## Controlling the time
+
+The result of the graphics probe would depend on the speed of the test machine. The tests
+in `e2e/loading.e2e.ts` therefore stop the clock with `page.clock` and replace
+`requestAnimationFrame()`, so they decide how long a frame takes. `page.clock.runFor()`
+moves the time, and `page.clock.resume()` lets the game run normally.
+
 ## Writing a test
 
 - Name the file `e2e/<topic>.e2e.ts`; other names are not picked up.
 - Wait for a state with `expect.poll()` and `__flightSmoke()`. Do not use fixed delays or
   count on a number of frames per second.
+- Open the game with `startGame(page)`. The flight starts only after the quality screen;
+  the helper picks 1K, so it does not wait for the probe.
 - Wait until `frames` is above 1 before you use the game.
 - If a test needs a new value, add it to `__flightSmoke()` in `src/main.ts`, inside the
   smoke condition, so that it stays out of the production build.
