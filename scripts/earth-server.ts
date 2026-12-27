@@ -38,17 +38,34 @@ const contentTypes: Record<string, string> = {
 type Package = { version: string; folder: string; paths: Set<string> };
 
 /**
- * Rejects every asset source except the local one.
- * Input: the project root and the Vite mode, which select the .env files.
- * Returns nothing; throws an error naming the variable and its value.
+ * Tells whether this process is the enabled production release on GitHub.
+ * Input: none; reads only the process environment, because a developer's .env
+ * file must not be able to enable the release.
+ * Returns true for a push to main while the release switch is exactly "true".
  */
-function checkSource(root: string, mode: string) {
+function isReleaseRun(): boolean {
+  const { GITHUB_EVENT_NAME, GITHUB_REF, EARTH_RELEASE_ENABLED } = process.env;
+  return (
+    GITHUB_EVENT_NAME === "push" &&
+    GITHUB_REF === "refs/heads/main" &&
+    EARTH_RELEASE_ENABLED === "true"
+  );
+}
+
+/**
+ * Allows the local asset source everywhere, and the remote one only in the
+ * enabled release build. ci.yml has the same condition; keep the two together.
+ * Input: the project root and the Vite mode, which select the .env files, and
+ * whether the command is a build.
+ * Returns nothing; throws an error naming the variable, its value and the rule.
+ */
+function checkSource(root: string, mode: string, building: boolean) {
   const source = loadEnv(mode, root, sourceName)[sourceName];
-  if (source && source !== "local") {
-    throw new Error(
-      `Invalid ${sourceName}: expected "local", received ${JSON.stringify(source)}. The remote source is not available yet.`,
-    );
-  }
+  if (!source || source === "local") return;
+  if (source === "remote" && building && isReleaseRun()) return;
+  throw new Error(
+    `Invalid ${sourceName}: expected "local", received ${JSON.stringify(source)}. Only a build may use "remote", with GITHUB_EVENT_NAME=push, GITHUB_REF=refs/heads/main and EARTH_RELEASE_ENABLED=true.`,
+  );
 }
 
 /**
@@ -213,7 +230,7 @@ export function earthAssets(): Plugin {
     name: "earth-assets",
     async config(config, { command, mode, isPreview }) {
       root = resolve(config.root ?? process.cwd());
-      checkSource(root, mode);
+      checkSource(root, mode, command === "build");
       if (command === "build") checkPublicFolder(root);
       if (command === "build" || isPreview) return;
       const deny = await denyList(root, config.server?.fs?.deny);

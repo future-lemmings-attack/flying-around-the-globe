@@ -119,9 +119,19 @@ The plugin answers every request under `/earth/`. Everything else, including
 
 ### Asset source
 
-`VITE_EARTH_ASSET_SOURCE` may be empty or `local`. Any other value, including
-`remote`, stops dev, preview and build before they start. The production release
-will need its own condition in `checkSource()` in `scripts/earth-server.ts`.
+`VITE_EARTH_ASSET_SOURCE` may be empty or `local` in every command. `remote` is
+accepted only by a build, and only if the process environment has all of these:
+
+| Variable                | Value             | Set by                     |
+| ----------------------- | ----------------- | -------------------------- |
+| `GITHUB_EVENT_NAME`     | `push`            | GitHub                     |
+| `GITHUB_REF`            | `refs/heads/main` | GitHub                     |
+| `EARTH_RELEASE_ENABLED` | `true`            | the build step in `ci.yml` |
+
+These three are not read from `.env` files. In any other case, and always in dev, smoke
+mode and preview, `remote` stops the command before it starts, as does any unknown
+value. The rule is in `checkSource()` in `scripts/earth-server.ts`. The CI side is in
+[Earth release switch](ci.md#earth-release-switch).
 
 ### Smoke mode
 

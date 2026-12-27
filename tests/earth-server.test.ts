@@ -66,7 +66,10 @@ async function withProject(run: (project: string) => Promise<void>) {
 /** The caller's environment without the Earth settings, plus the given values. */
 function cleanEnv(env: Env = {}): NodeJS.ProcessEnv {
   const clean: NodeJS.ProcessEnv = { ...process.env };
-  for (const name of ["EARTH_LOCAL_DIR", sourceName, "NODE_ENV", "VITEST"])
+  for (const name of [
+    ...["EARTH_LOCAL_DIR", sourceName, "NODE_ENV", "VITEST"],
+    ...["GITHUB_EVENT_NAME", "GITHUB_REF", "EARTH_RELEASE_ENABLED"],
+  ])
     delete clean[name];
   return { ...clean, NO_COLOR: "1", ...env };
 }
@@ -700,6 +703,57 @@ test(
       rmSync(join(project, "earth-assets.lock.json"));
       const result = runVite(project, ["build"]);
       assert.equal(result.status, 0, result.stderr);
+    });
+  },
+  timeout,
+);
+
+/** The environment of the enabled main release build. */
+const release = {
+  [sourceName]: "remote",
+  GITHUB_EVENT_NAME: "push",
+  GITHUB_REF: "refs/heads/main",
+  EARTH_RELEASE_ENABLED: "true",
+};
+
+test(
+  "KAN-30 AC11: only the enabled main release build accepts the remote source",
+  async () => {
+    await withProject(async (project) => {
+      /** Expects a failure that names the variable and the release switch. */
+      const rejects = (args: string[], env: Env) => {
+        const label = `${args.join(" ")} ${JSON.stringify(env)}`;
+        const result = runVite(project, args, env);
+        assert.equal(result.status, 1, label);
+        for (const text of [sourceName, "remote", "EARTH_RELEASE_ENABLED"])
+          assert.ok(result.stderr.includes(text), result.stderr);
+        assert.equal(existsSync(join(project, "dist")), false, label);
+      };
+
+      for (const [name, wrong] of [
+        ["GITHUB_EVENT_NAME", "pull_request"],
+        ["GITHUB_REF", "refs/heads/develop"],
+        ["EARTH_RELEASE_ENABLED", "false"],
+        ["EARTH_RELEASE_ENABLED", "TRUE"],
+      ]) {
+        rejects(["build"], { ...release, [name]: wrong });
+        rejects(["build"], { ...release, [name]: "" });
+      }
+      rejects(["build", "--mode", "production"], { [sourceName]: "remote" });
+      for (const args of [["dev"], ["dev", "--mode", "smoke"], ["preview"]])
+        rejects(args, release);
+
+      // The conditions do not count when they come from an .env file.
+      const file = join(project, ".env.production.local");
+      const lines = Object.entries(release).map(
+        ([key, value]) => `${key}=${value}`,
+      );
+      put(file, `${lines.join("\n")}\n`);
+      rejects(["build"], {});
+      rmSync(file);
+
+      const allowed = runVite(project, ["build"], release);
+      assert.equal(allowed.status, 0, allowed.stderr);
     });
   },
   timeout,

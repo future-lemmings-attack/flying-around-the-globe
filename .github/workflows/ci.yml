@@ -31,10 +31,34 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: npm run check:earth:lock
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+
+      # Only the enabled main release build may use the production Earth assets.
+      # Every other run skips this step and gets the local source below.
+      # checkSource() in scripts/earth-server.ts checks the same condition again.
+      - name: Select the production Earth assets
+        id: earth
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.EARTH_RELEASE_ENABLED == 'true'
+        shell: bash
+        run: |
+          {
+            echo "source=remote"
+            echo "base_url=/earth"
+            echo "resolution=4k"
+            echo "debug=false"
+          } >> "$GITHUB_OUTPUT"
+
+      # The only build of the run. These values are public: no credentials here.
       - run: npm run build
+        env:
+          VITE_EARTH_ASSET_SOURCE: ${{ steps.earth.outputs.source || 'local' }}
+          VITE_EARTH_ASSET_BASE_URL: ${{ steps.earth.outputs.base_url }}
+          VITE_EARTH_RESOLUTION: ${{ steps.earth.outputs.resolution }}
+          VITE_EARTH_DEBUG: ${{ steps.earth.outputs.debug }}
+          EARTH_RELEASE_ENABLED: ${{ vars.EARTH_RELEASE_ENABLED }}
 
       - uses: actions/upload-artifact@v7
         with:

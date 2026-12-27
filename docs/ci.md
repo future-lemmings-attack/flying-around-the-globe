@@ -4,7 +4,7 @@ This document describes the GitHub Actions CI workflow defined in `.github/workf
 
 ## Overview
 
-The workflow runs a single job named `checks`. It installs dependencies, runs code-quality checks, runs the tests, builds the project and uploads the build output as an artifact.
+The main job is `checks`. It installs dependencies, runs code-quality checks, runs the tests, builds the project and uploads the build output as an artifact. For pull requests to `develop` or `main`, `browser-smoke` then runs the Playwright tests. The `deploy` job is described under [Cloudflare deployment](#cloudflare-deployment).
 
 > **The job name `checks` must not be changed.** The GitHub ruleset that protects `main` references it as a required status check. Renaming the job would make the check appear as "missing" and block merging.
 
@@ -35,16 +35,20 @@ A new run cancels any older run of the same group, so only the latest commit of 
 
 ## Steps
 
-| #   | Step                 | Command                      | Purpose                                              |
-| --- | -------------------- | ---------------------------- | ---------------------------------------------------- |
-| 1   | Checkout             | `actions/checkout@v4`        | Fetch the repository                                 |
-| 2   | Set up Node.js       | `actions/setup-node@v4`      | Node version from `.nvmrc`, npm cache enabled        |
-| 3   | Install dependencies | `npm ci`                     | Reproducible install from `package-lock.json`        |
-| 4   | Lint                 | `npm run lint`               | ESLint                                               |
-| 5   | Format check         | `npm run format:check`       | `prettier --check .`; fails if a file is unformatted |
-| 6   | Test                 | `npm test`                   | Vitest                                               |
-| 7   | Build                | `npm run build`              | Type check (`tsc --noEmit`) and `vite build`         |
-| 8   | Upload artifact      | `actions/upload-artifact@v4` | Publishes `dist/` as the `dist` artifact             |
+| #   | Step                               | Command                              | Purpose                                                           |
+| --- | ---------------------------------- | ------------------------------------ | ----------------------------------------------------------------- |
+| 1   | Checkout                           | `actions/checkout`                   | Fetch the repository                                              |
+| 2   | Set up Node.js                     | `actions/setup-node`                 | Node version from `.nvmrc`, npm cache enabled                     |
+| 3   | Install dependencies               | `npm ci`                             | Reproducible install from `package-lock.json`                     |
+| 4   | Earth lock check                   | `npm run check:earth:lock`           | Format of `earth-assets.lock.json`; the package is not downloaded |
+| 5   | Lint                               | `npm run lint`                       | ESLint                                                            |
+| 6   | Format check                       | `npm run format:check`               | `prettier --check .`; fails if a file is unformatted              |
+| 7   | Test                               | `npm test`                           | Vitest                                                            |
+| 8   | Select the production Earth assets | shell step with a condition          | Runs only in the [enabled release](#earth-release-switch)         |
+| 9   | Build                              | `npm run build`                      | Type check (`tsc --noEmit`) and `vite build`                      |
+| 10  | Upload artifact                    | `actions/upload-artifact`            | Publishes `dist/` as the `dist` artifact                          |
+| 11  | Coverage                           | `npm run test:coverage`              | Writes the logic coverage to the run summary                      |
+| 12  | Coverage ratchet                   | `scripts/check-coverage-ratchet.mjs` | Fails if a coverage threshold was lowered                         |
 
 A failing step fails the job, and the later steps do not run.
 
@@ -66,6 +70,7 @@ npx prettier --write <file>
 
 ```bash
 npm ci
+npm run check:earth:lock
 npm run lint
 npm run format:check
 npm test
@@ -96,6 +101,48 @@ The CI workflow calls `.github/workflows/deploy.yml`, which publishes the `dist`
 
 `wrangler.jsonc` configures the Worker. The Wrangler version is pinned in `WRANGLER_VERSION` in `deploy.yml` and is not a project dependency, so Dependabot does not update it.
 
+### Build and deploy responsibilities
+
+- **Build (`checks` job):** checks the code, selects the Earth asset source and
+  creates one `dist` package per run. It gets no Cloudflare or R2 credentials, and
+  neither do the tests.
+- **Deploy (`deploy.yml`):** publishes the `dist` package of the same run. It does not
+  build and does not select a source. Only this job gets the Cloudflare credentials.
+
+If `checks` fails, for example because of an invalid Earth lock, nothing is deployed.
+
+### Earth release switch
+
+The GitHub Actions repository variable `EARTH_RELEASE_ENABLED` allows the production
+Earth assets. **Keep it off until the Worker has been tested in production:** the
+`/earth` route must already serve the package. A missing variable means off.
+
+| Event             | Switch                | Asset source of the build                          |
+| ----------------- | --------------------- | -------------------------------------------------- |
+| Push to `develop` | any                   | `local`                                            |
+| Pull request      | any                   | `local`; the smoke test uses `e2e/fixtures/earth/` |
+| Push to `main`    | missing or not `true` | `local`; the game keeps `earth.png`                |
+| Push to `main`    | `true`                | `remote`                                           |
+
+Only the build step gets these variables:
+
+| Variable                    | Enabled release | Every other run |
+| --------------------------- | --------------- | --------------- |
+| `VITE_EARTH_ASSET_SOURCE`   | `remote`        | `local`         |
+| `VITE_EARTH_ASSET_BASE_URL` | `/earth`        | empty           |
+| `VITE_EARTH_RESOLUTION`     | `4k`            | empty           |
+| `VITE_EARTH_DEBUG`          | `false`         | empty (off)     |
+
+- **Two checks:** `ci.yml` selects the values, and `checkSource()` in
+  `scripts/earth-server.ts` checks the event, the ref and the switch again before the
+  build. Change both together. See [Asset source](earth-assets.md#asset-source).
+- **Exact value:** use lowercase `true`. GitHub expressions ignore case, but
+  `checkSource()` does not, so `TRUE` stops the build and nothing is deployed.
+- **Changing the switch does not start a build.** The next push to `main`, or a re-run
+  of a `main` run, uses the new value.
+- **No visible effect yet:** the game code does not read the `VITE_EARTH_*` variables
+  until the asset loader exists.
+
 ### One-time administrator setup
 
 1. Create a Cloudflare account and choose a `workers.dev` subdomain under **Workers & Pages**. Do not connect the Git repository there: it would deploy independently of CI.
@@ -116,7 +163,7 @@ The site has no server-side code yet. A feature that needs a secret API key must
 - Open a pull request to `develop` and open the URL in the preview comment. Repeat with a commit from another team member.
 - After a push to `main`, open the URL printed by the deploy job.
 
-`tests/deployment-workflow.test.ts` evaluates the deployment conditions and runs the workflow's shell steps with fake commands. `tests/build-env.test.ts` checks that `.env` values do not reach the build.
+`tests/deployment-workflow.test.ts` evaluates the deployment conditions, simulates the build variables for each event and switch value, and runs the workflow's shell steps with fake commands. `tests/build-env.test.ts` checks that `.env` values do not reach the build.
 
 ## Dependabot
 
