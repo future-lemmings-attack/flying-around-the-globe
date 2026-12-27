@@ -1,0 +1,72 @@
+// Checks the developer documentation: the required topics, the links between the
+// documents and the list of the measured modules.
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { test } from "vitest";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const read = (path: string) => readFileSync(join(root, path), "utf8");
+
+/** The new documents and what each of them must mention. */
+const documents: Record<string, string[]> = {
+  "docs/architecture.md": [
+    ...["src/main.ts", "start()", "setAnimationLoop", "stepFlight()"],
+    ...["earth.png", "camera", "showError()", "webglcontextlost"],
+    ...readdirSync(join(root, "src"))
+      .filter((name) => name.endsWith(".ts"))
+      .map((name) => `src/${name}`),
+  ],
+  "docs/browser-tests.md": [
+    ...["npm run test:smoke", "playwright.config.ts", "--mode smoke"],
+    ...["__flightSmoke", "SwiftShader", "e2e/", "npx playwright install"],
+  ],
+  "docs/workflows.md": [
+    ...["release.yml", "protect-main.yml", "pr-title.yml", "codeql.yml"],
+    ...["scripts/validate-release-tag.mjs", "npm audit", "develop"],
+  ],
+  "docs/development.md": [
+    ...["start.sh", "scripts/graphify-build.sh", "--full", "nvm"],
+    ...["Node.js 24", "npm run dev"],
+  ],
+};
+
+test("KAN-31 AC13: the missing developer documents exist in English", () => {
+  const readme = read("README.md");
+  for (const [path, topics] of Object.entries(documents)) {
+    assert.ok(existsSync(join(root, path)), `${path} is missing`);
+    const text = read(path);
+    for (const topic of topics)
+      assert.ok(text.includes(topic), `${path}: ${topic}`);
+    // Quoted messages of the application may be Hungarian, the text may not.
+    const prose = text.replace(/```[\s\S]*?```|`[^`]*`/g, "");
+    assert.doesNotMatch(prose, /[áéíóöőúüű]/i, path);
+    assert.ok(readme.includes(`(${path})`), `README.md must link to ${path}`);
+  }
+});
+
+test("KAN-31 AC13: links work and no merge conflict is left in the README", () => {
+  const files = ["README.md", "CONTRIBUTING.md"].concat(
+    readdirSync(join(root, "docs"))
+      .filter((name) => name.endsWith(".md"))
+      .map((name) => `docs/${name}`),
+  );
+  for (const file of files)
+    for (const [, target] of read(file).matchAll(/\]\(([^)#\s]+)[^)]*\)/g)) {
+      if (/^[a-z]+:/.test(target)) continue;
+      const path = join(root, dirname(file), target);
+      assert.ok(existsSync(path), `${file}: ${target}`);
+    }
+  assert.doesNotMatch(read("docs/ci.md"), /docs\/stories/);
+  const readme = read("README.md");
+  assert.doesNotMatch(readme, /^<{7}|^={7}$|^>{7}|^(> ){7}|Stashed changes/m);
+  assert.doesNotMatch(readme, /[áéíóöőúüű]/i);
+});
+
+test("KAN-31 AC13: the coverage document lists every measured module", () => {
+  const measured = read("vitest.config.ts").match(/src\/[\w/]+\.ts/g) ?? [];
+  assert.ok(measured.length > 0);
+  const coverage = read("docs/COVERAGE.md");
+  for (const path of measured) assert.ok(coverage.includes(path), path);
+});

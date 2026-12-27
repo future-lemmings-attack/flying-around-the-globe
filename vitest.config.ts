@@ -8,6 +8,7 @@ export default defineConfig({
       include: [
         "src/clouds.ts",
         "src/compass.ts",
+        "src/earth/assets.ts",
         "src/flight.ts",
         "src/input.ts",
         "src/livery.ts",

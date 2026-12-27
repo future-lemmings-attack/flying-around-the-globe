@@ -197,5 +197,5 @@ Dependabot's update logs and an actual PR to verify operation.
 - `.github/dependabot.yml`: dependency update settings
 - `.nvmrc`: Node.js version
 - `.prettierignore`: files excluded from the format check
-- `docs/stories/01-ci-finomitas.md`: the story behind this workflow
+- [Other GitHub workflows](workflows.md): release, branch rules and security checks
 - `docs/ideas/01-cicd-github-actions.md`: the original idea (Hungarian)
