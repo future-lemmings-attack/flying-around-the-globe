@@ -1,1 +1,3 @@
 .husky/* text eol=lf
+# Raw bytes: the manifest hashes must not change on checkout.
+e2e/fixtures/earth/** -text

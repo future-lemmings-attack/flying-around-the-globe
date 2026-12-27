@@ -5,19 +5,29 @@ lakes, terrain and more. It is not in Git, so every developer has their own copy
 which can be damaged, incomplete or from another version. `scripts/check-earth.mjs`
 finds these problems by comparing the copy with a version lock that is in Git.
 
-The check only reads local files. It does not download the package, and it is not
-part of the Git hooks or CI. The application does not load the package yet.
+The dev server and the local preview serve the same copy at `/earth/<version>/`, so
+the Earth can be tried without a network connection. The game itself does not
+request these files yet.
+
+The check and the server only read local files. Neither downloads the package, and
+the check is not part of the Git hooks or CI.
 
 ## Files
 
 | File                         | Role                                                      |
 | ---------------------------- | --------------------------------------------------------- |
 | `earth-assets.lock.json`     | the required package version and the hash of its manifest |
+| `scripts/earth-package.ts`   | shared rules: lock, package folder and manifest           |
 | `scripts/check-earth.mjs`    | the check                                                 |
-| `public/assets/`             | default place of the package; ignored by Git              |
+| `scripts/earth-server.ts`    | the Vite plugin that serves the package                   |
+| `vite.config.ts`             | switches the plugin on for dev, build and preview         |
+| `local-assets/`              | default place of the package; ignored by Git              |
 | `manifest.json` (in package) | version, and the path, size and SHA-256 of each file      |
 | `.env.development.local`     | optional, ignored by Git; can set another folder          |
-| `tests/earth-assets.test.ts` | tests                                                     |
+| `e2e/fixtures/earth/`        | small sample package of the smoke mode, with its own lock |
+| `tests/earth-assets.test.ts` | tests of the check                                        |
+| `tests/earth-server.test.ts` | tests of the server                                       |
+| `tests/earth-fixture.ts`     | generated package used by both tests                      |
 
 ## Commands
 
@@ -57,11 +67,69 @@ The first non-empty value is used:
 
 1. `EARTH_LOCAL_DIR` in the environment;
 2. `EARTH_LOCAL_DIR` in `.env.development.local`, in the project root;
-3. `public/assets/earth-<version>`, with the version from the lock.
+3. `local-assets/earth-<version>`, with the version from the lock.
 
 The folder must contain `manifest.json` directly. A relative path starts from the
 project root. If a configured folder is wrong, the check fails; it does not try the
 next one.
+
+The check, `npm run dev` and `npm run preview` all use this order. The preview takes
+only `EARTH_LOCAL_DIR` from `.env.development.local`, no other setting.
+
+### Moving a package from `public/assets/`
+
+The default folder used to be `public/assets/`. Vite copies everything in `public/`
+into `dist/`, so `npm run build` now stops while an item starting with `earth-` is
+there. Move the package, and its zip file if you kept it:
+
+```bash
+mkdir -p local-assets
+mv public/assets/earth-* local-assets/
+```
+
+## The local server
+
+`npm run dev` serves the package during development. `npm run build` followed by
+`npm run preview` serves it next to the finished build. Both use the same handler,
+so a URL such as `/earth/v1.3.0/4k/land.webp` returns the same file in both.
+
+The plugin answers every request under `/earth/`. Everything else, including
+`/earth.png`, is left to Vite.
+
+| Request                                                             | Answer                            |
+| ------------------------------------------------------------------- | --------------------------------- |
+| `GET` for `manifest.json` or a listed file, with the lock's version | 200 and the file                  |
+| `HEAD` for the same                                                 | 200 and the same headers, no body |
+| another version, an unlisted or missing file, a malformed URL       | 404, plain text                   |
+| another method                                                      | 405                               |
+| the package or the lock is missing or invalid                       | 500, plain text                   |
+
+- **Missing package:** the server still starts, because the game works without the
+  package. The terminal shows the folder that was tried. The browser only gets the
+  name of the setting, never a local path. After you unpack the package, reload the
+  page; no restart is needed.
+- **Changed package:** once the manifest has been accepted, it is not read again.
+  Restart the server after changing the lock or switching to another package.
+- **No hash check:** the server compares only the manifest with the lock. Use
+  `npm run check:earth` to find damaged files.
+- **Direct URLs:** Vite's dev server would also serve the package folder as ordinary
+  project files (`/local-assets/...`, `/@fs/...`). The plugin adds the folder to
+  `server.fs.deny`. Setting that option replaces Vite's own list, so the plugin adds
+  Vite's defaults back.
+
+### Asset source
+
+`VITE_EARTH_ASSET_SOURCE` may be empty or `local`. Any other value, including
+`remote`, stops dev, preview and build before they start. The production release
+will need its own condition in `checkSource()` in `scripts/earth-server.ts`.
+
+### Smoke mode
+
+`vite --mode smoke`, which the Playwright tests use, always serves
+`e2e/fixtures/earth/` and ignores `EARTH_LOCAL_DIR`. The sample has the 16 required
+files: tiny one-colour images and a flat, zero-filled `terrain.bin`. Prettier and Git
+leave the folder unchanged, because any changed byte in `manifest.json` breaks its
+hash.
 
 ## What `npm run check:earth` verifies
 
@@ -95,28 +163,37 @@ Except for the usage line, errors start with `Earth asset check failed:`.
 
 The check never updates the lock. Change it by hand:
 
-1. Unpack the new package into `public/assets/earth-<version>`. If you use
+1. Unpack the new package into `local-assets/earth-<version>`. If you use
    `EARTH_LOCAL_DIR`, point it to the new package.
 2. Calculate the hash of the new manifest:
 
    ```bash
-   sha256sum public/assets/earth-<version>/manifest.json
+   sha256sum local-assets/earth-<version>/manifest.json
    ```
 
 3. Change `version` and `manifestSha256` in `earth-assets.lock.json` together. If
    only one of them is new, `npm run check:earth` fails.
 4. Update the same two values in the `AC1` test in `tests/earth-assets.test.ts`.
-5. Run `npm run check:earth` and `npx vitest run tests/earth-assets.test.ts`.
+5. In `e2e/fixtures/earth/`, change `version` in `manifest.json`, then `version` and
+   `manifestSha256` in the sample's own `earth-assets.lock.json`.
+6. The tests use `v1.3.0` in `tests/earth-fixture.ts` and `tests/earth-server.test.ts`
+   for their generated package. They do not depend on the real version.
+7. Run `npm run check:earth` and
+   `npx vitest run tests/earth-assets.test.ts tests/earth-server.test.ts`.
 
-## Before you change the script
+## Before you change the code
 
 - **Required files:** `requiredFiles` lists `land.webp`, `ocean.webp`,
   `surface.png` and `lakes.png` in each of `1k`, `2k` and `4k`, plus `terrain.bin`,
   `wave-a.png`, `wave-b.png` and `noise.png`. Other files are optional, but are
   verified if the manifest lists them. The tests have their own copy of the list.
 - **Terrain size:** `terrain.bin` must be 513 × 257 × 2 = 263682 bytes. This value is
-  fixed in the script, so a package with another terrain size needs a code change.
-- **No writes, no network:** the script must stay read-only and work offline.
-- **Tests:** they run the script in temporary projects with a small generated
+  fixed in `scripts/earth-package.ts`, so a package with another terrain size needs a code change.
+- **No writes, no network:** the check and the server must stay read-only and work
+  offline. The server tests fail on any connection to another machine.
+- **Paths:** the server looks up the decoded URL in the manifest and then checks the
+  real path of the file. Do not replace this with `new URL()`: it resolves `..`, and
+  the request would reach Vite.
+- **Tests:** they run the check and the real Vite commands in temporary projects with a small generated
   package, because the real one is not in Git. After a change, also run
   `npm run check:earth` with the real package.

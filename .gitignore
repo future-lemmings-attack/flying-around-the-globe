@@ -19,3 +19,6 @@ docs/stories
 
 # hide public assetst
 public/assets/
+
+# Local Earth asset package (docs/earth-assets.md)
+local-assets/
