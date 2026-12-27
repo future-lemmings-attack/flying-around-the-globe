@@ -38,7 +38,12 @@ affect it. Smoke and trails do not create shadow meshes.
 Shadow meshes render before the clouds without writing to the depth buffer.
 This lets transparent clouds cover even shadow geometry that extends above
 the cloud layer during a maneuver, while the shadow still tests against
-existing surface depth.
+existing surface depth. The renderer requests a stencil buffer: the opaque
+aircraft body marks its visible pixels, and the aircraft shadow skips those
+pixels. This prevents the three-dimensional shadow from drawing over the
+body without changing cloud ordering. The transparent canopy and propeller
+still render after the shadow with their original materials. Renderer
+initialization fails explicitly if the stencil buffer is unavailable.
 Callers can exclude specific aircraft objects, such as the canopy, from the
 shadow clone without changing the visible aircraft. For flip, loop, roll and
 bank, the shadow follows the model's rotation and forward movement, while its
