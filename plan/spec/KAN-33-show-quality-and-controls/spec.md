@@ -26,13 +26,15 @@ feltételekhez tesztet ad.
 
 ## Döntések
 
+- **A kezdőképernyő angol.** Az első változat magyar volt, a fejlesztő kérésére lett
+  angol. Az űrlap `lang="en"` jelölést kap, az oldal többi felirata magyar marad.
 - **A meglévő választó bővül.** Nem készül külön `src/loadingScreen.ts`, mert a
   `src/qualityScreen.ts` már ezt a képernyőt kezeli.
 - **A méretek állandók a kódban.** A `src/earth/quality.ts` tárolja őket bájtban, a
   csomag verziójával együtt. A manifest nincs a gitben, letöltése pedig indítás előtti
   Föld-kérés lenne. Teszt jelez, ha a verzió eltér az `earth-assets.lock.json` értékétől.
 - **A kiírt érték a csomag mérete.** Amíg a betöltő nincs bekötve, a tényleges letöltés
-  ettől eltér, ezért a felirat „Adatcsomag mérete”, nem „Letöltés”.
+  ettől eltér, ezért a felirat „Data package size”, nem „Letöltés”.
 - **A joystick útmutatója megjegyzést kap**, mert telefonon még nem lehet irányítani. A
   megjegyzést a joystickot elkészítő jegy törli.
 
@@ -58,41 +60,41 @@ A `v1.3.0` csomag öt induló fájljának összege: a szint négy térképe és 
 
 | Szint | Bájt      | Kiírva   |
 | ----- | --------- | -------- |
-| 1K    | 662 042   | 0,63 MiB |
-| 2K    | 1 519 264 | 1,45 MiB |
-| 4K    | 4 300 449 | 4,10 MiB |
+| 1K    | 662 042   | 0.63 MiB |
+| 2K    | 1 519 264 | 1.45 MiB |
+| 4K    | 4 300 449 | 4.10 MiB |
 
-1 MiB = 1 048 576 bájt. A kiírás két tizedesjegyű, tizedesvesszővel.
+1 MiB = 1 048 576 bájt. A kiírás két tizedesjegyű, tizedesponttal.
 
 ### Kezdőképernyő
 
 Laptopon, 2048-as `MAX_TEXTURE_SIZE` mellett, a mérés után:
 
 ```text
-Grafikai minőség
+Graphics quality
 
-◉ Automatikus – ajánlott 2K
-○ Alacsony – 1K · 0,63 MiB
-○ Közepes – 2K · 1,45 MiB
-○ Magas – 4K · 4,10 MiB
-  (ezen az eszközön nem támogatott: 4096 képpontos textúra kell hozzá,
-  az eszköz határa 2048)
+◉ Automatic – recommended: 2K
+○ Low – 1K · 0.63 MiB
+○ Medium – 2K · 1.45 MiB
+○ High – 4K · 4.10 MiB
+  (not supported on this device: it needs 4096-pixel textures,
+  the device limit is 2048)
 
-Adatcsomag mérete: 1,45 MiB
+Data package size: 1.45 MiB
 
-Irányítás billentyűzettel
-W / S   gyorsítás / lassítás
-A / D   fordulás balra / jobbra
-F       háton repülés
-E       műrepülés
-G       füst be / ki
+Keyboard controls
+W / S   speed up / slow down
+A / D   turn left / right
+F       fly upside down
+E       aerobatics
+G       smoke on / off
 
-[ Repülés indítása ]
+[ Start flight ]
 ```
 
-- Az „Adatcsomag mérete” sor az érvényes szintet követi: kézi módban a kijelöltet,
-  Automatikus módban az ajánlottat. Automatikus módban, a mérés alatt „Adatcsomag mérete:
-  a felmérés után” látszik. A változást a képernyőolvasó is jelzi.
+- Az „Data package size” sor az érvényes szintet követi: kézi módban a kijelöltet,
+  Automatikus módban az ajánlottat. Automatikus módban, a mérés alatt „Data package size:
+  known after the measurement” látszik. A változást a képernyőolvasó is jelzi.
 - A letiltott szint indoklása a szükséges és a támogatott textúraméretet is tartalmazza.
 - A minőségválasztó továbbra is négy natív rádiógomb, az indítás natív gomb.
 
@@ -104,10 +106,10 @@ G       füst be / ki
 - A `joystick` útmutatója:
 
 ```text
-Irányítás érintéssel
-Bal oldali joystick   húzás oldalra: fordulás, fel / le: gyorsítás / lassítás
-Jobb oldali gombok    háton repülés, műrepülés, füst
-Az érintéses irányítás hamarosan érkezik.
+Touch controls
+Left joystick    drag sideways to turn, up / down to speed up / slow down
+Right buttons    upside down, aerobatics, smoke
+Touch controls are coming soon.
 ```
 
 ## Szélső esetek és hibakezelés
@@ -126,26 +128,26 @@ Az érintéses irányítás hamarosan érkezik.
 
 Az AC1–AC9 a jegy számozását követi, az AC10–AC12 kiegészítés.
 
-- **AC1:** A mérés alatt „A grafikai teljesítmény felmérése…” és „Adatcsomag mérete: a
-  felmérés után” látható. A mérés után az állapotjelzés eltűnik, az Automatikus marad
+- **AC1:** A mérés alatt „Measuring graphics performance…” és „Data package size:
+  known after the measurement” látható. A mérés után az állapotjelzés eltűnik, az Automatikus marad
   kijelölve, és a felirata megnevezi az ajánlott szintet.
-- **AC2:** Az 1K, 2K és 4K sorában rendre 0,63, 1,45 és 4,10 MiB látható. Kézi
-  választásnál az „Adatcsomag mérete” sor ugyanezt az értéket mutatja. Automatikus módban
-  4K, 2K és 1K ajánlásnál rendre 4,10, 1,45 és 0,63 MiB jelenik meg.
+- **AC2:** Az 1K, 2K és 4K sorában rendre 0,63, 1,45 és 4.10 MiB látható. Kézi
+  választásnál az „Data package size” sor ugyanezt az értéket mutatja. Automatikus módban
+  4K, 2K és 1K ajánlásnál rendre 4,10, 1,45 és 0.63 MiB jelenik meg.
 - **AC3:** 1024-es `MAX_TEXTURE_SIZE` mellett a 2K és a 4K is tiltott. Az indoklás a
   2K-nál 2048-as, a 4K-nál 4096-os szükséges méretet, mindkettőnél 1024-es határt nevez
   meg. Az 1K választható, és nincs indoklása.
 - **AC4:** 4096-os `MAX_TEXTURE_SIZE` és 30 ms-os képkockák mellett az ajánlás 2K, a 4K
-  mégis kiválasztható. A méret 4,10 MiB, és a játék 4K szinttel indul.
+  mégis kiválasztható. A méret 4.10 MiB, és a játék 4K szinttel indul.
 - **AC5:** A mérés alatt kiválasztott 1K a 4K ajánlás megérkezése után is kijelölt marad,
-  a méret 0,63 MiB. Az indított játék szintje 1K. Mérés közbeni indításnál a később lejáró
+  a méret 0.63 MiB. Az indított játék szintje 1K. Mérés közbeni indításnál a később lejáró
   mérés sem változtatja meg.
 - **AC6:** A játék csak billentyűzettel elindítható: a fókusz a rádiógombokról egy Tab
   leütéssel az indítógombra lép, az Enter indít. Emulált érintőképernyőn egy szint és az
   indítógomb megérintése is elindítja a választott szinttel.
 - **AC7:** Üres böngészőtárolóval megnyitott oldalon a mérés, a módváltások és a méretek
   kiírása alatt sem indul kérés az `earth.png` képre vagy az `/earth/` fájljaira. Az első
-  ilyen kérés a „Repülés indítása” után indul.
+  ilyen kérés a „Start flight” után indul.
 - **AC8:** Emulált telefonon és tableten csak az érintéses, asztali gépen és
   érintőkijelzős laptopon csak a billentyűzetes útmutató látható. A laptopon ez érintés és
   390 képpontos ablakszélesség után is így marad. A képernyőn csak a négy minőségi
@@ -153,7 +155,7 @@ Az AC1–AC9 a jegy számozását követi, az AC10–AC12 kiegészítés.
 - **AC9:** 2048-as `MAX_TEXTURE_SIZE` mellett a 4K tiltott, az indoklása a szükséges
   4096-os és a támogatott 2048-as értéket is megnevezi. A 2K választható, az ajánlás
   legfeljebb 2K.
-- **AC10:** Az érintéses útmutatóban látható „Az érintéses irányítás hamarosan érkezik.”,
+- **AC10:** Az érintéses útmutatóban látható „Touch controls are coming soon.”,
   a billentyűzetesben nem.
 - **AC11:** A méretekhez rögzített verzió megegyezik az `earth-assets.lock.json`
   verziójával; eltérésnél a teszt sikertelen. 320 × 568 képpontos ablakban nincs

@@ -140,16 +140,16 @@ test("AC13: the graphics quality document covers the probe and its limits", () =
   assert.ok(read("docs/browser-tests.md").includes("e2e/loading.e2e.ts"));
 });
 
-test("KAN-33 AC2: the sizes are shown in MiB with a decimal comma", async () => {
+test("KAN-33 AC2: the sizes are shown in MiB with two decimals", async () => {
   const { EARTH_SIZES, formatSize } = await quality();
   assert.deepEqual(EARTH_SIZES.bytes, {
     "1k": 662_042,
     "2k": 1_519_264,
     "4k": 4_300_449,
   });
-  assert.equal(formatSize(EARTH_SIZES.bytes["1k"]), "0,63 MiB");
-  assert.equal(formatSize(EARTH_SIZES.bytes["2k"]), "1,45 MiB");
-  assert.equal(formatSize(EARTH_SIZES.bytes["4k"]), "4,10 MiB");
+  assert.equal(formatSize(EARTH_SIZES.bytes["1k"]), "0.63 MiB");
+  assert.equal(formatSize(EARTH_SIZES.bytes["2k"]), "1.45 MiB");
+  assert.equal(formatSize(EARTH_SIZES.bytes["4k"]), "4.10 MiB");
 });
 
 test("KAN-33 AC3, AC9: every level knows the width of its maps", async () => {
@@ -176,7 +176,7 @@ test("KAN-33 AC12: the documents cover the sizes and the control guides", () => 
     readFileSync(new URL(`../docs/${path}`, import.meta.url), "utf8");
   for (const [path, topics] of [
     ["graphics-quality.md", ["EARTH_SIZES", "0.63", "1.45", "4.10", "4096"]],
-    ["controls.md", ["index.html", "data-scheme", "hamarosan", "KAN-43"]],
+    ["controls.md", ["index.html", "data-scheme", "coming soon", "KAN-43"]],
     ["architecture.md", ["control guide"]],
     ["browser-tests.md", ["control guide"]],
     ["earth-assets.md", ["EARTH_SIZES"]],

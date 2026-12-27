@@ -14,7 +14,7 @@ Execution: inline (minden feladat a fő munkamenetben, sorban, egy átnézéssel
 - `src/earth/quality.ts`: a meglévő függvények nem változnak, csak új elemek kerülnek
   bele. A 100%-os sorlefedettség ezekre is érvényes.
 - `e2e/startGame.ts`: nem változik, de öt böngészős tesztfájl használja. A `/– 1K/`
-  névminta és a „Repülés indítása” gombnév ezért nem módosulhat.
+  névminta és a „Start flight” gombnév ezért nem módosulhat.
 - `tests/docs.test.ts`: nem változik, a módosított dokumentumokat is ellenőrzi.
 
 ## Szabályok
@@ -45,10 +45,10 @@ A Vitest-tesztek az első kettőre, a böngészős tesztek a feliratokra építe
 | Hely                   | Név                                                                     | Szerep                                                                                |
 | ---------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `src/earth/quality.ts` | `EARTH_SIZES`                                                           | `version`: a csomag verziója; `bytes`: az öt induló fájl összmérete szintenként       |
-| `src/earth/quality.ts` | `formatSize(bytes)`                                                     | felirat, például `1,45 MiB`                                                           |
+| `src/earth/quality.ts` | `formatSize(bytes)`                                                     | felirat, például `1.45 MiB`                                                           |
 | `src/earth/quality.ts` | `textureWidth(level)`                                                   | a szint térképeinek szélessége képpontban                                             |
 | `src/qualityScreen.ts` | `chooseResolution(form, maxTextureSize, controlScheme, recommendation)` | mint eddig; a támogatott szinteket a `supportedResolutions()` hívásával maga számolja |
-| `index.html`           | `#quality-size`                                                         | az „Adatcsomag mérete” sor, `aria-live="polite"`                                      |
+| `index.html`           | `#quality-size`                                                         | az „Data package size” sor, `aria-live="polite"`                                      |
 | `index.html`           | `section[data-scheme=keyboard]`, `section[data-scheme=joystick]`        | a két útmutató, alapból `hidden`, a címük adja a nevüket                              |
 
 ## 1. AC-tesztek — kész
@@ -70,16 +70,16 @@ feladatig hibát jelez a hiányzó `EARTH_SIZES` és `formatSize` miatt.
 A `tests/quality.test.ts` végére:
 
 ````ts
-test("KAN-33 AC2: the sizes are shown in MiB with a decimal comma", async () => {
+test("KAN-33 AC2: the sizes are shown in MiB with two decimals", async () => {
   const { EARTH_SIZES, formatSize } = await quality();
   assert.deepEqual(EARTH_SIZES.bytes, {
     "1k": 662_042,
     "2k": 1_519_264,
     "4k": 4_300_449,
   });
-  assert.equal(formatSize(EARTH_SIZES.bytes["1k"]), "0,63 MiB");
-  assert.equal(formatSize(EARTH_SIZES.bytes["2k"]), "1,45 MiB");
-  assert.equal(formatSize(EARTH_SIZES.bytes["4k"]), "4,10 MiB");
+  assert.equal(formatSize(EARTH_SIZES.bytes["1k"]), "0.63 MiB");
+  assert.equal(formatSize(EARTH_SIZES.bytes["2k"]), "1.45 MiB");
+  assert.equal(formatSize(EARTH_SIZES.bytes["4k"]), "4.10 MiB");
 });
 
 test("KAN-33 AC11: the sizes belong to the locked package version", async () => {
@@ -99,7 +99,7 @@ test("KAN-33 AC12: the documents cover the sizes and the control guides", () => 
     readFileSync(new URL(`../docs/${path}`, import.meta.url), "utf8");
   for (const [path, topics] of [
     ["graphics-quality.md", ["EARTH_SIZES", "0.63", "1.45", "4.10", "4096"]],
-    ["controls.md", ["index.html", "data-scheme", "hamarosan", "KAN-43"]],
+    ["controls.md", ["index.html", "data-scheme", "coming soon", "KAN-43"]],
     ["architecture.md", ["control guide"]],
     ["browser-tests.md", ["control guide"]],
     ["earth-assets.md", ["EARTH_SIZES"]],
@@ -118,8 +118,8 @@ Az `e2e/loading.e2e.ts` végére:
 
 ```ts
 // KAN-33: data sizes, reasons of the disabled levels and the ways to start.
-const size = (page: Page) => page.getByText(/^Adatcsomag mérete:/);
-const sizes = { "1K": "0,63 MiB", "2K": "1,45 MiB", "4K": "4,10 MiB" } as const;
+const size = (page: Page) => page.getByText(/^Data package size:/);
+const sizes = { "1K": "0.63 MiB", "2K": "1.45 MiB", "4K": "4.10 MiB" } as const;
 const levelNames = ["1K", "2K", "4K"] as const;
 /** Lets the clock run and waits for the flight. Returns the level it started with. */
 async function startedLevel(page: Page) {
@@ -135,13 +135,15 @@ test("KAN-33 AC1: the status and the size wait for the measurement", async ({
 }) => {
   await openWithClock(page, 16);
   await expect(measuring(page)).toBeVisible();
-  await expect(size(page)).toHaveText("Adatcsomag mérete: a felmérés után");
+  await expect(size(page)).toHaveText(
+    "Data package size: known after the measurement",
+  );
   // Screen readers announce the changes of the size.
   await expect(size(page)).toHaveAttribute("aria-live", "polite");
   await expect(auto(page)).toBeChecked();
   await finishProbe(page);
   await expect(auto(page)).toBeChecked();
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 4K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 4K");
 });
 
 for (const [pace, recommended] of [
@@ -155,18 +157,18 @@ for (const [pace, recommended] of [
     await openWithClock(page, pace);
     await finishProbe(page);
     await expect(size(page)).toHaveText(
-      `Adatcsomag mérete: ${sizes[recommended]}`,
+      `Data package size: ${sizes[recommended]}`,
     );
     for (const name of levelNames) {
       await expect(level(page, name)).toHaveAccessibleName(
         new RegExp(`– ${name} · ${sizes[name]}$`),
       );
       await level(page, name).check();
-      await expect(size(page)).toHaveText(`Adatcsomag mérete: ${sizes[name]}`);
+      await expect(size(page)).toHaveText(`Data package size: ${sizes[name]}`);
     }
     await auto(page).check();
     await expect(size(page)).toHaveText(
-      `Adatcsomag mérete: ${sizes[recommended]}`,
+      `Data package size: ${sizes[recommended]}`,
     );
   });
 
@@ -181,17 +183,17 @@ for (const [criterion, limit, disabled, enabled] of [
     for (const [name, needed] of Object.entries(disabled)) {
       const option = level(page, name as "2K" | "4K");
       await expect(option).toBeDisabled();
-      const reason = `(ezen az eszközön nem támogatott: ${needed} képpontos textúra kell hozzá, az eszköz határa ${limit})`;
+      const reason = `(not supported on this device: it needs ${needed}-pixel textures, the device limit is ${limit})`;
       await expect(page.getByText(reason)).toBeVisible();
       expect(await option.evaluate(labelText)).toContain(reason);
     }
     for (const name of enabled) {
       await expect(level(page, name)).toBeEnabled();
-      await expect(level(page, name)).not.toHaveAccessibleName(/támogatott/);
+      await expect(level(page, name)).not.toHaveAccessibleName(/supported/);
     }
     await finishProbe(page);
     await expect(auto(page)).toHaveAccessibleName(
-      `Automatikus – ajánlott ${enabled.at(-1)}`,
+      `Automatic – recommended: ${enabled.at(-1)}`,
     );
   });
 
@@ -206,9 +208,9 @@ test("KAN-33 AC4: a supported level above the recommendation can be started", as
 }) => {
   await openWithClock(page, 30);
   await finishProbe(page);
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 2K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 2K");
   await level(page, "4K").check();
-  await expect(size(page)).toHaveText("Adatcsomag mérete: 4,10 MiB");
+  await expect(size(page)).toHaveText("Data package size: 4.10 MiB");
   await startButton(page).click();
   expect(await startedLevel(page)).toBe("4k");
 });
@@ -220,9 +222,9 @@ test("KAN-33 AC5: a late result keeps the manual choice and its size", async ({
   await expect(measuring(page)).toBeVisible();
   await level(page, "1K").check();
   await finishProbe(page);
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 4K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 4K");
   await expect(level(page, "1K")).toBeChecked();
-  await expect(size(page)).toHaveText("Adatcsomag mérete: 0,63 MiB");
+  await expect(size(page)).toHaveText("Data package size: 0.63 MiB");
   await startButton(page).click();
   expect(await startedLevel(page)).toBe("1k");
 });
@@ -236,7 +238,7 @@ test("KAN-33 AC6: the keyboard starts the game with the chosen level", async ({
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await expect(level(page, "2K")).toBeChecked();
-  await expect(size(page)).toHaveText("Adatcsomag mérete: 1,45 MiB");
+  await expect(size(page)).toHaveText("Data package size: 1.45 MiB");
   await page.keyboard.press("Tab");
   await expect(startButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -251,7 +253,7 @@ test.describe("on a touchscreen", () => {
   }) => {
     await openWithClock(page, 16);
     await level(page, "2K").tap();
-    await expect(size(page)).toHaveText("Adatcsomag mérete: 1,45 MiB");
+    await expect(size(page)).toHaveText("Data package size: 1.45 MiB");
     await startButton(page).tap();
     expect(await startedLevel(page)).toBe("2k");
   });
@@ -268,7 +270,7 @@ test("KAN-33 AC7: choosing and showing sizes requests nothing of the Earth", asy
   await finishProbe(page);
   for (const name of levelNames) await level(page, name).check();
   await auto(page).check();
-  await expect(size(page)).toHaveText("Adatcsomag mérete: 4,10 MiB");
+  await expect(size(page)).toHaveText("Data package size: 4.10 MiB");
   await page.waitForLoadState("networkidle");
   expect(requests).toEqual([]);
   await startButton(page).click();
@@ -282,11 +284,11 @@ Az `e2e/device-detection.e2e.ts` végére:
 ```ts
 // KAN-33: the guide on the quality screen shows only the detected controls.
 const keyboardGuide = (page: Page) =>
-  page.getByRole("region", { name: "Irányítás billentyűzettel" });
+  page.getByRole("region", { name: "Keyboard controls" });
 const touchGuide = (page: Page) =>
-  page.getByRole("region", { name: "Irányítás érintéssel" });
+  page.getByRole("region", { name: "Touch controls" });
 const comingSoon = (page: Page) =>
-  page.getByText("Az érintéses irányítás hamarosan érkezik.");
+  page.getByText("Touch controls are coming soon.");
 
 /** Checks that one guide is visible and that the player cannot choose the controls. */
 async function expectOnlyGuide(page: Page, expected: "keyboard" | "touch") {
@@ -319,8 +321,8 @@ for (const [name, expected] of [
     const guide = expected === "touch" ? touchGuide(page) : keyboardGuide(page);
     const topics =
       expected === "touch"
-        ? ["joystick", "fordulás", "gyorsítás", "műrepülés", "füst"]
-        : ["W", "S", "A", "D", "F", "E", "G", "fordulás", "műrepülés", "füst"];
+        ? ["joystick", "turn", "speed up", "aerobatics", "smoke"]
+        : ["W", "S", "A", "D", "F", "E", "G", "turn", "aerobatics", "smoke"];
     for (const topic of topics) await expect(guide).toContainText(topic);
     await page.close();
   });
@@ -364,7 +366,7 @@ for (const device of ["phone", "laptop"] as const)
         .locator("#quality")
         .evaluate((form) => form.scrollWidth - form.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
-      const button = page.getByRole("button", { name: "Repülés indítása" });
+      const button = page.getByRole("button", { name: "Start flight" });
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeInViewport({ ratio: 1 });
     });
@@ -450,7 +452,7 @@ zöldek. A fájl meglévő KAN-42-es tesztjei zöldek maradnak.
   mérete, és a betöltő bekötéséig nem egyezik a tényleges letöltéssel.
 - `docs/controls.md`: az útmutatók helye (`index.html`, `data-scheme`) és szabályai. A „no
   visible effect yet” állítás helyére az kerül, hogy a mód az útmutatót választja ki. Leírja,
-  hogy a „hamarosan” megjegyzést a KAN-43, illetve a KAN-44 törli.
+  hogy a „coming soon” megjegyzést a KAN-43, illetve a KAN-44 törli.
 - `docs/architecture.md`: az indulás leírása a vezérlési útmutatóval.
 - `docs/browser-tests.md`: a két tesztfájl új területei.
 - `docs/earth-assets.md`, „Changing the version”: új lépés az `EARTH_SIZES` frissítésére.

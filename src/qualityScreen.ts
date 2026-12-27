@@ -37,7 +37,7 @@ function describeLevels(form: HTMLFormElement, maxTextureSize: number) {
     if (supported.includes(level)) continue;
     input.disabled = true;
     label.append(
-      ` (ezen az eszközön nem támogatott: ${textureWidth(level)} képpontos textúra kell hozzá, az eszköz határa ${maxTextureSize})`,
+      ` (not supported on this device: it needs ${textureWidth(level)}-pixel textures, the device limit is ${maxTextureSize})`,
     );
   }
 }
@@ -74,8 +74,8 @@ export function chooseResolution(
     button.disabled = !level;
     const value = level
       ? formatSize(EARTH_SIZES.bytes[level])
-      : "a felmérés után";
-    size.textContent = `Adatcsomag mérete: ${value}`;
+      : "known after the measurement";
+    size.textContent = `Data package size: ${value}`;
   };
 
   describeLevels(form, maxTextureSize);
@@ -86,7 +86,7 @@ export function chooseResolution(
 
   void recommendation.then((level) => {
     recommended = level;
-    autoLabel.textContent = `Automatikus – ajánlott ${level.toUpperCase()}`;
+    autoLabel.textContent = `Automatic – recommended: ${level.toUpperCase()}`;
     status.textContent = "";
     update();
   });

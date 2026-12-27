@@ -24,7 +24,7 @@ The choice is not saved either: every start measures again.
 | `recommendResolution(samples, signals)`                                 | The recommended level, or `undefined` if not even 1K is supported                |
 | `measureFrameTimes(renderer, signal)`                                   | The frame times in milliseconds; rejects if it is cancelled or the drawing fails |
 | `textureWidth(level)`                                                   | The width of the maps in pixels                                                  |
-| `formatSize(bytes)`                                                     | The size as text in MiB, with a decimal comma                                    |
+| `formatSize(bytes)`                                                     | The size as text in MiB, with two decimals                                       |
 | `chooseResolution(form, maxTextureSize, controlScheme, recommendation)` | The level that is valid when the player presses the start button                 |
 
 ## The probe
@@ -95,6 +95,7 @@ the shared `terrain.bin`.
 
 ## The screen
 
+- Its text is English, so the form has `lang="en"`. The rest of the page is Hungarian.
 - The automatic mode is selected first. In this mode the start button waits for the
   recommendation.
 - The other levels can be used during the measurement. Starting cancels the probe.

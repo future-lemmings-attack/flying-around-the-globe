@@ -10,13 +10,13 @@ interface TestWindow {
   __flightSmoke?: () => { frames: number; resolution: string; bank: number };
 }
 
-const auto = (page: Page) => page.getByRole("radio", { name: /Automatikus/ });
+const auto = (page: Page) => page.getByRole("radio", { name: /Automatic/ });
 const level = (page: Page, name: "1K" | "2K" | "4K") =>
   page.getByRole("radio", { name: new RegExp(`– ${name}`) });
 const startButton = (page: Page) =>
-  page.getByRole("button", { name: "Repülés indítása" });
+  page.getByRole("button", { name: "Start flight" });
 const measuring = (page: Page) =>
-  page.getByText("A grafikai teljesítmény felmérése…");
+  page.getByText("Measuring graphics performance…");
 const state = (page: Page) =>
   page.evaluate(
     () => (window as unknown as TestWindow).__flightSmoke?.() ?? null,
@@ -97,7 +97,7 @@ for (const [pace, expected] of [
     await finishProbe(page);
     await expect(auto(page)).toBeChecked();
     await expect(auto(page)).toHaveAccessibleName(
-      `Automatikus – ajánlott ${expected}`,
+      `Automatic – recommended: ${expected}`,
     );
     await expect(startButton(page)).toBeEnabled();
   });
@@ -118,10 +118,10 @@ test("AC3: nothing of the Earth is requested before the start", async ({
 test("AC7: a limit of 2048 disables 4K and recommends 2K", async ({ page }) => {
   await openWithClock(page, 16, 2048);
   await expect(level(page, "4K")).toBeDisabled();
-  await expect(level(page, "4K")).toHaveAccessibleName(/nem támogatott/);
+  await expect(level(page, "4K")).toHaveAccessibleName(/not supported/);
   await expect(level(page, "2K")).toBeEnabled();
   await finishProbe(page);
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 2K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 2K");
 });
 
 test("AC8: without 1K support an error replaces the screen", async ({
@@ -146,7 +146,7 @@ test("AC9: without frames the time limit gives 2K and the game starts", async ({
   await page.clock.runFor(1900);
   await expect(measuring(page)).toBeVisible();
   await finishProbe(page);
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 2K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 2K");
   for (const name of ["1K", "2K", "4K"] as const)
     await expect(level(page, name)).toBeEnabled();
   await setPace(page, 16);
@@ -166,7 +166,7 @@ test("AC10: the result of the probe does not change a manual choice", async ({
   await level(page, "1K").check();
   await finishProbe(page);
   await expect(level(page, "1K")).toBeChecked();
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 4K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 4K");
 });
 
 test("AC10: starting during the probe keeps the manual choice", async ({
@@ -214,11 +214,11 @@ test("AC11: the keyboard is enough, and the flight waits for the start", async (
 test("AC12: a reload measures again", async ({ page }) => {
   await openWithClock(page, 50);
   await finishProbe(page);
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 1K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 1K");
   await setPace(page, 16);
   await page.reload();
   await finishProbe(page);
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 4K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 4K");
 });
 
 /** Opens an empty page that has the same origin as the game. */
@@ -356,13 +356,13 @@ test("AC6: the game passes VITE_EARTH_RESOLUTION to the recommendation", async (
   });
   await openWithClock(page, 16);
   await finishProbe(page);
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 1K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 1K");
   await expect(level(page, "4K")).toBeEnabled();
 });
 
 // KAN-33: data sizes, reasons of the disabled levels and the ways to start.
-const size = (page: Page) => page.getByText(/^Adatcsomag mérete:/);
-const sizes = { "1K": "0,63 MiB", "2K": "1,45 MiB", "4K": "4,10 MiB" } as const;
+const size = (page: Page) => page.getByText(/^Data package size:/);
+const sizes = { "1K": "0.63 MiB", "2K": "1.45 MiB", "4K": "4.10 MiB" } as const;
 const levelNames = ["1K", "2K", "4K"] as const;
 /** Lets the clock run and waits for the flight. Returns the level it started with. */
 async function startedLevel(page: Page) {
@@ -378,13 +378,15 @@ test("KAN-33 AC1: the status and the size wait for the measurement", async ({
 }) => {
   await openWithClock(page, 16);
   await expect(measuring(page)).toBeVisible();
-  await expect(size(page)).toHaveText("Adatcsomag mérete: a felmérés után");
+  await expect(size(page)).toHaveText(
+    "Data package size: known after the measurement",
+  );
   // Screen readers announce the changes of the size.
   await expect(size(page)).toHaveAttribute("aria-live", "polite");
   await expect(auto(page)).toBeChecked();
   await finishProbe(page);
   await expect(auto(page)).toBeChecked();
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 4K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 4K");
 });
 
 for (const [pace, recommended] of [
@@ -398,18 +400,18 @@ for (const [pace, recommended] of [
     await openWithClock(page, pace);
     await finishProbe(page);
     await expect(size(page)).toHaveText(
-      `Adatcsomag mérete: ${sizes[recommended]}`,
+      `Data package size: ${sizes[recommended]}`,
     );
     for (const name of levelNames) {
       await expect(level(page, name)).toHaveAccessibleName(
         new RegExp(`– ${name} · ${sizes[name]}$`),
       );
       await level(page, name).check();
-      await expect(size(page)).toHaveText(`Adatcsomag mérete: ${sizes[name]}`);
+      await expect(size(page)).toHaveText(`Data package size: ${sizes[name]}`);
     }
     await auto(page).check();
     await expect(size(page)).toHaveText(
-      `Adatcsomag mérete: ${sizes[recommended]}`,
+      `Data package size: ${sizes[recommended]}`,
     );
   });
 
@@ -424,17 +426,17 @@ for (const [criterion, limit, disabled, enabled] of [
     for (const [name, needed] of Object.entries(disabled)) {
       const option = level(page, name as "2K" | "4K");
       await expect(option).toBeDisabled();
-      const reason = `(ezen az eszközön nem támogatott: ${needed} képpontos textúra kell hozzá, az eszköz határa ${limit})`;
+      const reason = `(not supported on this device: it needs ${needed}-pixel textures, the device limit is ${limit})`;
       await expect(page.getByText(reason)).toBeVisible();
       expect(await option.evaluate(labelText)).toContain(reason);
     }
     for (const name of enabled) {
       await expect(level(page, name)).toBeEnabled();
-      await expect(level(page, name)).not.toHaveAccessibleName(/támogatott/);
+      await expect(level(page, name)).not.toHaveAccessibleName(/supported/);
     }
     await finishProbe(page);
     await expect(auto(page)).toHaveAccessibleName(
-      `Automatikus – ajánlott ${enabled.at(-1)}`,
+      `Automatic – recommended: ${enabled.at(-1)}`,
     );
   });
 
@@ -449,9 +451,9 @@ test("KAN-33 AC4: a supported level above the recommendation can be started", as
 }) => {
   await openWithClock(page, 30);
   await finishProbe(page);
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 2K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 2K");
   await level(page, "4K").check();
-  await expect(size(page)).toHaveText("Adatcsomag mérete: 4,10 MiB");
+  await expect(size(page)).toHaveText("Data package size: 4.10 MiB");
   await startButton(page).click();
   expect(await startedLevel(page)).toBe("4k");
 });
@@ -463,9 +465,9 @@ test("KAN-33 AC5: a late result keeps the manual choice and its size", async ({
   await expect(measuring(page)).toBeVisible();
   await level(page, "1K").check();
   await finishProbe(page);
-  await expect(auto(page)).toHaveAccessibleName("Automatikus – ajánlott 4K");
+  await expect(auto(page)).toHaveAccessibleName("Automatic – recommended: 4K");
   await expect(level(page, "1K")).toBeChecked();
-  await expect(size(page)).toHaveText("Adatcsomag mérete: 0,63 MiB");
+  await expect(size(page)).toHaveText("Data package size: 0.63 MiB");
   await startButton(page).click();
   expect(await startedLevel(page)).toBe("1k");
 });
@@ -479,7 +481,7 @@ test("KAN-33 AC6: the keyboard starts the game with the chosen level", async ({
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await expect(level(page, "2K")).toBeChecked();
-  await expect(size(page)).toHaveText("Adatcsomag mérete: 1,45 MiB");
+  await expect(size(page)).toHaveText("Data package size: 1.45 MiB");
   await page.keyboard.press("Tab");
   await expect(startButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -494,7 +496,7 @@ test.describe("on a touchscreen", () => {
   }) => {
     await openWithClock(page, 16);
     await level(page, "2K").tap();
-    await expect(size(page)).toHaveText("Adatcsomag mérete: 1,45 MiB");
+    await expect(size(page)).toHaveText("Data package size: 1.45 MiB");
     await startButton(page).tap();
     expect(await startedLevel(page)).toBe("2k");
   });
@@ -511,7 +513,7 @@ test("KAN-33 AC7: choosing and showing sizes requests nothing of the Earth", asy
   await finishProbe(page);
   for (const name of levelNames) await level(page, name).check();
   await auto(page).check();
-  await expect(size(page)).toHaveText("Adatcsomag mérete: 4,10 MiB");
+  await expect(size(page)).toHaveText("Data package size: 4.10 MiB");
   await page.waitForLoadState("networkidle");
   expect(requests).toEqual([]);
   await startButton(page).click();

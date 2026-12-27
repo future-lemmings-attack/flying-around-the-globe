@@ -105,7 +105,7 @@ test.describe("on a laptop with a touchscreen", () => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.getByRole("radio", { name: /– 1K/ }).tap();
     await expect(touched).toHaveCount(1);
-    await page.getByRole("button", { name: "Repülés indítása" }).tap();
+    await page.getByRole("button", { name: "Start flight" }).tap();
     await flying(page);
     expect(await scheme(page)).toBe("keyboard");
     // During the flight.
@@ -128,7 +128,7 @@ test("AC3: signals that change after the start do not matter", async ({
   await expect(page.getByRole("radio", { name: /– 1K/ })).toBeVisible();
   await setDevice(page, "phone");
   await page.getByRole("radio", { name: /– 1K/ }).check();
-  await page.getByRole("button", { name: "Repülés indítása" }).click();
+  await page.getByRole("button", { name: "Start flight" }).click();
   await flying(page);
   expect(await scheme(page)).toBe("keyboard");
   await setDevice(page, "laptop");
@@ -150,14 +150,14 @@ for (const [device, expected] of [
     expect(await scheme(page)).not.toBe(expected);
     await setDevice(page, device);
     for (const [mode, level] of [
-      [/Automatikus/, /^[124]k$/],
+      [/Automatic/, /^[124]k$/],
       [/– 1K/, /^1k$/],
       [/– 2K/, /^2k$/],
       [/– 4K/, /^4k$/],
     ]) {
       await page.reload();
       await page.getByRole("radio", { name: mode }).check();
-      await page.getByRole("button", { name: "Repülés indítása" }).click();
+      await page.getByRole("button", { name: "Start flight" }).click();
       await expect.poll(() => scheme(page)).toBe(expected);
       expect((await state(page))?.resolution).toMatch(level);
     }
@@ -179,11 +179,11 @@ test("AC6: the keyboard still turns the plane in joystick mode", async ({
 
 // KAN-33: the guide on the quality screen shows only the detected controls.
 const keyboardGuide = (page: Page) =>
-  page.getByRole("region", { name: "Irányítás billentyűzettel" });
+  page.getByRole("region", { name: "Keyboard controls" });
 const touchGuide = (page: Page) =>
-  page.getByRole("region", { name: "Irányítás érintéssel" });
+  page.getByRole("region", { name: "Touch controls" });
 const comingSoon = (page: Page) =>
-  page.getByText("Az érintéses irányítás hamarosan érkezik.");
+  page.getByText("Touch controls are coming soon.");
 
 /** Checks that one guide is visible and that the player cannot choose the controls. */
 async function expectOnlyGuide(page: Page, expected: "keyboard" | "touch") {
@@ -216,8 +216,8 @@ for (const [name, expected] of [
     const guide = expected === "touch" ? touchGuide(page) : keyboardGuide(page);
     const topics =
       expected === "touch"
-        ? ["joystick", "fordulás", "gyorsítás", "műrepülés", "füst"]
-        : ["W", "S", "A", "D", "F", "E", "G", "fordulás", "műrepülés", "füst"];
+        ? ["joystick", "turn", "speed up", "aerobatics", "smoke"]
+        : ["W", "S", "A", "D", "F", "E", "G", "turn", "aerobatics", "smoke"];
     for (const topic of topics) await expect(guide).toContainText(topic);
     await page.close();
   });
@@ -261,7 +261,7 @@ for (const device of ["phone", "laptop"] as const)
         .locator("#quality")
         .evaluate((form) => form.scrollWidth - form.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
-      const button = page.getByRole("button", { name: "Repülés indítása" });
+      const button = page.getByRole("button", { name: "Start flight" });
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeInViewport({ ratio: 1 });
     });

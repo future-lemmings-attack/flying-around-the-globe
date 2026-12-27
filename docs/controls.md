@@ -54,7 +54,7 @@ measurement. The other one stays hidden from screen readers too.
 
 - There is no control selector on purpose, and the guide cannot get the focus.
 - If a key in `src/input.ts` or `src/main.ts` changes, update the keyboard guide too.
-- The touch guide ends with a note that touch controls are coming soon (`hamarosan`).
+- The touch guide ends with a note that touch controls are coming soon.
   **Delete the note when the joystick and the buttons work (KAN-43, KAN-44)**, together
   with its check in `e2e/device-detection.e2e.ts`.
 

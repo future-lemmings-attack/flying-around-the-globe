@@ -90,12 +90,12 @@ export function textureWidth(level: EarthResolution): number {
 }
 
 /**
- * Formats a size for the Hungarian screen.
+ * Formats a size for the quality screen.
  * Input: the size in bytes.
- * Returns the size with two decimals, for example "1,45 MiB".
+ * Returns the size with two decimals, for example "1.45 MiB".
  */
 export function formatSize(bytes: number): string {
-  return `${(bytes / 1024 ** 2).toFixed(2).replace(".", ",")} MiB`;
+  return `${(bytes / 1024 ** 2).toFixed(2)} MiB`;
 }
 
 /**

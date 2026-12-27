@@ -9,5 +9,5 @@ import { expect, type Page } from "@playwright/test";
 export async function startGame(page: Page) {
   expect((await page.goto("/"))?.ok()).toBe(true);
   await page.getByRole("radio", { name: /– 1K/ }).check();
-  await page.getByRole("button", { name: "Repülés indítása" }).click();
+  await page.getByRole("button", { name: "Start flight" }).click();
 }
