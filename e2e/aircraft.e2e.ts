@@ -101,7 +101,10 @@ test("AC9, AC12, AC17: F, E és G a böngészőben is működik, hiba nélkül",
   for (const maneuver of ["loop", "roll"]) {
     await page.keyboard.press("e");
     await expect.poll(async () => (await state(page))?.maneuver).toBe(maneuver);
-    await expect.poll(async () => (await state(page))?.maneuver).toBe(null);
+    // A hurok legalább 44 képkocka (2,2 s / 0,05 s), a lassú CI-n ez sokáig tart.
+    await expect
+      .poll(async () => (await state(page))?.maneuver, { timeout: 60_000 })
+      .toBe(null);
   }
   await page.keyboard.press("g");
   await expect.poll(async () => (await state(page))?.smoke).toBe(false);
