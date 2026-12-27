@@ -2,9 +2,7 @@
 // with a small generated package, so the real Earth package is not needed.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   renameSync,
@@ -13,68 +11,26 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
+import {
+  defaultPackage,
+  lockName,
+  packageFiles,
+  put,
+  requiredFiles,
+  sha256,
+  terrainBytes,
+  writePackage,
+  type Entry,
+  type Manifest,
+} from "./earth-fixture.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const checker = join(root, "scripts/check-earth.mjs");
-const lockName = "earth-assets.lock.json";
-const defaultPackage = "public/assets/earth-v1.3.0";
-const terrainBytes = 263_682;
 
-type Entry = { path: string; bytes: number; sha256: string };
-type Manifest = { version: string; schemaVersion: number; files: Entry[] };
 type RunOptions = { env?: Record<string, string>; nodeArgs?: string[] };
-
-const sha256 = (data: string | Buffer) =>
-  createHash("sha256").update(data).digest("hex");
-
-/** The 16 layers that every manifest must list. */
-const requiredFiles = [
-  ...["1k", "2k", "4k"].flatMap((resolution) =>
-    ["land.webp", "ocean.webp", "surface.png", "lakes.png"].map(
-      (name) => `${resolution}/${name}`,
-    ),
-  ),
-  "terrain.bin",
-  "wave-a.png",
-  "wave-b.png",
-  "noise.png",
-];
-
-/** Contents of the 22 fixture files: 16 required and 6 optional layers. */
-function packageFiles(): Map<string, Buffer> {
-  const files = new Map<string, Buffer>();
-  for (const [resolution, bytes] of [
-    ["1k", 10],
-    ["2k", 20],
-    ["4k", 40],
-  ] as const) {
-    for (const name of ["land.webp", "ocean.webp", "surface.png", "lakes.png"])
-      files.set(`${resolution}/${name}`, Buffer.alloc(bytes, name));
-  }
-  files.set("terrain.bin", Buffer.alloc(terrainBytes, 1));
-  for (const path of [
-    "wave-a.png",
-    "wave-b.png",
-    "noise.png",
-    "rivers/global.geojson",
-    "rivers/danube.geojson",
-    "cities/cities.json",
-    "night/lights.jpg",
-    "LICENSE",
-    "ATTRIBUTIONS.md",
-  ])
-    files.set(path, Buffer.from(path));
-  return files;
-}
-
-/** Writes a file and creates its parent folders. */
-function put(path: string, data: string | Buffer) {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, data);
-}
 
 /** Runs the callback in a temporary project folder, then removes the folder. */
 function withProject(run: (project: string) => void) {
@@ -84,29 +40,6 @@ function withProject(run: (project: string) => void) {
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
-}
-
-/** Creates a valid package and a matching lock; `change` can alter the manifest. */
-function writePackage(project: string, change?: (manifest: Manifest) => void) {
-  const files = packageFiles();
-  for (const [path, data] of files)
-    put(join(project, defaultPackage, path), data);
-  const manifest: Manifest = {
-    version: "v1.3.0",
-    schemaVersion: 1,
-    files: [...files].map(([path, data]) => ({
-      path,
-      bytes: data.length,
-      sha256: sha256(data),
-    })),
-  };
-  change?.(manifest);
-  const raw = JSON.stringify(manifest, null, 2);
-  put(join(project, defaultPackage, "manifest.json"), raw);
-  put(
-    join(project, lockName),
-    JSON.stringify({ version: "v1.3.0", manifestSha256: sha256(raw) }),
-  );
 }
 
 /** Finds a manifest entry that the fixture must contain. */
@@ -466,5 +399,18 @@ test("ignores unlisted files", () => {
     writePackage(project);
     put(join(project, defaultPackage, "notes.txt"), "notes");
     assertPasses(check(project, ["--local"]));
+  });
+});
+
+test("the smoke sample is a valid package", () => {
+  withProject((project) => {
+    // The sample has its own lock, because its manifest is not the real one.
+    const sample = join(root, "e2e/fixtures/earth");
+    put(join(project, lockName), readFileSync(join(sample, lockName)));
+    const result = check(project, ["--local"], {
+      env: { EARTH_LOCAL_DIR: sample },
+    });
+    assertPasses(result);
+    assert.match(result.stdout, /^Verified 16 files$/m);
   });
 });

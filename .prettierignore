@@ -10,3 +10,4 @@ package-lock.json
 .vscode
 specs
 CLAUDE.md
+e2e/fixtures/earth

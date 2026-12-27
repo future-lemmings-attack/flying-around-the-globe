@@ -1,0 +1,86 @@
+{
+  "version": "v1.3.0",
+  "schemaVersion": 1,
+  "files": [
+    {
+      "path": "1k/lakes.png",
+      "bytes": 95,
+      "sha256": "054b808ded9ecdeb7ae9686b9a92a61b4bb52e24ca3008b54395d6bbeb17a61d"
+    },
+    {
+      "path": "1k/land.webp",
+      "bytes": 546,
+      "sha256": "3d43373223afc447243310bb0e8914a6d7e175387776d8f1df74bfd23701badb"
+    },
+    {
+      "path": "1k/ocean.webp",
+      "bytes": 550,
+      "sha256": "beaa687b7069ae0984b7ea8c959b62ae062d22eb9030ee823184d591081035c8"
+    },
+    {
+      "path": "1k/surface.png",
+      "bytes": 93,
+      "sha256": "1d132b3fc5b9f74c6be9d8444b007c6fbf7a64d138515165d00741f9454db0e1"
+    },
+    {
+      "path": "2k/lakes.png",
+      "bytes": 108,
+      "sha256": "90a5fba70dd2a63f0e6b85f45aeb95efd727d93dfac89950242b3094dccbec10"
+    },
+    {
+      "path": "2k/land.webp",
+      "bytes": 546,
+      "sha256": "e2bd31d697bd57e93d22b23c0eb73893c6ecdff85d9c9e8fcb3b55098459ff47"
+    },
+    {
+      "path": "2k/ocean.webp",
+      "bytes": 550,
+      "sha256": "25e4277dcb97d4b55b2dbb288faa1b08d26d8a4ba30d273359f99e6e16190efd"
+    },
+    {
+      "path": "2k/surface.png",
+      "bytes": 107,
+      "sha256": "25ba5e670eb4e2c6b12b021886177a772e02ee1715755463d02cebf3d93fc4f4"
+    },
+    {
+      "path": "4k/lakes.png",
+      "bytes": 113,
+      "sha256": "f26dd0af4b68405412bce933569fdfcc11a202b057fbfbd0731c4cf2c5e1bed3"
+    },
+    {
+      "path": "4k/land.webp",
+      "bytes": 546,
+      "sha256": "eae5f76ccc531d3523acc42ee58a06f5256f7f58e616bc590ceb61ad4cab9a7e"
+    },
+    {
+      "path": "4k/ocean.webp",
+      "bytes": 550,
+      "sha256": "5e2e9917147b5de4f5a65e46c880abf7440131089a6956e9080391038dd9c05c"
+    },
+    {
+      "path": "4k/surface.png",
+      "bytes": 110,
+      "sha256": "f905d5d5c51cbdb1ca9f84df6de40ef95b8cbbc2eb5ab00b6a818b0f4bdd7bba"
+    },
+    {
+      "path": "noise.png",
+      "bytes": 106,
+      "sha256": "2b4f018d1b49f45cc450873a49f78d6a4b0ca6772254dd885e7fcf9ec6784765"
+    },
+    {
+      "path": "terrain.bin",
+      "bytes": 263682,
+      "sha256": "a3dc7a15c47c419e5a94656be67af000eeb654a1e591ee9f967d015f14606fbb"
+    },
+    {
+      "path": "wave-a.png",
+      "bytes": 105,
+      "sha256": "9485fa50e8d0f3ca1026be5dff3e80a2a52aa9bdb98cbdf792cfd87760a7ddbe"
+    },
+    {
+      "path": "wave-b.png",
+      "bytes": 105,
+      "sha256": "9485fa50e8d0f3ca1026be5dff3e80a2a52aa9bdb98cbdf792cfd87760a7ddbe"
+    }
+  ]
+}
