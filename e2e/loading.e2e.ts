@@ -1395,3 +1395,24 @@ for (const [width, height] of [
       await expect(changeButton(page)).toBeHidden();
     });
   });
+
+for (const [width, height] of [
+  [320, 480],
+  [320, 568],
+  [700, 390],
+  [1280, 720],
+])
+  test(`KAN-34 AC8: the button does not cover the loading screen on ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openGated(page);
+    // The waiting text of a 429 is the longest content of the screen.
+    await failRequests(page, /\/lakes\.png/, { status: 429 });
+    await startWith(page, "4K");
+    await expect(retryButton(page)).toBeVisible();
+    const button = (await changeButton(page).boundingBox())!;
+    const title = (await page.locator("#loading-title").boundingBox())!;
+    expect(title.y).toBeGreaterThanOrEqual(button.y + button.height);
+    await expect(retryButton(page)).toBeInViewport({ ratio: 1 });
+  });
