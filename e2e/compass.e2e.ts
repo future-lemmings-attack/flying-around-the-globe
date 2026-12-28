@@ -246,7 +246,9 @@ test("AC27: böngészőnagyításkor a mérete és a helye nem változik", async
       viewport: { width: 1280 / zoom, height: 720 / zoom },
       deviceScaleFactor: zoom,
     });
-    await page.goto("/");
+    // A HUD csak az első képkockától látható (KAN-35).
+    await startGame(page);
+    await expect(page.locator("#compass")).toBeVisible();
     const box = (await page.locator("#compass").boundingBox())!;
     await page.close();
     return [box.x, box.y, box.width, box.height].map((value) => value * zoom);

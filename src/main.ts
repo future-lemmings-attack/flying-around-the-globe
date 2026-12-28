@@ -3,7 +3,9 @@ import {
   createFlight,
   dissipateClouds,
   latLonToVector,
+  NO_CONTROLS,
   updateBank,
+  type Controls,
 } from "./flight.ts";
 import { createCompass } from "./compass.ts";
 import {
@@ -27,9 +29,10 @@ import { createTrails } from "./trail.ts";
 import "./style.css";
 import { createClouds } from "./clouds.ts";
 import { createCloudShadows } from "./cloudShadow.ts";
-import type { EarthResolution } from "./earth/assets.ts";
+import { createEarthLoader, type EarthResolution } from "./earth/assets.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { recommendResolution } from "./earth/quality.ts";
+import { createLoadingScreen } from "./loadingScreen.ts";
 import { chooseResolution } from "./qualityScreen.ts";
 import { createAircraftShadow } from "./shadows.ts";
 
@@ -41,9 +44,19 @@ function requiredElement(selector: string): HTMLElement {
 }
 const app = requiredElement("#app");
 const error = requiredElement("#error");
+const hud = requiredElement("#hud");
+const loading = createLoadingScreen(requiredElement("#loading"));
+
+/**
+ * Whether the server of this build has the Earth package. The deployed builds get it
+ * only with the release switch (docs/ci.md); until then they fly with earth.png alone.
+ */
+const hasEarthPackage =
+  import.meta.env.DEV || import.meta.env.VITE_EARTH_ASSET_SOURCE === "remote";
 
 function showError(message: string, cause: unknown) {
   console.error(message, cause);
+  loading.hide();
   error.textContent = message;
   error.hidden = false;
 }
@@ -112,6 +125,28 @@ async function selectResolution(
   return resolution;
 }
 
+/**
+ * Loads the five files of the chosen level and shows their number on the loading
+ * screen. The globe still uses earth.png, so the decoded files are freed at once; the
+ * globe made of them (KAN-37) has to keep them.
+ * Input: the chosen level.
+ * Rejects if a file cannot be loaded, so the flight does not start without it.
+ */
+async function loadEarthPackage(resolution: EarthResolution) {
+  if (!hasEarthPackage) return;
+  loading.showFiles(resolution, 0);
+  const layers = await createEarthLoader().load(resolution, {
+    onProgress: ({ completed }) => loading.showFiles(resolution, completed),
+  });
+  layers.dispose();
+}
+
+/**
+ * Returns whether an error message is on the screen. The graphics context can be lost
+ * at any time, so start() has to check this after everything it waits for.
+ */
+const hasFailed = () => !error.hidden;
+
 async function start() {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -153,13 +188,20 @@ async function start() {
   // selects the guide until the joystick exists (KAN-43, KAN-44).
   const controlScheme = detectControlScheme(readInputSignals());
 
-  // The new Earth maps are not used yet, so the level has no visible effect.
+  // The quality screen takes the place of the loading screen in the same task.
+  loading.hide();
   const resolution = await selectResolution(renderer, controlScheme);
-  if (!resolution) return;
+  if (!resolution || hasFailed()) return;
 
-  const image = await new THREE.ImageLoader().loadAsync(
-    `${import.meta.env.BASE_URL}earth.png`,
-  );
+  loading.show("load");
+  const [image] = await Promise.all([
+    new THREE.ImageLoader().loadAsync(`${import.meta.env.BASE_URL}earth.png`),
+    loadEarthPackage(resolution),
+  ]);
+
+  if (hasFailed()) return;
+
+  loading.show("surface");
   const canvas = document.createElement("canvas");
   canvas.width = image.width;
   canvas.height = image.height;
@@ -181,12 +223,15 @@ async function start() {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+
+  loading.show("terrain");
   const earth = new THREE.Mesh(
     new THREE.SphereGeometry(RADIUS, 96, 64),
     new THREE.MeshBasicMaterial({ map: texture }),
   );
   scene.add(earth);
 
+  loading.show("takeoff");
   const position = latLonToVector(
     THREE.MathUtils.degToRad(-30),
     THREE.MathUtils.degToRad(26),
@@ -201,11 +246,8 @@ async function start() {
   const trails = createTrails(scene);
   const smoke = createSmoke(scene);
   const maneuvers = createManeuvers();
-  const controls = createInput(window, {
-    KeyF: () => maneuvers.toggleFlip(),
-    KeyE: () => maneuvers.start(),
-    KeyG: () => smoke.toggle(),
-  });
+  // The keyboard is connected only after the first frame.
+  let controls: Readonly<Controls> = NO_CONTROLS;
   const cloudSystem = createClouds(scene, RADIUS, ALTITUDE, flight.position);
   const cloudShadows = createCloudShadows(
     scene,
@@ -223,6 +265,7 @@ async function start() {
   let lastTime: number | undefined;
   let bank = 0;
   let renderedFrames = 0;
+  let gameTime = 0;
 
   if (import.meta.env.MODE === "smoke") {
     Object.defineProperty(window, "__flightSmoke", {
@@ -235,6 +278,8 @@ async function start() {
         controls: { ...controls },
         bank,
         frames: renderedFrames,
+        // Simulated seconds since the first frame.
+        gameTime,
         speed: flight.speed,
         flip: maneuvers.flip,
         maneuver: maneuvers.active,
@@ -248,7 +293,12 @@ async function start() {
     });
   }
 
-  renderer.setAnimationLoop((time) => {
+  /**
+   * Moves the game to the given time and draws it. The first call only draws the
+   * starting state, because no time has passed yet.
+   * Input: the time of the frame in milliseconds.
+   */
+  const drawFrame = (time: number) => {
     const delta =
       lastTime === undefined ? 0 : Math.min((time - lastTime) / 1000, 0.05);
     lastTime = time;
@@ -284,8 +334,28 @@ async function start() {
     camera.lookAt(lookAt);
     firstFrame = false;
     renderer.render(scene, camera);
-    if (import.meta.env.MODE === "smoke") renderedFrames++;
+    if (import.meta.env.MODE === "smoke") {
+      renderedFrames++;
+      gameTime += delta;
+    }
+  };
+
+  // The shaders are compiled without blocking the page, then the first frame is drawn
+  // on its own. The player gets the plane only when that frame is ready.
+  await renderer.compileAsync(scene, camera);
+  const firstTime = await new Promise<number>((resolve) => {
+    window.requestAnimationFrame(resolve);
   });
+  if (hasFailed()) return;
+  drawFrame(firstTime);
+  loading.hide();
+  hud.hidden = false;
+  controls = createInput(window, {
+    KeyF: () => maneuvers.toggleFlip(),
+    KeyE: () => maneuvers.start(),
+    KeyG: () => smoke.toggle(),
+  });
+  renderer.setAnimationLoop(drawFrame);
 }
 
 start().catch((cause) =>

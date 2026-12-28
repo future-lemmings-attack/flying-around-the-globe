@@ -6,9 +6,9 @@ which can be damaged, incomplete or from another version. `scripts/check-earth.m
 finds these problems by comparing the copy with a version lock that is in Git.
 
 The dev server and the local preview serve the same copy at `/earth/<version>/`, so
-the Earth can be tried without a network connection. The game itself does not
-request these files yet: the [browser loader](#the-browser-loader) is ready, but
-nothing calls it.
+the Earth can be tried without a network connection. On the dev server the game loads
+five of these files at startup and does not start without them, although the globe is
+still drawn from `earth.png`. See [Loading screen](loading-screen.md#the-earth-package).
 
 The check and the server only read local files. Neither downloads the package. CI
 checks only the lock, because the package is not available there.
