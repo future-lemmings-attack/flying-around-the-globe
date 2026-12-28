@@ -74,8 +74,8 @@ test("AC4: the dead zone is a quarter of the radius", async () => {
 
 test("AC11: the guide and the documents describe the joystick", () => {
   const page = read("index.html");
-  assert.ok(page.includes("The right buttons are coming soon."));
-  assert.ok(!page.includes("Touch controls are coming soon."));
+  assert.ok(page.includes("Left joystick"));
+  assert.doesNotMatch(page, /coming soon/i);
 
   const controls = read("docs/controls.md");
   for (const topic of [

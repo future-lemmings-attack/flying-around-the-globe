@@ -4,8 +4,8 @@ At every start the game decides whether the player uses a joystick or the keyboa
 phones and tablets get the joystick, laptops and desktops the keyboard.
 
 The decision selects the guide before the flight and whether the [joystick](#the-joystick)
-is shown. The keyboard works with both results; the keys are listed in
-[Aircraft](aircraft.md#controls). The function buttons on the right do not exist yet (KAN-44).
+and the [action buttons](#the-action-buttons) are shown. The keyboard works with both
+results; the keys are listed in [Aircraft](aircraft.md#controls).
 
 ## Files
 
@@ -14,8 +14,9 @@ is shown. The keyboard works with both results; the keys are listed in
 | `src/controls/deviceDetection.ts` | Reads the signals of the browser and decides          |
 | `src/main.ts`                     | Calls it once in `start()`, before the quality screen |
 | `src/controls/virtualJoystick.ts` | The joystick of the `joystick` scheme                 |
+| `src/controls/actionButtons.ts`   | The three action buttons of the `joystick` scheme     |
 | `src/qualityScreen.ts`            | Shows the guide of the detected controls              |
-| `index.html`, `src/style.css`     | The text of the two guides and the joystick           |
+| `index.html`, `src/style.css`     | The guides, the joystick, the buttons and their icons |
 | `src/input.ts`                    | The keyboard; it does not depend on the decision      |
 
 | Function                       | Result                                                      |
@@ -58,9 +59,8 @@ measurement. The other one stays hidden from screen readers too.
   at every start. The "Change quality" button brings the guide back.
 - There is no control selector on purpose, and the guide cannot get the focus.
 - If a key in `src/input.ts` or `src/main.ts` changes, update the keyboard guide too.
-- The touch guide ends with the note "The right buttons are coming soon."
-  **Delete it when the buttons work (KAN-44)**, together with its check in
-  `e2e/device-detection.e2e.ts`.
+- The touch guide shows the drawings of the three buttons. They are the same SVG symbols
+  as on the buttons, so a changed drawing changes both.
 
 ## The joystick
 
@@ -92,6 +92,28 @@ it does nothing, so it never releases keys that are held on a keyboard.
 The listeners are never removed, because the game lives as long as the page. The circle
 needs `touch-action: none`; without it the browser would scroll or zoom and cancel the drag.
 
+## The action buttons
+
+In the `joystick` scheme three round buttons appear in the bottom right corner with the
+first frame, and the compass moves above them. From the top they do what `KeyF` (upside
+down), `KeyE` (aerobatics) and `KeyG` (smoke) do. `start()` keeps these actions in one
+object and passes it both to `createInput()` and to `createActionButtons()`, so the keys
+and the buttons cannot differ (KAN-44).
+
+`createActionButtons(container, actions)` shows the container and listens on every child
+with a `data-key` attribute, whose value is the key code of the action. A key code without
+an action throws at startup. A new button needs a `data-key` element in `index.html`, the
+action in `actions`, and a new height for the compass in `src/style.css`.
+
+- **A button acts on `pointerdown`**, once per finger. It does not use `click`: the browser
+  may not send it while another finger is on the joystick.
+- **Each button follows its own pointer.** Until that pointer is gone, other fingers on the
+  same button do nothing. The buttons never change the `Controls` fields.
+- **Release.** `pointerup`, `pointercancel` and `lostpointercapture` of the own pointer,
+  a hidden page and `blur` release a button. A release never runs the action.
+
+The buttons do not show whether the smoke or the upside down flight is on.
+
 ## How long it is valid
 
 `start()` keeps the result in a constant. Resizing the window, touching the screen or
@@ -112,18 +134,21 @@ In smoke mode `window.__flightSmoke().controlScheme` shows the result.
 `tests/deviceDetection.test.ts` checks the rules with the signals of real browsers, and
 `e2e/device-detection.e2e.ts` the running game with emulated devices.
 `tests/virtualJoystick.test.ts` checks the directions and the pointer rules of the joystick,
-and `e2e/mobile-controls.e2e.ts` the running game with real multi-touch events, see
+`tests/actionButtons.test.ts` the pointer rules of the buttons, and
+`e2e/mobile-controls.e2e.ts` the running game with real multi-touch events, see
 [Browser tests](browser-tests.md#multi-touch).
 
-Emulation cannot show how a finger feels, so after changing the joystick check a real
-iPhone and a real Android phone:
+Emulation cannot show how a finger feels, so after changing the joystick or the
+buttons check a real iPhone and a real Android phone:
 
 1. Drag diagonally with one finger while a second finger touches the screen and leaves.
 2. Switch to another application during a drag and come back: the plane flies straight.
 3. Drag and tap on the joystick: the page does not scroll, zoom or select anything.
+4. Turn with the left thumb and tap the three buttons with the right one: each acts once,
+   the turn goes on, and the drawings are easy to understand.
+5. Tap a button twice quickly: the page does not zoom.
 
-Emulation cannot
-prove what a browser reports on real hardware, so after changing a rule also check a
+Emulation cannot prove what a browser reports on real hardware, so after changing a rule also check a
 real touchscreen laptop, in Chrome and in Firefox:
 
 1. Run `npm run dev -- --mode smoke` and open the game.

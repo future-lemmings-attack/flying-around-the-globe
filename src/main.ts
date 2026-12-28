@@ -13,6 +13,7 @@ import {
   readInputSignals,
   type ControlScheme,
 } from "./controls/deviceDetection.ts";
+import { createActionButtons } from "./controls/actionButtons.ts";
 import { createJoystick } from "./controls/virtualJoystick.ts";
 import { createInput } from "./input.ts";
 import { createManeuvers, stepFlight } from "./maneuvers.ts";
@@ -323,7 +324,7 @@ async function start() {
   });
 
   // Decided once per start, before and independently of the graphics quality. It selects
-  // the guide and whether the joystick is shown.
+  // the guide and whether the joystick and the action buttons are shown.
   const controlScheme = detectControlScheme(readInputSignals());
 
   // The quality screen takes the place of the loading screen in the same task.
@@ -361,7 +362,7 @@ async function start() {
   const trails = createTrails(scene);
   const smoke = createSmoke(scene);
   const maneuvers = createManeuvers();
-  // The keyboard and the joystick are connected only after the first frame.
+  // The keyboard, the joystick and the buttons are connected only after the first frame.
   let controls: Readonly<Controls> = NO_CONTROLS;
   const cloudSystem = createClouds(scene, RADIUS, ALTITUDE, flight.position);
   const cloudShadows = createCloudShadows(
@@ -467,19 +468,23 @@ async function start() {
   drawFrame(firstTime);
   loading.hide();
   hud.hidden = false;
-  const input = createInput(window, {
+  // Shared by the keyboard and the action buttons, so they cannot differ.
+  const actions = {
     KeyF: () => maneuvers.toggleFlip(),
     KeyE: () => maneuvers.start(),
     KeyG: () => smoke.toggle(),
-  });
+  };
+  const input = createInput(window, actions);
   controls = input;
   // The joystick writes the same object as the keyboard, so the last event wins.
-  if (controlScheme === "joystick")
+  if (controlScheme === "joystick") {
     createJoystick(
       requiredElement("#joystick"),
       requiredElement("#joystick-knob"),
       input,
     );
+    createActionButtons(requiredElement("#action-buttons"), actions);
+  }
   renderer.setAnimationLoop(drawFrame);
 }
 

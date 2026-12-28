@@ -176,7 +176,7 @@ test("KAN-33 AC12: the documents cover the sizes and the control guides", () => 
     readFileSync(new URL(`../docs/${path}`, import.meta.url), "utf8");
   for (const [path, topics] of [
     ["graphics-quality.md", ["EARTH_SIZES", "0.63", "1.45", "4.10", "4096"]],
-    ["controls.md", ["index.html", "data-scheme", "coming soon", "KAN-43"]],
+    ["controls.md", ["index.html", "data-scheme", "KAN-43"]],
     ["architecture.md", ["control guide"]],
     ["browser-tests.md", ["control guide"]],
     ["earth-assets.md", ["EARTH_SIZES"]],

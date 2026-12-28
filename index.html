@@ -7,6 +7,43 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- A funkciógombok rajzai (KAN-44): a gombok és az érintéses útmutató is ezekre
+         hivatkozik. -->
+    <svg id="icons" aria-hidden="true">
+      <!-- Háton repülés: fel és le mutató nyíl. -->
+      <symbol id="icon-flip" viewBox="0 0 24 24">
+        <path
+          d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <!-- Műrepülés: hurok a pályán. -->
+      <symbol id="icon-stunt" viewBox="0 0 24 24">
+        <path
+          d="M2 19h10a7 7 0 1 0-7-7c0 4 3 7 7 7h10M19 16l3 3-3 3"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <!-- Füst: felhő. -->
+      <symbol id="icon-smoke" viewBox="0 0 24 24">
+        <path
+          d="M7 18.5a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.5 1 4 4 0 0 1-1 8z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+    </svg>
     <!-- A műszerek csak az első kész képkockától láthatók (KAN-35). -->
     <div id="hud" hidden>
       <!-- Iránytű HUD: a tok (#compass-case) és az üveg áll; a számlap és a
@@ -83,6 +120,25 @@
       <div id="joystick" aria-hidden="true" hidden>
         <div id="joystick-knob"></div>
       </div>
+      <!-- Funkciógombok (KAN-44): felülről F, E és G. Csak joystick módban láthatók, a
+           src/controls/actionButtons.ts kezeli. -->
+      <div id="action-buttons" aria-hidden="true" hidden>
+        <div data-key="KeyF">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#icon-flip" />
+          </svg>
+        </div>
+        <div data-key="KeyE">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#icon-stunt" />
+          </svg>
+        </div>
+        <div data-key="KeyG">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#icon-smoke" />
+          </svg>
+        </div>
+      </div>
     </div>
     <!-- Betöltőképernyő (KAN-35): már a JavaScript előtt látható, a szövegét a
          src/loadingScreen.ts frissíti. A rajz nem igényel letöltést. -->
@@ -157,11 +213,25 @@
         <dl>
           <dt>Left joystick</dt>
           <dd>drag sideways to turn, up / down to speed up / slow down</dd>
-          <dt>Right buttons</dt>
-          <dd>upside down, aerobatics, smoke</dd>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#icon-flip" />
+            </svg>
+          </dt>
+          <dd>right button: fly upside down</dd>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#icon-stunt" />
+            </svg>
+          </dt>
+          <dd>right button: aerobatics</dd>
+          <dt>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#icon-smoke" />
+            </svg>
+          </dt>
+          <dd>right button: smoke on / off</dd>
         </dl>
-        <!-- A gombok elkészültekor törlendő (KAN-44). -->
-        <p>The right buttons are coming soon.</p>
       </section>
       <button type="submit">Start flight</button>
     </form>

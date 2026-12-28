@@ -81,6 +81,9 @@ CSS `transition` to `#compass-rose`; the smoothing is done in JS.
   (vmin = 1% of the shorter side of the window); the height follows from the
   aspect ratio of the case image. Both values are CSS variables on `#compass`
   (`--compass-size`, `--compass-offset`) and can be tuned after play-testing.
+- With the joystick controls the compass stands above the buttons of the bottom right
+  corner, see [Controls](controls.md#the-action-buttons). A `:has()` rule in
+  `src/style.css` raises it only while the buttons are shown; its size does not change.
 - Do not use px for these values: browser zoom scales px, so the compass would
   grow while the globe, which always fills the window, stays the same.
 - Layers, bottom to top: case image, rotating dial with the plane symbol, glass
