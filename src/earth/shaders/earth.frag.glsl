@@ -1,5 +1,5 @@
-// Fragment shader of the globe: mixes the land, the ocean and the lakes, and shades the
-// slopes of the land. It does not use the lights of the scene.
+// Fragment shader of the globe: mixes the land, the ocean and the lakes, shades the slopes
+// of the land, and adds the waves of ocean.glsl, which is placed before this text. It does not use the lights of the scene.
 // Input: the four maps, the linear lake colour, the direction of the shadows and the
 // strength of the shading. The GPU converts the two sRGB colour maps while reading them,
 // so the mixing is done in linear light.
@@ -15,16 +15,12 @@ varying vec2 vMapUv;
 varying vec3 vSlopeNormal;
 varying vec3 vPosition;
 
-// Returns how much the ground leans towards the light: 0 on flat ground, positive on the
-// lit side of a mountain and negative on the other side.
-float slopeToLight() {
-  vec3 up = normalize(vPosition);
+// Returns the direction of the shadows along the surface. Input: straight up.
+vec3 directionToShadow(vec3 up) {
   vec3 north = vec3(0.0, 1.0, 0.0) - up * up.y;
-  // A pole has no north. The shading fades out there instead of dividing by zero.
+  // A pole has no north. The direction fades out there instead of dividing by zero.
   north /= max(length(north), 0.001);
-  vec3 toShadow =
-    north * shadowDirection.x + cross(up, north) * shadowDirection.y;
-  return -dot(normalize(vSlopeNormal), toShadow);
+  return north * shadowDirection.x + cross(up, north) * shadowDirection.y;
 }
 
 void main() {
@@ -35,10 +31,17 @@ void main() {
   // A partial cover is a small lake or a shore, so there is no threshold.
   float lakeCover = texture2D(lakesMap, vMapUv).r;
 
+  vec3 up = normalize(vPosition);
+  vec3 toShadow = directionToShadow(up);
+  ocean = addWaves(ocean, vPosition, up, toShadow);
+
   vec3 color = mix(mix(ocean, land, landCover), lakeColor, lakeCover);
   // The coarse grid also raises some water at the shores; water is never shaded.
   float dryLand = landCover * (1.0 - lakeCover);
-  color *= max(1.0 + reliefStrength * dryLand * slopeToLight(), 0.0);
+  // How much the ground leans towards the light: 0 on flat ground, positive on the lit side
+  // of a mountain and negative on the other side.
+  float slopeToLight = -dot(normalize(vSlopeNormal), toShadow);
+  color *= max(1.0 + reliefStrength * dryLand * slopeToLight, 0.0);
   gl_FragColor = vec4(color, 1.0);
   // Three.js converts the linear colour to the colour space of the screen.
   #include <colorspace_fragment>

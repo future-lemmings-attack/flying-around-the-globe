@@ -39,6 +39,7 @@ import {
 } from "./earth/assets.ts";
 import { createEarth } from "./earth/createEarth.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
+import { createOcean } from "./earth/ocean.ts";
 import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
 import {
   raiseTerrain,
@@ -220,12 +221,14 @@ async function loadStartupFiles(
  * Downloads the files of the start, and after every failed attempt waits until the
  * player asks for a new one. The attempts share the loader, so they use the same
  * addresses.
- * Input: the chosen level.
+ * Input: the loader and the chosen level.
  * Returns the maps or the picture, or undefined if showError() stopped the start.
- * Rejects if a setting is wrong, because a new attempt would not help.
+ * Rejects if anything else fails, because a new attempt would not help.
  */
-async function loadUntilReady(resolution: EarthResolution) {
-  const loader = createEarthLoader();
+async function loadUntilReady(
+  loader: EarthLoader,
+  resolution: EarthResolution,
+) {
   while (!hasFailed()) {
     loading.show("load");
     try {
@@ -238,6 +241,23 @@ async function loadUntilReady(resolution: EarthResolution) {
     }
   }
   return undefined;
+}
+
+/**
+ * Downloads the waves during the flight and starts them. Without them the water stays
+ * static, so a failure is only logged.
+ * Input: the loader, after its markFirstFrame(), and the ocean to move.
+ * Never rejects.
+ */
+async function loadWaves(
+  loader: EarthLoader,
+  ocean: ReturnType<typeof createOcean>,
+) {
+  try {
+    ocean.setWaves(await loader.loadWater({ signal: failure.signal }));
+  } catch (cause) {
+    if (!hasFailed()) console.warn("The water stays static.", cause);
+  }
 }
 
 /**
@@ -340,17 +360,23 @@ async function start() {
   const resolution = await selectResolution(renderer, controlScheme);
   if (!resolution || hasFailed()) return;
 
-  const loaded = await loadUntilReady(resolution);
+  const loader = createEarthLoader();
+  const loaded = await loadUntilReady(loader, resolution);
   if (!loaded || hasFailed()) return;
 
   loading.show("surface");
   const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
   // The maps stay in the memory, because the globe draws them until the end.
-  const earth =
-    "picture" in loaded
-      ? createPictureEarth(loaded.picture, anisotropy)
-      : createEarth(loaded, anisotropy);
-  if ("picture" in loaded) loaded.dispose();
+  let earth: THREE.Mesh;
+  // earth.png has no map of the water, so only the other globe has waves.
+  let ocean: ReturnType<typeof createOcean> | undefined;
+  if ("picture" in loaded) {
+    earth = createPictureEarth(loaded.picture, anisotropy);
+    loaded.dispose();
+  } else {
+    earth = createEarth(loaded, anisotropy);
+    ocean = createOcean(earth.material as THREE.ShaderMaterial);
+  }
 
   loading.show("terrain");
   // earth.png has no heights, so that globe stays smooth.
@@ -415,6 +441,8 @@ async function start() {
         frames: renderedFrames,
         // Simulated seconds since the first frame.
         gameTime,
+        // Seconds since the water moves; 0 if it is static.
+        waterTime: ocean?.time ?? 0,
         speed: flight.speed,
         flip: maneuvers.flip,
         maneuver: maneuvers.active,
@@ -467,6 +495,7 @@ async function start() {
     // A felhők mozgásának és áttetszőségének frissítése.
     cloudSystem.update(time / 1000, delta, flight.position);
     cloudShadows.update();
+    ocean?.update(delta);
 
     cameraPosition
       .copy(flight.position)
@@ -512,6 +541,11 @@ async function start() {
     createActionButtons(requiredElement("#action-buttons"), actions);
   }
   renderer.setAnimationLoop(drawFrame);
+  // The plane can already be controlled, so the waves delay nothing.
+  if (ocean) {
+    loader.markFirstFrame();
+    void loadWaves(loader, ocean);
+  }
 }
 
 start().catch((cause) =>

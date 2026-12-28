@@ -42,6 +42,7 @@ drift away and disappear (see [Clouds](docs/clouds.md)).
 - [Controls](docs/controls.md): joystick or keyboard, and how the game chooses
 - [Graphics quality](docs/graphics-quality.md): the probe and the recommended detail level
 - [Earth surface](docs/earth-surface.md): the globe, its maps and shaders
+- [Ocean](docs/ocean.md): the moving waves and the glint
 - [Terrain](docs/terrain.md): the mountains, their shading and the height of the ground
 - [Loading screen](docs/loading-screen.md): the status until the first playable frame
 - [Browser tests](docs/browser-tests.md): running and writing Playwright tests

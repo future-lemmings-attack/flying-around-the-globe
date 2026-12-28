@@ -3,8 +3,8 @@
 The globe shows the daytime land, the ocean and the lakes in their real places. It is drawn
 from the four maps of the chosen [detail level](graphics-quality.md), which the
 [browser loader](earth-assets.md#the-browser-loader) downloads. The mountains
-are described in [Terrain](terrain.md). The surface does not react to the lights of the
-scene; the moving water is not drawn yet.
+are described in [Terrain](terrain.md), and the moving water in [Ocean](ocean.md). The
+surface does not react to the lights of the scene.
 
 ## Files
 
@@ -33,7 +33,8 @@ color = mix(base, LAKE_COLOR, lakes.r)
 ```
 
 The slopes of the land are then made lighter or darker, see
-[Terrain](terrain.md#shading). Flat ground and water keep this colour.
+[Terrain](terrain.md#shading). Flat ground and lakes keep this colour. The ocean gets its
+waves before the mixing, see [Ocean](ocean.md).
 
 - **`surface.png`:** only the red channel is used, 0 for ocean and 1 for land. Green is the
   distance from the shore and blue the depth.

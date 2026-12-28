@@ -125,3 +125,20 @@ test("KAN-39 AC9: the flight above the terrain is documented", () => {
   assert.ok(read("docs/scale.md").includes("`TERRAIN_SMOOTHING`"));
   assert.ok(read("docs/aircraft.md").includes("terrain.md"));
 });
+
+test("KAN-40 AC8: the moving water is documented", () => {
+  const ocean = read("docs/ocean.md");
+  for (const topic of [
+    ...["createOcean()", "setWaves()", "loadWater()", "markFirstFrame()"],
+    ...["wave-a.png", "wave-b.png", "ocean.glsl", "WAVES", "GLINT_STRENGTH"],
+    ...["static", "FADE_IN", "waterTime", "noise.png"],
+  ])
+    assert.ok(ocean.includes(topic), topic);
+  assert.doesNotMatch(ocean, /[áéíóöőúüű]/i);
+  assert.ok(read("README.md").includes("(docs/ocean.md)"));
+  assert.ok(read("docs/architecture.md").includes("src/earth/ocean.ts"));
+  assert.doesNotMatch(
+    read("docs/earth-surface.md"),
+    /moving water is not drawn yet/,
+  );
+});
