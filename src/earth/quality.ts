@@ -34,6 +34,21 @@ const LEVELS: readonly [level: EarthResolution, width: number][] = [
   ["4k", 4096],
 ];
 
+/**
+ * Download size of each level in bytes: land.webp, ocean.webp, surface.png and
+ * lakes.png of the level, and the shared terrain.bin. The sizes come from the
+ * manifest.json of the package named by the version. The manifest is not in Git and
+ * must not be downloaded before the start, so update both values with the version in
+ * earth-assets.lock.json.
+ */
+export const EARTH_SIZES: {
+  version: string;
+  bytes: Record<EarthResolution, number>;
+} = {
+  version: "v1.3.0",
+  bytes: { "1k": 662_042, "2k": 1_519_264, "4k": 4_300_449 },
+};
+
 /** What is known about the device. Browsers do not provide every optional value. */
 export interface GraphicsSignals {
   /** MAX_TEXTURE_SIZE of WebGL, in pixels. */
@@ -63,6 +78,24 @@ export function supportedResolutions(
   return LEVELS.filter(([, width]) => width <= maxTextureSize).map(
     ([level]) => level,
   );
+}
+
+/**
+ * Tells how large a texture a level needs.
+ * Input: a detail level.
+ * Returns the width of its maps in pixels.
+ */
+export function textureWidth(level: EarthResolution): number {
+  return LEVELS.find(([name]) => name === level)![1];
+}
+
+/**
+ * Formats a size for the quality screen.
+ * Input: the size in bytes.
+ * Returns the size with two decimals, for example "1.45 MiB".
+ */
+export function formatSize(bytes: number): string {
+  return `${(bytes / 1024 ** 2).toFixed(2)} MiB`;
 }
 
 /**

@@ -140,8 +140,9 @@ Only the build step gets these variables:
   `checkSource()` does not, so `TRUE` stops the build and nothing is deployed.
 - **Changing the switch does not start a build.** The next push to `main`, or a re-run
   of a `main` run, uses the new value.
-- **No visible effect yet:** the game code does not read the `VITE_EARTH_*` variables
-  until the asset loader exists.
+- **The game reads the source at startup:** only a `remote` build requests the five
+  package files, and it does not start without them. A deployed `local` build requests
+  only `earth.png`. See [Loading screen](loading-screen.md#the-earth-package).
 
 ### One-time administrator setup
 

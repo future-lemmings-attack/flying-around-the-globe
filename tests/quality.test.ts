@@ -139,3 +139,53 @@ test("AC13: the graphics quality document covers the probe and its limits", () =
   );
   assert.ok(read("docs/browser-tests.md").includes("e2e/loading.e2e.ts"));
 });
+
+test("KAN-33 AC2: the sizes are shown in MiB with two decimals", async () => {
+  const { EARTH_SIZES, formatSize } = await quality();
+  assert.deepEqual(EARTH_SIZES.bytes, {
+    "1k": 662_042,
+    "2k": 1_519_264,
+    "4k": 4_300_449,
+  });
+  assert.equal(formatSize(EARTH_SIZES.bytes["1k"]), "0.63 MiB");
+  assert.equal(formatSize(EARTH_SIZES.bytes["2k"]), "1.45 MiB");
+  assert.equal(formatSize(EARTH_SIZES.bytes["4k"]), "4.10 MiB");
+});
+
+test("KAN-33 AC3, AC9: every level knows the width of its maps", async () => {
+  const { textureWidth } = await quality();
+  assert.equal(textureWidth("1k"), 1024);
+  assert.equal(textureWidth("2k"), 2048);
+  assert.equal(textureWidth("4k"), 4096);
+});
+
+test("KAN-33 AC11: the sizes belong to the locked package version", async () => {
+  const { EARTH_SIZES } = await quality();
+  const lock = JSON.parse(
+    readFileSync(new URL("../earth-assets.lock.json", import.meta.url), "utf8"),
+  ) as { version: string };
+  assert.equal(
+    EARTH_SIZES.version,
+    lock.version,
+    "Update EARTH_SIZES in src/earth/quality.ts from the new manifest.",
+  );
+});
+
+test("KAN-33 AC12: the documents cover the sizes and the control guides", () => {
+  const read = (path: string) =>
+    readFileSync(new URL(`../docs/${path}`, import.meta.url), "utf8");
+  for (const [path, topics] of [
+    ["graphics-quality.md", ["EARTH_SIZES", "0.63", "1.45", "4.10", "4096"]],
+    ["controls.md", ["index.html", "data-scheme", "coming soon", "KAN-43"]],
+    ["architecture.md", ["control guide"]],
+    ["browser-tests.md", ["control guide"]],
+    ["earth-assets.md", ["EARTH_SIZES"]],
+  ] as const) {
+    const text = read(path);
+    for (const topic of topics)
+      assert.ok(text.includes(topic), `${path}: ${topic}`);
+    const prose = text.replace(/```[\s\S]*?```|`[^`]*`/g, "");
+    assert.doesNotMatch(prose, /[áéíóöőúüű]/i, path);
+  }
+  assert.doesNotMatch(read("controls.md"), /no visible effect yet/);
+});

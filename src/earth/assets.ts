@@ -7,6 +7,13 @@ import { version } from "../../earth-assets.lock.json";
 /** Number of height samples in terrain.bin: 513 columns and 257 rows. */
 const TERRAIN_SAMPLES = 513 * 257;
 
+/** Longest time without new data of a file, in seconds. A slow download may go on. */
+export const STALL_LIMIT = 20;
+
+/** Waiting time after a 429 without a usable Retry-After header, and the longest one. */
+const DEFAULT_WAIT = 30;
+const LONGEST_WAIT = 300;
+
 /** The detail level of the four maps. */
 export type EarthResolution = "1k" | "2k" | "4k";
 
@@ -39,24 +46,74 @@ export interface EarthLoaderSettings {
 /** A prepared file: a texture, or the height samples of the terrain. */
 type Layer = Texture | Uint16Array;
 
-/** A file of the package and the colour space of its texture. */
-type LayerFile = [file: string, colorSpace: ColorSpace];
+/**
+ * A file, the colour space of its texture, and whether the browser applies the colour
+ * profile of the file. The maps of the package need their original values.
+ */
+type LayerFile = [
+  file: string,
+  colorSpace: ColorSpace,
+  conversion?: ColorSpaceConversion,
+];
 
 /** Tells which file could not be loaded, and the HTTP status if there was one. */
 export class EarthAssetError extends Error {
   readonly file: string;
   readonly status: number | undefined;
+  /** True if the download stopped because no data arrived for STALL_LIMIT seconds. */
+  readonly timedOut: boolean;
+  /** Seconds to wait before the next attempt; only after a 429. */
+  readonly retryAfter: number | undefined;
 
   /**
    * Input: the path inside the package, the HTTP status or undefined if no
-   * response arrived, and the original error.
+   * response arrived, the original error, and the optional details above.
    */
-  constructor(file: string, status: number | undefined, cause: unknown) {
+  constructor(
+    file: string,
+    status: number | undefined,
+    cause: unknown,
+    details: { timedOut?: boolean; retryAfter?: number } = {},
+  ) {
     const answer = status === undefined ? "" : ` (HTTP ${status})`;
     super(`Cannot load ${file}${answer}: ${cause}`, { cause });
     this.name = "EarthAssetError";
     this.file = file;
     this.status = status;
+    this.timedOut = details.timedOut ?? false;
+    this.retryAfter = details.retryAfter;
+  }
+}
+
+/**
+ * Reads how long the server asks to wait.
+ * Input: the Retry-After header, in seconds or as an HTTP date, or null.
+ * Returns whole seconds between 1 and LONGEST_WAIT; DEFAULT_WAIT if it is unusable.
+ */
+function waitingTime(header: string | null): number {
+  const text = header?.trim() ?? "";
+  let seconds = NaN;
+  if (/^\d+$/.test(text)) seconds = Number(text);
+  // Date.parse() alone would also accept texts such as "-5".
+  else if (text.endsWith("GMT"))
+    seconds = Math.ceil((Date.parse(text) - Date.now()) / 1000);
+  if (Number.isNaN(seconds)) return DEFAULT_WAIT;
+  return Math.min(Math.max(seconds, 1), LONGEST_WAIT);
+}
+
+/**
+ * Reads the body of a response part by part, so that a stalled download is noticed.
+ * Input: the response and the function to call when a part arrives.
+ * Returns the whole body.
+ */
+async function readBody(response: Response, onData: () => void): Promise<Blob> {
+  const parts: BlobPart[] = [];
+  const reader = response.body?.getReader();
+  for (;;) {
+    const part = await reader?.read();
+    if (!part || part.done) return new Blob(parts);
+    onData();
+    parts.push(part.value);
   }
 }
 
@@ -104,16 +161,17 @@ function decodeTerrain(data: ArrayBuffer): Uint16Array {
 
 /**
  * Decodes a map.
- * Input: the image file and the colour space of its texture.
+ * Input: the image file, the colour space of its texture, and the use of its profile.
  * Returns a texture that owns the decoded bitmap.
  */
 async function decodeTexture(
   image: Blob,
   colorSpace: ColorSpace,
+  conversion: ColorSpaceConversion = "none",
 ): Promise<Texture> {
   const bitmap = await createImageBitmap(image, {
-    // The masks and waves store data, so the browser must not change the values.
-    colorSpaceConversion: "none",
+    // The masks and waves store data, so the browser must not change their values.
+    colorSpaceConversion: conversion,
     premultiplyAlpha: "none",
     // Three.js ignores Texture.flipY for bitmaps. North must be at v = 1.
     imageOrientation: "flipY",
@@ -166,10 +224,25 @@ async function loadFiles(
   };
 
   /** Loads one file; stops the whole operation if it fails. */
-  const loadFile = async ([file, colorSpace]: LayerFile) => {
+  const loadFile = async ([file, colorSpace, conversion]: LayerFile) => {
     let status: number | undefined;
+    let retryAfter: number | undefined;
     let layer: Layer;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    /** Starts the time limit again; its end stops the whole operation. */
+    const expectData = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const cause = `no data for ${STALL_LIMIT} seconds`;
+        operation.abort(
+          new EarthAssetError(file, status, cause, { timedOut: true }),
+        );
+      }, STALL_LIMIT * 1000);
+    };
+    // A stopped operation needs no time limit.
+    operation.signal.addEventListener("abort", () => clearTimeout(timer));
     try {
+      expectData();
       const response = await fetch(folder + file, {
         // Neither a wrong address nor a redirect may lead to another server.
         mode: "same-origin",
@@ -177,14 +250,20 @@ async function loadFiles(
         signal: operation.signal,
       });
       status = response.status;
+      if (status === 429)
+        retryAfter = waitingTime(response.headers.get("Retry-After"));
       if (!response.ok) throw new Error("the server refused the request");
+      expectData();
+      const body = await readBody(response, expectData);
+      // The decoding has no time limit.
+      clearTimeout(timer);
       layer =
         file === "terrain.bin"
-          ? decodeTerrain(await response.arrayBuffer())
-          : await decodeTexture(await response.blob(), colorSpace);
+          ? decodeTerrain(await body.arrayBuffer())
+          : await decodeTexture(body, colorSpace, conversion);
     } catch (cause) {
       // After the first failure this has no effect: the first reason is kept.
-      operation.abort(new EarthAssetError(file, status, cause));
+      operation.abort(new EarthAssetError(file, status, cause, { retryAfter }));
       return;
     }
     // Decoding cannot be cancelled, so a late result is freed here.
@@ -214,6 +293,7 @@ async function loadFiles(
  */
 export function createEarthLoader(settings: EarthLoaderSettings = {}) {
   const folder = resolveFolder(settings);
+  const appBase = settings.appBase ?? import.meta.env.BASE_URL;
   let firstFrame = false;
 
   return {
@@ -239,6 +319,21 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
         Uint16Array,
       ];
       return { land, ocean, surface, lakes, terrain, dispose };
+    },
+
+    /**
+     * Loads earth.png, the picture of the globe until the maps are drawn (KAN-37). It
+     * is part of the application, not of the package, but fails in the same way.
+     * Input: the progress callback and the cancel signal.
+     * Returns the texture, whose first row is the south, and dispose().
+     */
+    async loadPicture(options: EarthLoadOptions = {}) {
+      const { layers, dispose } = await loadFiles(
+        appBase,
+        [["earth.png", SRGBColorSpace, "default"]],
+        options,
+      );
+      return { picture: layers[0] as Texture, dispose };
     },
 
     /** Allows loadWater(). Call it after the first playable frame is drawn. */
