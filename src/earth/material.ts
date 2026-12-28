@@ -10,9 +10,10 @@ import {
   type Texture,
 } from "three";
 import { SHADOW_CONFIG } from "../shadows.ts";
-import { WAVES } from "./ocean.ts";
+import { FOAM_SIZE, WAVES } from "./ocean.ts";
 import earthShader from "./shaders/earth.frag.glsl?raw";
 import vertexShader from "./shaders/earth.vert.glsl?raw";
+import foamShader from "./shaders/foam.glsl?raw";
 import oceanShader from "./shaders/ocean.glsl?raw";
 
 /** Colour of every lake, in sRGB. The maps contain no usable colour for them. */
@@ -36,6 +37,15 @@ export const GLINT_STRENGTH = 0.22;
 /** Size of the glint: a larger number gives a smaller spot. */
 export const GLINT_SHARPNESS = 140;
 
+/** Brightness of the glint of the lakes, in linear light; much less than on the ocean. */
+export const LAKE_GLINT_STRENGTH = 0.12;
+
+/** Size of the glint of the lakes. It is wide, so that a small lake catches it too. */
+export const LAKE_GLINT_SHARPNESS = 90;
+
+/** Opacity of the densest foam. */
+export const FOAM_STRENGTH = 0.7;
+
 /** Returns a normal map of flat water, used until the real ones arrive. */
 function createFlatWater(): Texture {
   const texture = new DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
@@ -49,7 +59,10 @@ export interface EarthMaps {
   land: Texture;
   /** Daytime colours of the ocean, sRGB. */
   ocean: Texture;
-  /** Data, not colour: the red channel is the share of the land. */
+  /**
+   * Data, not colour: the red channel is the share of the land, the green one the distance
+   * from the shore on the ocean.
+   */
   surface: Texture;
   /** Data, not colour: the share of the lakes. */
   lakes: Texture;
@@ -60,8 +73,8 @@ export interface EarthMaps {
  * itself, from the side opposite to the shadows, in the same way everywhere on the Earth.
  * Input: the maps, whose wrapping and anisotropy are changed, so they must not have been
  * drawn yet; and the anisotropy, at most what the renderer supports.
- * Returns the material. It does not own the maps. Its water is static until createOcean()
- * of ocean.ts moves it.
+ * Returns the material. It does not own the maps. Its water is static and has no foam until
+ * createOcean() of ocean.ts starts them.
  */
 export function createEarthMaterial(
   { land, ocean, surface, lakes }: EarthMaps,
@@ -77,7 +90,7 @@ export function createEarthMaterial(
   const flatWater = createFlatWater();
   return new ShaderMaterial({
     vertexShader,
-    fragmentShader: oceanShader + earthShader,
+    fragmentShader: oceanShader + foamShader + earthShader,
     uniforms: {
       landMap: { value: land },
       oceanMap: { value: ocean },
@@ -102,6 +115,14 @@ export function createEarthMaterial(
       rippleStrength: { value: RIPPLE_STRENGTH },
       glintStrength: { value: GLINT_STRENGTH },
       glintSharpness: { value: GLINT_SHARPNESS },
+      lakeGlintStrength: { value: LAKE_GLINT_STRENGTH },
+      lakeGlintSharpness: { value: LAKE_GLINT_SHARPNESS },
+      // Changed by createOcean() too; no noise is read at strength 0.
+      noiseMap: { value: flatWater },
+      foamOffset: { value: new Vector2() },
+      foamStrength: { value: 0 },
+      foamOpacity: { value: FOAM_STRENGTH },
+      foamScale: { value: 1 / FOAM_SIZE },
     },
   });
 }

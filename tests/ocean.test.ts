@@ -88,3 +88,41 @@ test("AC5: the waves appear gradually in two seconds", () => {
   ocean.update(5);
   assert.equal(strength(), 1);
 });
+
+// --- KAN-41: the foam ---
+
+test("KAN-41 AC3: the foam appears gradually in two seconds and moves", () => {
+  const material = newMaterial();
+  const ocean = createOcean(material);
+  const noise = new Texture();
+  ocean.update(5);
+  assert.equal(ocean.foamTime, 0);
+  assert.equal(material.uniforms.foamStrength.value, 0);
+  ocean.setNoise(noise);
+  assert.equal(material.uniforms.noiseMap.value, noise);
+  assert.deepEqual(
+    [noise.wrapS, noise.wrapT],
+    [RepeatWrapping, RepeatWrapping],
+  );
+  assert.equal(material.uniforms.foamStrength.value, 0);
+  ocean.update(1);
+  assert.equal(material.uniforms.foamStrength.value, 0.5);
+  const offset = material.uniforms.foamOffset.value as Vector2;
+  assert.ok(offset.length() > 0);
+  ocean.update(1);
+  assert.equal(material.uniforms.foamStrength.value, 1);
+  ocean.update(5000);
+  assert.equal(material.uniforms.foamStrength.value, 1);
+  assert.ok(Math.abs(offset.x) < 1 && Math.abs(offset.y) < 1);
+});
+
+test("KAN-41 AC4: the foam and the waves do not need each other", () => {
+  const foamOnly = createOcean(newMaterial());
+  foamOnly.setNoise(new Texture());
+  foamOnly.update(1);
+  assert.deepEqual([foamOnly.time, foamOnly.foamTime], [0, 1]);
+  const wavesOnly = createOcean(newMaterial());
+  wavesOnly.setWaves(newWaves());
+  wavesOnly.update(1);
+  assert.deepEqual([wavesOnly.time, wavesOnly.foamTime], [1, 0]);
+});

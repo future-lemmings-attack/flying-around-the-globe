@@ -142,3 +142,14 @@ test("KAN-40 AC8: the moving water is documented", () => {
     /moving water is not drawn yet/,
   );
 });
+
+test("KAN-41 AC7: the foam and the glint of the lakes are documented", () => {
+  const ocean = read("docs/ocean.md");
+  for (const topic of [
+    ...["foam.glsl", "setNoise()", "loadNoise()", "foamTime", "green channel"],
+    ...["FOAM_STRENGTH", "FOAM_SIZE", "LAKE_GLINT_STRENGTH"],
+  ])
+    assert.ok(ocean.includes(topic), topic);
+  assert.doesNotMatch(ocean, /is not downloaded/);
+  assert.doesNotMatch(read("docs/earth-assets.md"), /is not requested yet/);
+});

@@ -336,7 +336,7 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
       return { picture: layers[0] as Texture, dispose };
     },
 
-    /** Allows loadWater(). Call it after the first playable frame is drawn. */
+    /** Allows loadWater() and loadNoise(). Call it after the first playable frame is drawn. */
     markFirstFrame() {
       firstFrame = true;
     },
@@ -361,6 +361,24 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
       );
       const [waveA, waveB] = layers as [Texture, Texture];
       return { waveA, waveB, dispose };
+    },
+
+    /**
+     * Loads the optional noise of the foam. It is separate from loadWater(), so a failure
+     * of one does not stop the other.
+     * Input: the progress callback and the cancel signal.
+     * Returns the texture and dispose(); rejects without a request if markFirstFrame()
+     * was not called yet.
+     */
+    async loadNoise(options: EarthLoadOptions = {}) {
+      if (!firstFrame)
+        throw new Error("The noise must wait for the first frame.");
+      const { layers, dispose } = await loadFiles(
+        folder,
+        [["noise.png", NoColorSpace]],
+        options,
+      );
+      return { noise: layers[0] as Texture, dispose };
     },
   };
 }

@@ -209,9 +209,9 @@ load has no effect.
 ### Water layers
 
 `loadWater(options)` loads `wave-a.png` and `wave-b.png` as `waveA` and `waveB`, both or
-neither, for the [ocean](ocean.md). `noise.png` is not requested yet. The call rejects
-without a request until `markFirstFrame()` is called, which the game does after its first
-playable frame. If it fails, the layers of `load()` stay usable.
+neither, for the [ocean](ocean.md). `loadNoise(options)` loads `noise.png` as `noise`
+for the foam. It is separate, so neither failure stops the other. Both reject without a request
+until `markFirstFrame()` is called, which the game does after its first playable frame. If they fail, the layers of `load()` stay usable.
 
 ### Before you change the loader
 
