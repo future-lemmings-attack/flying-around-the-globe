@@ -322,8 +322,8 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
     },
 
     /**
-     * Loads earth.png, the picture of the globe until the maps are drawn (KAN-37). It
-     * is part of the application, not of the package, but fails in the same way.
+     * Loads earth.png, the globe of the builds without the Earth package. It is part of
+     * the application, not of the package, but fails in the same way.
      * Input: the progress callback and the cancel signal.
      * Returns the texture, whose first row is the south, and dispose().
      */

@@ -7,8 +7,9 @@ finds these problems by comparing the copy with a version lock that is in Git.
 
 The dev server and the local preview serve the same copy at `/earth/<version>/`, so
 the Earth can be tried without a network connection. On the dev server the game loads
-five of these files at startup and does not start without them, although the globe is
-still drawn from `earth.png`. See [Loading screen](loading-screen.md#the-earth-package).
+five of these files at startup and does not start without them, because the globe is drawn
+from them. See [Earth surface](earth-surface.md) and
+[Loading screen](loading-screen.md#the-earth-package).
 
 The check and the server only read local files. Neither downloads the package. CI
 checks only the lock, because the package is not available there.
@@ -184,8 +185,7 @@ afterwards, so a retry is simply another `load()` call on the same loader. Reque
 
 `loadPicture(options)` loads `earth.png` from the application folder with the same rules.
 It returns `picture`, a texture whose first row is the south, and `dispose()`. It applies
-the colour profile of the file, unlike the maps. It can go when the globe is drawn from the
-maps (KAN-37).
+the colour profile of the file, unlike the maps. Only the builds without the package use it.
 
 ### Errors and cancelling
 
@@ -275,7 +275,8 @@ The check never updates the lock. Change it by hand:
    of the `bytes` of its four maps and `terrain.bin` in the new `manifest.json`. Then
    update the expected values in `tests/quality.test.ts` and `e2e/loading.e2e.ts`, and the
    table in [Graphics quality](graphics-quality.md#data-sizes).
-8. Run `npm run check:earth` and
+8. Replace the [test masks](earth-surface.md#the-test-masks).
+9. Run `npm run check:earth` and
    `npx vitest run tests/earth-assets.test.ts tests/earth-server.test.ts tests/quality.test.ts`.
 
 ## Before you change the code
