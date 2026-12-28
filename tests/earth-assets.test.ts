@@ -573,13 +573,13 @@ test("KAN-31 AC3: colours are sRGB, data layers are decoded unchanged", async ()
   loader.markFirstFrame();
   const loadingWater = loader.loadWater();
   browser.respondAll();
-  const { waveA, waveB, noise } = await loadingWater;
+  const { waveA, waveB } = await loadingWater;
 
   for (const texture of [land, ocean])
     assert.equal(texture.colorSpace, SRGBColorSpace);
-  for (const texture of [surface, lakes, waveA, waveB, noise])
+  for (const texture of [surface, lakes, waveA, waveB])
     assert.equal(texture.colorSpace, NoColorSpace);
-  assert.equal(browser.bitmaps.length, 7);
+  assert.equal(browser.bitmaps.length, 6);
   for (const { file, options } of browser.bitmaps) {
     assert.equal(options.colorSpaceConversion, "none", file);
     assert.equal(options.premultiplyAlpha, "none", file);
@@ -754,7 +754,8 @@ test("KAN-31 AC8: the water layers wait for the first playable frame", async () 
   const water = loader.loadWater();
   assert.deepEqual(
     browser.requests.slice(5).map(({ url }) => url),
-    ["wave-a.png", "wave-b.png", "noise.png"].map((file) => prefix + file),
+    // noise.png is not used yet, so it is not downloaded (KAN-40).
+    ["wave-a.png", "wave-b.png"].map((file) => prefix + file),
   );
   browser.respondAll();
   await water;
@@ -776,7 +777,7 @@ test("KAN-31 AC9: optional layers, the manifest and licences are not requested",
   browser.respondAll();
   await water;
   await settle();
-  assert.equal(browser.requests.length, 8);
+  assert.equal(browser.requests.length, 7);
   for (const { file } of browser.requests)
     assert.doesNotMatch(file, /manifest|LICENSE|ATTRIB|rivers|cities|night/);
 });

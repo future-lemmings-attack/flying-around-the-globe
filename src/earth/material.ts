@@ -2,6 +2,7 @@
 // to the shaders. The mixing is described in docs/earth-surface.md.
 import {
   Color,
+  DataTexture,
   MathUtils,
   RepeatWrapping,
   ShaderMaterial,
@@ -9,8 +10,10 @@ import {
   type Texture,
 } from "three";
 import { SHADOW_CONFIG } from "../shadows.ts";
-import fragmentShader from "./shaders/earth.frag.glsl?raw";
+import { WAVES } from "./ocean.ts";
+import earthShader from "./shaders/earth.frag.glsl?raw";
 import vertexShader from "./shaders/earth.vert.glsl?raw";
+import oceanShader from "./shaders/ocean.glsl?raw";
 
 /** Colour of every lake, in sRGB. The maps contain no usable colour for them. */
 export const LAKE_COLOR = 0x2f7fb5;
@@ -20,6 +23,25 @@ export const LAKE_COLOR = 0x2f7fb5;
  * about 3 the steepest slopes of the Himalaya are black.
  */
 export const RELIEF_STRENGTH = 1.8;
+
+/** Steepness of the waves; 1 keeps the slopes of the textures, which is a rough sea. */
+export const WAVE_STEEPNESS = 0.2;
+
+/** How strongly the waves lighten and darken the ocean; 0 leaves only the glint. */
+export const RIPPLE_STRENGTH = 3;
+
+/** Brightness of the glint where the water mirrors the light, in linear light. */
+export const GLINT_STRENGTH = 0.22;
+
+/** Size of the glint: a larger number gives a smaller spot. */
+export const GLINT_SHARPNESS = 140;
+
+/** Returns a normal map of flat water, used until the real ones arrive. */
+function createFlatWater(): Texture {
+  const texture = new DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+  texture.needsUpdate = true;
+  return texture;
+}
 
 /** The four maps of one detail level, as the loader returns them. */
 export interface EarthMaps {
@@ -38,7 +60,8 @@ export interface EarthMaps {
  * itself, from the side opposite to the shadows, in the same way everywhere on the Earth.
  * Input: the maps, whose wrapping and anisotropy are changed, so they must not have been
  * drawn yet; and the anisotropy, at most what the renderer supports.
- * Returns the material. It does not own the maps.
+ * Returns the material. It does not own the maps. Its water is static until createOcean()
+ * of ocean.ts moves it.
  */
 export function createEarthMaterial(
   { land, ocean, surface, lakes }: EarthMaps,
@@ -50,9 +73,11 @@ export function createEarthMaterial(
     map.anisotropy = anisotropy;
   }
   const azimuth = MathUtils.degToRad(SHADOW_CONFIG.azimuthDegrees);
+  const zenith = MathUtils.degToRad(SHADOW_CONFIG.zenithDegrees);
+  const flatWater = createFlatWater();
   return new ShaderMaterial({
     vertexShader,
-    fragmentShader,
+    fragmentShader: oceanShader + earthShader,
     uniforms: {
       landMap: { value: land },
       oceanMap: { value: ocean },
@@ -65,6 +90,18 @@ export function createEarthMaterial(
         value: new Vector2(Math.cos(azimuth), Math.sin(azimuth)),
       },
       reliefStrength: { value: RELIEF_STRENGTH },
+      // Changed by createOcean(); the shader reads no wave texture at strength 0.
+      waveMapA: { value: flatWater },
+      waveMapB: { value: flatWater },
+      waveOffsetA: { value: new Vector2() },
+      waveOffsetB: { value: new Vector2() },
+      waveStrength: { value: 0 },
+      waveScale: { value: new Vector2(1 / WAVES.a.size, 1 / WAVES.b.size) },
+      lightAngle: { value: new Vector2(Math.sin(zenith), Math.cos(zenith)) },
+      waveSteepness: { value: WAVE_STEEPNESS },
+      rippleStrength: { value: RIPPLE_STRENGTH },
+      glintStrength: { value: GLINT_STRENGTH },
+      glintSharpness: { value: GLINT_SHARPNESS },
     },
   });
 }

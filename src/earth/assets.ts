@@ -342,10 +342,10 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
     },
 
     /**
-     * Loads the optional wave and noise textures. A failure does not affect the
+     * Loads the two optional wave textures. A failure does not affect the
      * layers of load().
      * Input: the progress callback and the cancel signal.
-     * Returns three textures and dispose(); rejects without a request if
+     * Returns two textures and dispose(); rejects without a request if
      * markFirstFrame() was not called yet.
      */
     async loadWater(options: EarthLoadOptions = {}) {
@@ -356,12 +356,11 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
         [
           ["wave-a.png", NoColorSpace],
           ["wave-b.png", NoColorSpace],
-          ["noise.png", NoColorSpace],
         ],
         options,
       );
-      const [waveA, waveB, noise] = layers as [Texture, Texture, Texture];
-      return { waveA, waveB, noise, dispose };
+      const [waveA, waveB] = layers as [Texture, Texture];
+      return { waveA, waveB, dispose };
     },
   };
 }
