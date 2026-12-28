@@ -35,7 +35,7 @@ On every frame, after the plane has moved, the animation loop calls:
 
 1. `dissipateClouds(clouds, flight.position, DISSIPATE_ANGLE, flight.heading)`;
 2. `cloudSystem.update(time / 1000, delta, flight.position)`, with the times in
-   seconds. The camera stays above the plane, so `flight.position` is the middle of
+   seconds. The camera looks at the plane, so `flight.position` is the middle of
    the screen.
 
 A cloud that is hit therefore starts moving in the same frame.
@@ -74,20 +74,23 @@ the initial layout is the same on every page load. Adding or removing a
 ## The region around the camera
 
 All distances are angles at the centre of the globe, measured from the middle of
-the screen. The corner of a 16:9 screen is at about 0.485 rad. A wider screen does not
-see further, because `verticalFov()` limits the view, see [scale.md](scale.md). A group
-reaches about 0.16 rad beyond its centre with its shadows, so it is still off screen when it enters.
+the screen. The camera is tilted, so it sees farther ahead than behind: the lower corners of a 16:9
+screen are at about 0.36 rad, and at the top the view reaches the horizon in the corners, see
+[scale.md](scale.md). Clouds up to the horizon would need about three times as many meshes. Instead
+they fade out before the edge of the region.
 
 | Constant       | Value         | Meaning                                                 |
 | -------------- | ------------- | ------------------------------------------------------- |
+| `REGION_FADE`  | 0.42–0.6 rad  | where the clouds and their shadows fade out             |
 | `REGION_ENTRY` | 0.67–0.73 rad | where replacement and recycled group centres are placed |
 | `REGION_EXIT`  | 0.79 rad      | beyond this, a group leaves the region                  |
 
 `recycleGroups()` moves each group that left the region, with its remaining clouds,
-to the opposite side, which is ahead of the plane in flight. Both edges are off
-screen, so nobody sees a group jump. If you change the camera height or field of
-view, keep `REGION_ENTRY` outside the corner of the screen. Empty groups that leave
-the region are deleted.
+to the opposite side, which is ahead of the plane in flight. A cloud is transparent from 0.6 rad, and a group entering at
+0.67 rad or more is nearly all beyond that, so nobody sees it jump. The fade is written only into the
+`uOpacity` uniform, from where the shadow copies it; `cloud.opacity` stays the state of the cloud
+itself. If you change the camera or the spread of the groups, keep the end of `REGION_FADE` below
+`REGION_ENTRY` by the reach of the clouds in a group. Empty groups that leave the region are deleted.
 
 ## Drift
 
@@ -120,8 +123,8 @@ While drifting, the velocity is kept tangent to the globe and decays by
 
 Every removed cloud increases a counter. When it reaches
 `CLOUD_RESPAWN_THRESHOLD` (23, the average group size), 23 is subtracted and one
-new group of 18 to 28 clouds is created in the `REGION_ENTRY` band, outside the
-screen for the camera and aspect ratios described above. The number of visible
+new group of 18 to 28 clouds is created in the `REGION_ENTRY` band, where the
+clouds are transparent. The number of visible
 clouds therefore stays roughly constant.
 
 - The new group fades in over 4 s (`APPEAR_SECONDS`).

@@ -21,8 +21,13 @@ const APPEAR_SECONDS = 4;
 // szélesedik (camera.ts). Egy csoport a felhőivel és az árnyékaival kb. 0,16 radiánt nyúlik ki.
 /** Ennél messzebb kerülve egy csoport a terület túloldalára kerül át. */
 const REGION_EXIT = 0.79;
-/** Ebben a sávban, a képernyőn kívül lépnek be az áthelyezett csoportok. */
+/** Ebben a sávban, ahol a felhők már átlátszók, lépnek be az áthelyezett csoportok. */
 const REGION_ENTRY = { min: 0.67, max: 0.73 };
+/**
+ * The clouds fade out in this band (rad). The tilted camera sees farther ahead than the
+ * region, so without it whole groups would appear and disappear on the screen.
+ */
+const REGION_FADE = { min: 0.42, max: 0.6 };
 
 const vertexShader = `
   varying vec2 vUv;
@@ -485,7 +490,15 @@ export function createClouds(
           }
         }
 
-        material.uniforms.uOpacity.value = cloud.opacity;
+        // Only the drawn opacity fades at the edge; the shadow copies it from here.
+        material.uniforms.uOpacity.value =
+          cloud.opacity *
+          (1 -
+            THREE.MathUtils.smoothstep(
+              cloud.position.angleTo(view),
+              REGION_FADE.min,
+              REGION_FADE.max,
+            ));
       });
     },
   };

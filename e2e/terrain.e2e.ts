@@ -381,7 +381,8 @@ test("KAN-39 AC5: the plane follows a mountain in the middle of the picture", as
       async () => {
         now = (await state(page))!;
         expect(now.planeAltitude - now.surfaceHeight).toBeGreaterThan(0.35);
-        expect(Math.abs(now.cameraAltitude - 4.8)).toBeLessThan(0.02);
+        // The camera keeps its own height, see KAN-56 AC6 in scale.e2e.ts.
+        expect(Math.abs(now.cameraAltitude - 4.51)).toBeLessThan(0.1);
         expect(now.planeOffset).toBeLessThan(1e-6);
         return now.planeAltitude;
       },

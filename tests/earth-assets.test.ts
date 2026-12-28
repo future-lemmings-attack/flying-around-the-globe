@@ -808,6 +808,30 @@ test("KAN-31 AC9: optional layers, the manifest and licences are not requested",
     assert.doesNotMatch(file, /manifest|LICENSE|ATTRIB|rivers|cities|night/);
 });
 
+test("KAN-56 AC1, AC7: the city list is one separate, checked request", async () => {
+  const { createEarthLoader, EarthAssetError } = await loaderModule();
+  const browser = fakeBrowser();
+  const loader = createEarthLoader({ source: "local" });
+  const city = { id: "1", name: "Budapest", country: "HU", lat: 47.5, lon: 19 };
+  const answer = async (status: number, body: string) => {
+    const loading = loader.loadCities();
+    assert.equal(browser.requests.at(-1)!.url, `${prefix}cities/cities.json`);
+    browser.requests.at(-1)!.respond(status, body);
+    return loading;
+  };
+  assert.deepEqual(await answer(200, JSON.stringify([city])), [city]);
+  for (const [status, body] of [
+    [404, "missing"],
+    [200, "<!doctype html>"],
+    [200, JSON.stringify([{ ...city, lat: 100 }])],
+  ] as const) {
+    const error = await rejection(answer(status, body));
+    assert.ok(error instanceof EarthAssetError);
+    assert.equal(error.file, "cities/cities.json");
+  }
+  assert.equal(browser.requests.length, 4);
+});
+
 test("KAN-31 AC10: only a same-origin path is accepted as the base address", async () => {
   const { createEarthLoader } = await loaderModule();
   const browser = fakeBrowser();

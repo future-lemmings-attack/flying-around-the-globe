@@ -210,10 +210,10 @@ canvas {
 }
 /* Minőség módosítása (KAN-34): a jobb felső sarokban kis kijelzőn sem takarja a
    sebességmérőt és az iránytűt. */
-#change-quality {
+#change-quality,
+#destination-open {
   position: fixed;
   top: 1rem;
-  right: 1rem;
   padding: 0.7rem 1rem;
   border: 1px solid white;
   border-radius: 0.5rem;
@@ -224,10 +224,15 @@ canvas {
     sans-serif;
   cursor: pointer;
 }
-#change-quality[hidden] {
+#change-quality {
+  right: 1rem;
+}
+#change-quality[hidden],
+#destination-open[hidden] {
   display: none;
 }
-#change-quality:focus-visible {
+#change-quality:focus-visible,
+#destination-open:focus-visible {
   outline: 3px solid white;
   outline-offset: 3px;
 }
@@ -391,4 +396,177 @@ canvas {
 /* Látható gomboknál az iránytű föléjük kerül, a mérete nem változik. */
 #hud:has(#action-buttons:not([hidden])) #compass {
   bottom: calc(5.5vmin + 3 * (var(--button-size) + var(--button-gap)));
+}
+/* Célváros (KAN-56): a gomb a bal felső sarokban. */
+#destination-open {
+  left: 1rem;
+}
+/* Nyíl a célvároshoz és a megérkezés üzenete: felül középen, a két felső gomb között. */
+#guide,
+#arrival {
+  position: fixed;
+  top: 0.5rem;
+  left: 50%;
+  /* Enélkül a left miatt az ablak felénél nem lehetne szélesebb. */
+  width: max-content;
+  max-width: min(26rem, 100vw - 24rem);
+  margin: 0;
+  transform: translateX(-50%);
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 70%);
+  color: white;
+  font:
+    600 16px system-ui,
+    sans-serif;
+  pointer-events: none;
+  user-select: none;
+}
+#guide {
+  display: grid;
+  /* A nyíl a szélső oszlopok miatt pontosan középen áll, a törlőgomb mellette. */
+  grid-template-columns: 1fr 44px 1fr;
+  padding-bottom: 0.4rem;
+}
+#guide[hidden],
+#arrival:empty {
+  display: none;
+}
+#guide-arrow {
+  grid-column: 2;
+  width: 44px;
+  height: 44px;
+}
+#guide-arrow path {
+  fill: #ff4d5e;
+  stroke: white;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+#guide-remove {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#guide-remove:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -3px;
+}
+#guide p {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: 0.35em;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0.75rem;
+  white-space: nowrap;
+}
+/* A hosszú név vége kimarad, a távolság mindig látszik. */
+#guide-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#guide-distance {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+#guide-distance::before {
+  content: "· ";
+}
+#arrival {
+  padding: 0.7rem 1rem;
+  text-align: center;
+}
+/* Keskeny, álló ablakban a gombok alá kerül. */
+@media (max-width: 600px) and (min-height: 480px) {
+  #guide,
+  #arrival {
+    top: 4.5rem;
+    max-width: calc(100vw - 2rem);
+  }
+}
+/* A panel a gomb alatt nyílik, és csak a lista görgethető. */
+#destination {
+  position: fixed;
+  top: 4.5rem;
+  left: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(20rem, 100vw - 2rem);
+  max-height: calc(100dvh - 5.5rem);
+  padding: 0.75rem;
+  border: 1px solid white;
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 92%);
+  color: white;
+  font:
+    16px system-ui,
+    sans-serif;
+}
+#destination[hidden] {
+  display: none;
+}
+#destination input,
+#destination button {
+  padding: 0.6rem;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: white;
+  /* Legalább 16 képpontos betűnél a telefon nem nagyít rá a mezőre. */
+  font: inherit;
+}
+#destination button {
+  cursor: pointer;
+}
+#destination :focus-visible {
+  outline: 3px solid white;
+  outline-offset: -1px;
+}
+#destination-status {
+  margin: 0;
+}
+#destination-status:empty {
+  display: none;
+}
+#destination-list {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+#destination-list button {
+  width: 100%;
+  border-color: transparent;
+  text-align: left;
+}
+#destination-list button:hover,
+#destination-list [aria-current="true"] {
+  background: rgb(255 255 255 / 20%);
+}
+#destination-list [aria-current="true"] {
+  font-weight: 700;
+}
+/* Keskeny kijelzőn a két felső gomb nem fér el egymás mellett. */
+@media (max-width: 480px) {
+  #destination-open {
+    top: 4.5rem;
+  }
+  #guide,
+  #arrival {
+    top: 8rem;
+  }
+  #destination {
+    top: 8rem;
+    max-height: calc(100dvh - 9rem);
+  }
 }

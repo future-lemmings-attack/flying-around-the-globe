@@ -2,6 +2,7 @@
 // game needs, always from the game's own origin and from the version in the lock.
 // Usage, errors and cleanup are described in docs/earth-assets.md.
 import { NoColorSpace, SRGBColorSpace, Texture, type ColorSpace } from "three";
+import { parseCities, type City } from "./cities.ts";
 import { version } from "../../earth-assets.lock.json";
 
 /** Number of height samples in terrain.bin: 513 columns and 257 rows. */
@@ -43,8 +44,11 @@ export interface EarthLoaderSettings {
   appBase?: string;
 }
 
-/** A prepared file: a texture, or the height samples of the terrain. */
-type Layer = Texture | Uint16Array;
+/** A prepared file: a texture, the height samples of the terrain, or the cities. */
+type Layer = Texture | Uint16Array | City[];
+
+/** The path of the optional city list in the package. */
+const CITIES_FILE = "cities/cities.json";
 
 /**
  * A file, the colour space of its texture, and whether the browser applies the colour
@@ -185,7 +189,7 @@ async function decodeTexture(
 
 /**
  * Frees the memory of a layer.
- * Input: the layer; the terrain needs no cleanup.
+ * Input: the layer; the terrain and the cities need no cleanup.
  * Returns nothing.
  */
 function freeLayer(layer: Layer) {
@@ -257,10 +261,11 @@ async function loadFiles(
       const body = await readBody(response, expectData);
       // The decoding has no time limit.
       clearTimeout(timer);
-      layer =
-        file === "terrain.bin"
-          ? decodeTerrain(await body.arrayBuffer())
-          : await decodeTexture(body, colorSpace, conversion);
+      if (file === "terrain.bin")
+        layer = decodeTerrain(await body.arrayBuffer());
+      else if (file === CITIES_FILE)
+        layer = parseCities(JSON.parse(await body.text()));
+      else layer = await decodeTexture(body, colorSpace, conversion);
     } catch (cause) {
       // After the first failure this has no effect: the first reason is kept.
       operation.abort(new EarthAssetError(file, status, cause, { retryAfter }));
@@ -334,6 +339,21 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
         options,
       );
       return { picture: layers[0] as Texture, dispose };
+    },
+
+    /**
+     * Loads the optional list of the cities. Call it only when the player needs it; call
+     * it again to retry.
+     * Input: the progress callback and the cancel signal.
+     * Returns the checked cities. A wrong list is refused like a missing one.
+     */
+    async loadCities(options: EarthLoadOptions = {}) {
+      const { layers } = await loadFiles(
+        folder,
+        [[CITIES_FILE, NoColorSpace]],
+        options,
+      );
+      return layers[0] as City[];
     },
 
     /** Allows loadWater() and loadNoise(). Call it after the first playable frame is drawn. */

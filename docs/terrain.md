@@ -79,14 +79,14 @@ plane `FLIGHT_ALTITUDE` (0.52) above this average.
 - **The trail and the smoke** start at the plane and keep their world coordinates. Each point of
   the trail therefore stays above the terrain of its own place. Do not move old points with the
   height of the plane, or the trail would sink into the mountain behind it.
-- **The camera** keeps 4.8 units from the sphere and looks at the plane, so the plane stays in the
+- **The camera** keeps about 4.5 units from the sphere and looks at the plane, so the plane stays in the
   middle. Above high mountains it looks up to 6% larger.
 - **The clouds** keep their height, so above mountains the plane is higher than the clouds. It
   still pushes them away, because only the angle counts there.
 
 ## Shading
 
-The camera looks straight down, so the shape alone would hardly be visible. The fragment
+The camera is tilted by only 25°, so the shape alone would hardly be visible. The fragment
 shader makes the slopes lighter on one side and darker on the other. The light comes from the
 side opposite to the shadows (`SHADOW_CONFIG`), everywhere on the Earth.
 

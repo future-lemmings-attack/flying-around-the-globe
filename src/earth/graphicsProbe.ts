@@ -10,10 +10,11 @@ import {
   RepeatWrapping,
   Scene,
   Vector2,
+  Vector3,
   type WebGLRenderer,
 } from "three";
-import { verticalFov } from "../camera.ts";
-import { CAMERA_ALTITUDE, RADIUS } from "../scale.ts";
+import { cameraPlace, verticalFov } from "../camera.ts";
+import { FLIGHT_ALTITUDE, RADIUS } from "../scale.ts";
 import {
   PROBE_SAMPLES,
   PROBE_TIME_LIMIT,
@@ -39,8 +40,8 @@ function noiseTexture(): DataTexture {
 }
 
 /**
- * Creates the test scene: a textured globe seen from the camera height and with
- * the field of view of the game, with as many triangles as the globe of the game.
+ * Creates the test scene: a textured globe seen from the place and with
+ * the field of view of the camera of the game, with as many triangles as the globe of the game.
  * Input: width divided by height of the drawing surface.
  * Returns the scene, the camera and dispose(), which frees the graphics memory.
  */
@@ -58,7 +59,9 @@ function createProbeScene(aspect: number) {
   const scene = new Scene();
   scene.add(new Mesh(geometry, material), new HemisphereLight());
   const camera = new PerspectiveCamera(verticalFov(aspect), aspect, 0.05, 100);
-  camera.position.z = RADIUS + CAMERA_ALTITUDE;
+  // As if the plane flew above the +Z point of the globe towards +Y.
+  cameraPlace(new Vector3(0, 0, 1), camera.up, camera.position);
+  camera.lookAt(0, 0, RADIUS + FLIGHT_ALTITUDE);
   return {
     scene,
     camera,

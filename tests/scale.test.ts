@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Box3, Group, Matrix4, Mesh, Scene, Vector3 } from "three";
 import type { Object3D } from "three";
+import { cameraPlace } from "../src/camera.ts";
 import { createCloudShadows } from "../src/cloudShadow.ts";
 import { createClouds } from "../src/clouds.ts";
 import type { CloudSystem } from "../src/clouds.ts";
@@ -87,13 +88,8 @@ test("KAN-24 AC3: a szárnyfesztáv kb. 1:25, a törzshossz kb. 1:26", () => {
 
 test("KAN-24 AC4: minden méret a scale.ts-ből jön, a RADIUS arányaként", () => {
   const users: Record<string, string[]> = {
-    main: [
-      "RADIUS",
-      "ALTITUDE",
-      "FLIGHT_ALTITUDE",
-      "CAMERA_ALTITUDE",
-      "DISSIPATE_ANGLE",
-    ],
+    main: ["RADIUS", "ALTITUDE", "FLIGHT_ALTITUDE", "DISSIPATE_ANGLE"],
+    camera: ["CAMERA_ALTITUDE", "CAMERA_TILT"],
     plane: ["PLANE_SCALE"],
     clouds: [
       "CLOUD_WIDTH",
@@ -129,7 +125,7 @@ test("KAN-24 AC4: minden méret a scale.ts-ből jön, a RADIUS arányaként", ()
       // A gép a felhők között repül, ezért a magassága maga az ALTITUDE.
       if (name === "FLIGHT_ALTITUDE")
         assert.equal(value[1].trim(), "= ALTITUDE");
-      else if (name !== "RADIUS" && name !== "DISSIPATE_ANGLE")
+      else if (!["RADIUS", "DISSIPATE_ANGLE", "CAMERA_TILT"].includes(name))
         assert.match(value[1], /\bRADIUS \*/, name);
     }
   }
@@ -235,7 +231,11 @@ test("AC7: manőver közben a gép nem ér a felszínhez és a kamerához", () =
       point: new Vector3().fromBufferAttribute(position, i),
     }));
   });
-  const camera = new Vector3(10 + CAMERA_ALTITUDE, 0, 0);
+  const camera = cameraPlace(
+    new Vector3(1, 0, 0),
+    new Vector3(0, 1, 0),
+    new Vector3(),
+  );
   const world = new Vector3();
   const seen = new Set<string>();
   for (const flipped of [false, true])
@@ -569,6 +569,7 @@ test("AC16: a dokumentáció az új értékeket és a nézet szabályait írja l
   for (const [, name] of source("scale").matchAll(/export const (\w+)/g))
     assert.ok(doc.includes(`\`${name}\``), name);
   assert.match(doc, /`CAMERA_ALTITUDE`.*4\.8/);
+  assert.match(doc, /`CAMERA_TILT`.*25°/);
   assert.match(doc, /`FLIGHT_ALTITUDE`.*0\.52/);
   assert.match(doc, /`verticalFov\(\)`/);
   assert.match(doc, /16:9/);

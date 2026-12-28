@@ -415,6 +415,20 @@ test.describe("the build without the Earth package", () => {
     await page.getByRole("button", { name: "Retry" }).click();
     await expect(page.locator("#speed")).toBeVisible();
     await expect(page.locator("#loading")).toBeHidden();
+    // Without the package there is no city list (KAN-56 AC9).
+    await expect(page.locator("#destination-open")).toBeHidden();
+    await expect(page.locator("#guide")).toBeHidden();
+    // The camera is tilted here too: space shows in the upper corner (KAN-56 AC10).
+    const image = (await page.screenshot()).toString("base64");
+    const corner = await page.evaluate(async (data) => {
+      const shot = new Image();
+      shot.src = `data:image/png;base64,${data}`;
+      await shot.decode();
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.drawImage(shot, 0, 0);
+      return [...context.getImageData(1, 1, 1, 1).data.slice(0, 3)];
+    }, image);
+    expect(corner).toEqual([7, 30, 49]);
     // The globe shows the picture.
     expect(await magentaShare(page)).toBeGreaterThan(0.3);
     expect(requests.filter((path) => path === "/earth.png")).toHaveLength(2);
