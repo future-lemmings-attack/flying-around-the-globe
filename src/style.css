@@ -308,3 +308,30 @@ canvas {
 #compass-glass {
   fill: url("#compass-glass-light");
 }
+/* Virtuális joystick (KAN-43): bal alsó sarok, az iránytűvel azonos távolságra. */
+#joystick {
+  position: fixed;
+  left: 5.5vmin;
+  bottom: 5.5vmin;
+  width: clamp(112px, 34vmin, 160px);
+  aspect-ratio: 1;
+  border: 2px solid rgb(255 255 255 / 70%);
+  border-radius: 50%;
+  background: rgb(5 29 49 / 40%);
+  /* A húzás nem görgethet és nem nagyíthat, a hosszú érintés nem jelölhet ki. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#joystick[hidden] {
+  display: none;
+}
+/* A középen álló gomb; az ujjat a JavaScript eltolása követi. */
+#joystick-knob {
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 70%);
+  pointer-events: none;
+}

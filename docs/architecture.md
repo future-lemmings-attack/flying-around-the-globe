@@ -11,6 +11,7 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/flight.ts`                   | Flight state, movement on the sphere, geographic helpers | [Aircraft](aircraft.md)                 |
 | `src/input.ts`                    | Keyboard state and one-shot keys                         | [Aircraft](aircraft.md)                 |
 | `src/controls/deviceDetection.ts` | Chooses joystick or keyboard at startup                  | [Controls](controls.md)                 |
+| `src/controls/virtualJoystick.ts` | Virtual joystick of phones and tablets                   | [Controls](controls.md)                 |
 | `src/maneuvers.ts`                | Flip, loop and roll; `stepFlight()`                      | [Aircraft](aircraft.md)                 |
 | `src/plane.ts`                    | The plane model                                          | [Aircraft](aircraft.md)                 |
 | `src/livery.ts`                   | Generated textures of the plane                          | [Aircraft](aircraft.md)                 |
@@ -41,7 +42,8 @@ current step, except during step 4:
    `#app`.
 2. It creates the scene, the camera and the lights.
 3. `detectControlScheme()` chooses the joystick or the keyboard for the whole session, see
-   [Controls](controls.md). For now it only selects the control guide of the next step.
+   [Controls](controls.md). It selects the control guide of the next step and whether the
+   joystick is shown.
 4. `selectResolution()` decides the detail level. A saved mode starts without a question.
    Otherwise it measures the device, shows the data sizes and the control guide, and waits
    until the player chooses, see [Graphics quality](graphics-quality.md).
@@ -53,8 +55,8 @@ current step, except during step 4:
 7. It creates the flight above southern Africa (30° S, 26° E), heading north, and then
    the HUD, the plane, the trails, the smoke, the clouds and the shadows.
 8. It compiles the shaders and draws the first frame.
-9. It hides the loading screen, shows the HUD, connects the keyboard and starts the loop
-   with `renderer.setAnimationLoop()`.
+9. It hides the loading screen, shows the HUD, connects the keyboard and, in the
+   `joystick` scheme, the joystick, and starts the loop with `renderer.setAnimationLoop()`.
 
 ## Frame loop
 

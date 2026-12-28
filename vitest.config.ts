@@ -9,6 +9,7 @@ export default defineConfig({
         "src/clouds.ts",
         "src/compass.ts",
         "src/controls/deviceDetection.ts",
+        "src/controls/virtualJoystick.ts",
         "src/earth/assets.ts",
         "src/earth/quality.ts",
         "src/flight.ts",
