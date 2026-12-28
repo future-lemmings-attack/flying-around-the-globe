@@ -182,15 +182,13 @@ const keyboardGuide = (page: Page) =>
   page.getByRole("region", { name: "Keyboard controls" });
 const touchGuide = (page: Page) =>
   page.getByRole("region", { name: "Touch controls" });
-const comingSoon = (page: Page) =>
-  page.getByText("The right buttons are coming soon.");
 
 /** Checks that one guide is visible and that the player cannot choose the controls. */
 async function expectOnlyGuide(page: Page, expected: "keyboard" | "touch") {
   const keyboard = expected === "keyboard";
   await expect(keyboardGuide(page)).toBeVisible({ visible: keyboard });
   await expect(touchGuide(page)).toBeVisible({ visible: !keyboard });
-  await expect(comingSoon(page)).toBeVisible({ visible: !keyboard });
+  await expect(page.getByText(/coming soon/i)).toHaveCount(0);
   await expect(page.getByRole("radio")).toHaveCount(4);
   await expect(page.locator("#quality select")).toHaveCount(0);
   // The only checkbox belongs to the saved graphics mode.

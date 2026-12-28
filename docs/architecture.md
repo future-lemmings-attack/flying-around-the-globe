@@ -12,6 +12,7 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/input.ts`                    | Keyboard state and one-shot keys                         | [Aircraft](aircraft.md)                 |
 | `src/controls/deviceDetection.ts` | Chooses joystick or keyboard at startup                  | [Controls](controls.md)                 |
 | `src/controls/virtualJoystick.ts` | Virtual joystick of phones and tablets                   | [Controls](controls.md)                 |
+| `src/controls/actionButtons.ts`   | Upside down, aerobatics and smoke buttons                | [Controls](controls.md)                 |
 | `src/maneuvers.ts`                | Flip, loop and roll; `stepFlight()`                      | [Aircraft](aircraft.md)                 |
 | `src/plane.ts`                    | The plane model                                          | [Aircraft](aircraft.md)                 |
 | `src/livery.ts`                   | Generated textures of the plane                          | [Aircraft](aircraft.md)                 |
@@ -45,7 +46,7 @@ current step, except during step 4:
 2. It creates the scene, the camera and the lights.
 3. `detectControlScheme()` chooses the joystick or the keyboard for the whole session, see
    [Controls](controls.md). It selects the control guide of the next step and whether the
-   joystick is shown.
+   joystick and the action buttons are shown.
 4. `selectResolution()` decides the detail level. A saved mode starts without a question.
    Otherwise it measures the device, shows the data sizes and the control guide, and waits
    until the player chooses, see [Graphics quality](graphics-quality.md).
@@ -59,7 +60,7 @@ current step, except during step 4:
    the HUD, the plane, the trails, the smoke, the clouds and the shadows.
 8. It compiles the shaders and draws the first frame.
 9. It hides the loading screen, shows the HUD, connects the keyboard and, in the
-   `joystick` scheme, the joystick, and starts the loop with `renderer.setAnimationLoop()`.
+   `joystick` scheme, the joystick and the action buttons, and starts the loop with `renderer.setAnimationLoop()`.
 
 ## Frame loop
 

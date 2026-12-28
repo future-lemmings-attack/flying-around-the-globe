@@ -335,3 +335,60 @@ canvas {
   background: rgb(255 255 255 / 70%);
   pointer-events: none;
 }
+/* A közös rajzok tárolója: nem foglal helyet (display: none mellett a hivatkozott
+   rajz sem jelenne meg). */
+#icons {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+/* Az útmutató rajzai. */
+#quality dt svg {
+  display: block;
+  width: 1.4rem;
+  height: 1.4rem;
+}
+/* Funkciógombok (KAN-44): oszlop a jobb alsó sarokban. A méreteket az iránytű helye is
+   használja. */
+#hud {
+  --button-size: clamp(48px, 15vmin, 64px);
+  --button-gap: 8px;
+}
+#action-buttons {
+  position: fixed;
+  right: 5.5vmin;
+  bottom: 5.5vmin;
+  display: grid;
+  gap: var(--button-gap);
+}
+#action-buttons[hidden] {
+  display: none;
+}
+#action-buttons [data-key] {
+  display: grid;
+  place-items: center;
+  width: var(--button-size);
+  height: var(--button-size);
+  border: 2px solid rgb(255 255 255 / 70%);
+  border-radius: 50%;
+  background: rgb(5 29 49 / 40%);
+  color: white;
+  /* Az érintés nem görgethet, nem nagyíthat és nem jelölhet ki. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#action-buttons [data-key].pressed {
+  background: rgb(255 255 255 / 70%);
+  color: #051d31;
+}
+#action-buttons svg {
+  width: 60%;
+  height: 60%;
+  pointer-events: none;
+}
+/* Látható gomboknál az iránytű föléjük kerül, a mérete nem változik. */
+#hud:has(#action-buttons:not([hidden])) #compass {
+  bottom: calc(5.5vmin + 3 * (var(--button-size) + var(--button-gap)));
+}

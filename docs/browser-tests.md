@@ -31,7 +31,7 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 | `e2e/scale.e2e.ts`            | Proportions of the scene                                                                         |
 | `e2e/loading.e2e.ts`          | [Quality screen](graphics-quality.md), saved mode, probe and [loading screen](loading-screen.md) |
 | `e2e/device-detection.e2e.ts` | Joystick or keyboard and the control guide on each device, see [Controls](controls.md)           |
-| `e2e/mobile-controls.e2e.ts`  | Virtual joystick with several fingers, see [Controls](controls.md)                               |
+| `e2e/mobile-controls.e2e.ts`  | Virtual joystick and action buttons with several fingers, see [Controls](controls.md)            |
 | `e2e/startGame.ts`            | Shared helper that opens the game and starts the flight                                          |
 | `e2e/earth-assets.e2e.ts`     | Decoding of the Earth maps                                                                       |
 | `e2e/earth.e2e.ts`            | The globe of the maps and the build without them, see [Earth surface](earth-surface.md)          |
