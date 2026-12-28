@@ -22,7 +22,7 @@
     "branch:clean": "bash scripts/clean-branches.sh"
   },
   "dependencies": {
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
@@ -30,7 +30,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.76.0",
     "@vitest/coverage-v8": "^5.1.2",
