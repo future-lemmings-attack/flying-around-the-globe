@@ -153,3 +153,31 @@ test("KAN-56 AC11: the guide, the tilted camera and the cloud edge are documente
   for (const name of ["terrain", "architecture", "scale"])
     assert.doesNotMatch(read(`docs/${name}.md`), /looks straight down/);
 });
+
+test("KAN-40 AC8: the moving water is documented", () => {
+  const ocean = read("docs/ocean.md");
+  for (const topic of [
+    ...["createOcean()", "setWaves()", "loadWater()", "markFirstFrame()"],
+    ...["wave-a.png", "wave-b.png", "ocean.glsl", "WAVES", "GLINT_STRENGTH"],
+    ...["static", "FADE_IN", "waterTime", "noise.png"],
+  ])
+    assert.ok(ocean.includes(topic), topic);
+  assert.doesNotMatch(ocean, /[áéíóöőúüű]/i);
+  assert.ok(read("README.md").includes("(docs/ocean.md)"));
+  assert.ok(read("docs/architecture.md").includes("src/earth/ocean.ts"));
+  assert.doesNotMatch(
+    read("docs/earth-surface.md"),
+    /moving water is not drawn yet/,
+  );
+});
+
+test("KAN-41 AC7: the foam and the glint of the lakes are documented", () => {
+  const ocean = read("docs/ocean.md");
+  for (const topic of [
+    ...["foam.glsl", "setNoise()", "loadNoise()", "foamTime", "green channel"],
+    ...["FOAM_STRENGTH", "FOAM_SIZE", "LAKE_GLINT_STRENGTH"],
+  ])
+    assert.ok(ocean.includes(topic), topic);
+  assert.doesNotMatch(ocean, /is not downloaded/);
+  assert.doesNotMatch(read("docs/earth-assets.md"), /is not requested yet/);
+});

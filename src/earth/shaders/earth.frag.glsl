@@ -1,5 +1,6 @@
-// Fragment shader of the globe: mixes the land, the ocean and the lakes, and shades the
-// slopes of the land. It does not use the lights of the scene.
+// Fragment shader of the globe: mixes the land, the ocean and the lakes, shades the slopes
+// of the land, and adds the waves of ocean.glsl and the foam of foam.glsl, which are placed
+// before this text. It does not use the lights of the scene.
 // Input: the four maps, the linear lake colour, the direction of the shadows and the
 // strength of the shading. The GPU converts the two sRGB colour maps while reading them,
 // so the mixing is done in linear light.
@@ -15,30 +16,38 @@ varying vec2 vMapUv;
 varying vec3 vSlopeNormal;
 varying vec3 vPosition;
 
-// Returns how much the ground leans towards the light: 0 on flat ground, positive on the
-// lit side of a mountain and negative on the other side.
-float slopeToLight() {
-  vec3 up = normalize(vPosition);
+// Returns the direction of the shadows along the surface. Input: straight up.
+vec3 directionToShadow(vec3 up) {
   vec3 north = vec3(0.0, 1.0, 0.0) - up * up.y;
-  // A pole has no north. The shading fades out there instead of dividing by zero.
+  // A pole has no north. The direction fades out there instead of dividing by zero.
   north /= max(length(north), 0.001);
-  vec3 toShadow =
-    north * shadowDirection.x + cross(up, north) * shadowDirection.y;
-  return -dot(normalize(vSlopeNormal), toShadow);
+  return north * shadowDirection.x + cross(up, north) * shadowDirection.y;
 }
 
 void main() {
   vec3 land = texture2D(landMap, vMapUv).rgb;
   vec3 ocean = texture2D(oceanMap, vMapUv).rgb;
-  // Red: 0 is ocean, 1 is land. Lakes count as land here.
-  float landCover = texture2D(surfaceMap, vMapUv).r;
+  // Red: 0 is ocean, 1 is land. Green: the distance from the shore on the ocean; 1 is open
+  // water. Lakes count as land in both.
+  vec2 surface = texture2D(surfaceMap, vMapUv).rg;
+  float landCover = surface.r;
   // A partial cover is a small lake or a shore, so there is no threshold.
   float lakeCover = texture2D(lakesMap, vMapUv).r;
 
-  vec3 color = mix(mix(ocean, land, landCover), lakeColor, lakeCover);
+  vec3 up = normalize(vPosition);
+  vec3 toShadow = directionToShadow(up);
+  vec3 lake = lakeColor;
+  addWaves(ocean, lake, vPosition, up, toShadow);
+  // Only the ocean gets foam, so the mixing keeps it away from the land and the lakes.
+  ocean = addFoam(ocean, vPosition, up, surface.g);
+
+  vec3 color = mix(mix(ocean, land, landCover), lake, lakeCover);
   // The coarse grid also raises some water at the shores; water is never shaded.
   float dryLand = landCover * (1.0 - lakeCover);
-  color *= max(1.0 + reliefStrength * dryLand * slopeToLight(), 0.0);
+  // How much the ground leans towards the light: 0 on flat ground, positive on the lit side
+  // of a mountain and negative on the other side.
+  float slopeToLight = -dot(normalize(vSlopeNormal), toShadow);
+  color *= max(1.0 + reliefStrength * dryLand * slopeToLight, 0.0);
   gl_FragColor = vec4(color, 1.0);
   // Three.js converts the linear colour to the colour space of the screen.
   #include <colorspace_fragment>

@@ -356,16 +356,16 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
       return layers[0] as City[];
     },
 
-    /** Allows loadWater(). Call it after the first playable frame is drawn. */
+    /** Allows loadWater() and loadNoise(). Call it after the first playable frame is drawn. */
     markFirstFrame() {
       firstFrame = true;
     },
 
     /**
-     * Loads the optional wave and noise textures. A failure does not affect the
+     * Loads the two optional wave textures. A failure does not affect the
      * layers of load().
      * Input: the progress callback and the cancel signal.
-     * Returns three textures and dispose(); rejects without a request if
+     * Returns two textures and dispose(); rejects without a request if
      * markFirstFrame() was not called yet.
      */
     async loadWater(options: EarthLoadOptions = {}) {
@@ -376,12 +376,29 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
         [
           ["wave-a.png", NoColorSpace],
           ["wave-b.png", NoColorSpace],
-          ["noise.png", NoColorSpace],
         ],
         options,
       );
-      const [waveA, waveB, noise] = layers as [Texture, Texture, Texture];
-      return { waveA, waveB, noise, dispose };
+      const [waveA, waveB] = layers as [Texture, Texture];
+      return { waveA, waveB, dispose };
+    },
+
+    /**
+     * Loads the optional noise of the foam. It is separate from loadWater(), so a failure
+     * of one does not stop the other.
+     * Input: the progress callback and the cancel signal.
+     * Returns the texture and dispose(); rejects without a request if markFirstFrame()
+     * was not called yet.
+     */
+    async loadNoise(options: EarthLoadOptions = {}) {
+      if (!firstFrame)
+        throw new Error("The noise must wait for the first frame.");
+      const { layers, dispose } = await loadFiles(
+        folder,
+        [["noise.png", NoColorSpace]],
+        options,
+      );
+      return { noise: layers[0] as Texture, dispose };
     },
   };
 }

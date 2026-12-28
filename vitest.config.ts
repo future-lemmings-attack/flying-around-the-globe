@@ -14,6 +14,7 @@ export default defineConfig({
         "src/earth/assets.ts",
         "src/earth/cities.ts",
         "src/earth/destination.ts",
+        "src/earth/ocean.ts",
         "src/earth/quality.ts",
         "src/earth/terrain.ts",
         "src/flight.ts",

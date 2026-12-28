@@ -36,6 +36,7 @@ import { createDestinationPanel } from "./destinationPanel.ts";
 import { createEarth } from "./earth/createEarth.ts";
 import { createDestination } from "./earth/destination.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
+import { createOcean } from "./earth/ocean.ts";
 import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
 import {
   raiseTerrain,
@@ -219,7 +220,7 @@ async function loadStartupFiles(
  * addresses.
  * Input: the loader and the chosen level.
  * Returns the maps or the picture, or undefined if showError() stopped the start.
- * Rejects if a setting is wrong, because a new attempt would not help.
+ * Rejects if anything else fails, because a new attempt would not help.
  */
 async function loadUntilReady(
   loader: EarthLoader,
@@ -237,6 +238,41 @@ async function loadUntilReady(
     }
   }
   return undefined;
+}
+
+/**
+ * Downloads the waves during the flight and starts them. Without them the water stays
+ * static, so a failure is only logged.
+ * Input: the loader, after its markFirstFrame(), and the ocean to move.
+ * Never rejects.
+ */
+async function loadWaves(
+  loader: EarthLoader,
+  ocean: ReturnType<typeof createOcean>,
+) {
+  try {
+    ocean.setWaves(await loader.loadWater({ signal: failure.signal }));
+  } catch (cause) {
+    if (!hasFailed()) console.warn("The water stays static.", cause);
+  }
+}
+
+/**
+ * Downloads the noise during the flight and starts the foam. Without it the shores have no
+ * foam, so a failure is only logged.
+ * Input: the loader, after its markFirstFrame(), and the ocean that gets the foam.
+ * Never rejects.
+ */
+async function loadFoam(
+  loader: EarthLoader,
+  ocean: ReturnType<typeof createOcean>,
+) {
+  try {
+    const { noise } = await loader.loadNoise({ signal: failure.signal });
+    ocean.setNoise(noise);
+  } catch (cause) {
+    if (!hasFailed()) console.warn("The shores have no foam.", cause);
+  }
 }
 
 /**
@@ -346,11 +382,16 @@ async function start() {
   loading.show("surface");
   const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
   // The maps stay in the memory, because the globe draws them until the end.
-  const earth =
-    "picture" in loaded
-      ? createPictureEarth(loaded.picture, anisotropy)
-      : createEarth(loaded, anisotropy);
-  if ("picture" in loaded) loaded.dispose();
+  let earth: THREE.Mesh;
+  // earth.png has no map of the water, so only the other globe has waves.
+  let ocean: ReturnType<typeof createOcean> | undefined;
+  if ("picture" in loaded) {
+    earth = createPictureEarth(loaded.picture, anisotropy);
+    loaded.dispose();
+  } else {
+    earth = createEarth(loaded, anisotropy);
+    ocean = createOcean(earth.material as THREE.ShaderMaterial);
+  }
 
   loading.show("terrain");
   // earth.png has no heights, so that globe stays smooth.
@@ -417,6 +458,10 @@ async function start() {
         frames: renderedFrames,
         // Simulated seconds since the first frame.
         gameTime,
+        // Seconds since the water moves; 0 if it is static.
+        waterTime: ocean?.time ?? 0,
+        // Seconds since the foam is visible; 0 if there is none.
+        foamTime: ocean?.foamTime ?? 0,
         speed: flight.speed,
         // The id of the destination and its place on the ground, or null.
         destination: destination.city
@@ -484,6 +529,7 @@ async function start() {
     // A felhők mozgásának és áttetszőségének frissítése.
     cloudSystem.update(time / 1000, delta, flight.position);
     cloudShadows.update();
+    ocean?.update(delta);
 
     guide.update(flight.position, flight.heading, delta);
 
@@ -536,6 +582,12 @@ async function start() {
       controlScheme === "keyboard",
     );
   renderer.setAnimationLoop(drawFrame);
+  // The plane can already be controlled, so these delay nothing.
+  if (ocean) {
+    loader.markFirstFrame();
+    void loadWaves(loader, ocean);
+    void loadFoam(loader, ocean);
+  }
 }
 
 start().catch((cause) =>
