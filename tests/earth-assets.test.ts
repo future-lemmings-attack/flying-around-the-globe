@@ -754,11 +754,37 @@ test("KAN-31 AC8: the water layers wait for the first playable frame", async () 
   const water = loader.loadWater();
   assert.deepEqual(
     browser.requests.slice(5).map(({ url }) => url),
-    // noise.png is not used yet, so it is not downloaded (KAN-40).
+    // The noise has its own operation, see KAN-41 AC3.
     ["wave-a.png", "wave-b.png"].map((file) => prefix + file),
   );
   browser.respondAll();
   await water;
+});
+
+test("KAN-41 AC3, AC4: the noise waits for the first frame and fails alone", async () => {
+  const { createEarthLoader, EarthAssetError } = await loaderModule();
+  const browser = fakeBrowser();
+  const loader = createEarthLoader({ source: "local" });
+  assert.match(String(await rejection(loader.loadNoise())), /first frame/i);
+  assert.equal(browser.requests.length, 0);
+
+  loader.markFirstFrame();
+  const loading = loader.loadNoise();
+  assert.deepEqual(
+    browser.requests.map(({ url }) => url),
+    [`${prefix}noise.png`],
+  );
+  browser.respondAll();
+  const { noise } = await loading;
+  assert.equal(noise.colorSpace, NoColorSpace);
+
+  // A failed noise does not stop the waves that are loading at the same time.
+  const water = loader.loadWater();
+  const failure = rejection(loader.loadNoise());
+  browser.requests.at(-1)!.respond(404, "missing");
+  assert.ok((await failure) instanceof EarthAssetError);
+  browser.respondAll();
+  assert.ok((await water).waveB instanceof Texture);
 });
 
 test("KAN-31 AC9: optional layers, the manifest and licences are not requested", async () => {

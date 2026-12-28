@@ -261,6 +261,24 @@ async function loadWaves(
 }
 
 /**
+ * Downloads the noise during the flight and starts the foam. Without it the shores have no
+ * foam, so a failure is only logged.
+ * Input: the loader, after its markFirstFrame(), and the ocean that gets the foam.
+ * Never rejects.
+ */
+async function loadFoam(
+  loader: EarthLoader,
+  ocean: ReturnType<typeof createOcean>,
+) {
+  try {
+    const { noise } = await loader.loadNoise({ signal: failure.signal });
+    ocean.setNoise(noise);
+  } catch (cause) {
+    if (!hasFailed()) console.warn("The shores have no foam.", cause);
+  }
+}
+
+/**
  * Creates the globe of the builds without the Earth package, with a brighter ocean.
  * Input: earth.png as a texture, which is only read here, and the anisotropy.
  * Returns the mesh; it has its own copy of the picture.
@@ -443,6 +461,8 @@ async function start() {
         gameTime,
         // Seconds since the water moves; 0 if it is static.
         waterTime: ocean?.time ?? 0,
+        // Seconds since the foam is visible; 0 if there is none.
+        foamTime: ocean?.foamTime ?? 0,
         speed: flight.speed,
         flip: maneuvers.flip,
         maneuver: maneuvers.active,
@@ -541,10 +561,11 @@ async function start() {
     createActionButtons(requiredElement("#action-buttons"), actions);
   }
   renderer.setAnimationLoop(drawFrame);
-  // The plane can already be controlled, so the waves delay nothing.
+  // The plane can already be controlled, so these delay nothing.
   if (ocean) {
     loader.markFirstFrame();
     void loadWaves(loader, ocean);
+    void loadFoam(loader, ocean);
   }
 }
 
