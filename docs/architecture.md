@@ -23,6 +23,7 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/compass.ts`                  | Compass HUD                                              | [Compass HUD](compass.md)               |
 | `src/scale.ts`                    | Sizes and distances                                      | [Scale](scale.md)                       |
 | `src/qualityScreen.ts`            | Quality screen with the control guide                    | [Graphics quality](graphics-quality.md) |
+| `src/qualityStorage.ts`           | Saved graphics mode                                      | [Graphics quality](graphics-quality.md) |
 | `src/loadingScreen.ts`            | Status of the startup                                    | [Loading screen](loading-screen.md)     |
 | `src/earth/quality.ts`            | Recommendation of the detail level                       | [Graphics quality](graphics-quality.md) |
 | `src/earth/graphicsProbe.ts`      | Measurement of the frame times                           | [Graphics quality](graphics-quality.md) |
@@ -41,8 +42,9 @@ current step, except during step 4:
 2. It creates the scene, the camera and the lights.
 3. `detectControlScheme()` chooses the joystick or the keyboard for the whole session, see
    [Controls](controls.md). For now it only selects the control guide of the next step.
-4. `selectResolution()` measures the device, shows the data sizes and the control guide,
-   and waits until the player chooses a detail level, see [Graphics quality](graphics-quality.md).
+4. `selectResolution()` decides the detail level. A saved mode starts without a question.
+   Otherwise it measures the device, shows the data sizes and the control guide, and waits
+   until the player chooses, see [Graphics quality](graphics-quality.md).
 5. It loads `earth.png` and, if the build has the Earth package, the five files of the
    chosen level. It waits for all of them, and after a failure for the player's retry; the
    globe uses only `earth.png` yet.
@@ -83,8 +85,8 @@ its place exponentially, except in the first frame, where it jumps there.
 
 ## Errors
 
-`showError()` logs the cause and shows a message in `#error`. The messages are Hungarian,
-like the rest of the user interface. It is used in three cases:
+`showError()` logs the cause and shows a message in `#error`. The messages are Hungarian;
+the quality screen and its button are English. It is used in three cases:
 
 - `start()` fails: WebGL is not available or a `VITE_EARTH_*` setting is wrong.
 - `MAX_TEXTURE_SIZE` is below 1024, so not even the 1K maps fit.

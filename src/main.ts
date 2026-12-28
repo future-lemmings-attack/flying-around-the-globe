@@ -35,9 +35,10 @@ import {
   type EarthResolution,
 } from "./earth/assets.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
-import { recommendResolution } from "./earth/quality.ts";
+import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
 import { createLoadingScreen } from "./loadingScreen.ts";
 import { chooseResolution } from "./qualityScreen.ts";
+import { readQualityMode } from "./qualityStorage.ts";
 import { createAircraftShadow } from "./shadows.ts";
 
 function requiredElement(selector: string): HTMLElement {
@@ -75,13 +76,43 @@ interface OptionalSignals {
   connection?: { saveData?: boolean; effectiveType?: string };
 }
 
+/** At the end of the address it asks for the quality screen, whatever is saved. */
+const CHOOSE_QUALITY = "#choose-quality";
+
 /**
- * Measures the device and lets the player choose the detail level of the Earth. No
- * picture of the Earth may be requested before this ends.
+ * Prepares the button that opens the quality screen again. It reloads the page, so
+ * nothing of the running game has to be stopped. The request is in the address, because
+ * the storage may be blocked and the saved mode must not change yet.
+ * Returns the button, still hidden.
+ */
+function prepareChangeButton(): HTMLElement {
+  const button = requiredElement("#change-quality");
+  button.addEventListener("click", () => {
+    history.replaceState(null, "", CHOOSE_QUALITY);
+    location.reload();
+  });
+  return button;
+}
+
+/**
+ * Tells whether the player asked for the quality screen, and removes the request from
+ * the address, so that the next reload follows the saved mode again.
+ */
+function takeChooseRequest(): boolean {
+  if (location.hash !== CHOOSE_QUALITY) return false;
+  history.replaceState(null, "", location.pathname + location.search);
+  return true;
+}
+
+/**
+ * Decides the detail level of the Earth: a saved mode starts at once, otherwise the
+ * player chooses. The device is measured unless a fixed level is saved. No picture of
+ * the Earth may be requested before this ends.
  * Input: the renderer of the game, already sized, and the control scheme, whose guide
  * the screen shows.
- * Returns the chosen level, or undefined after showing an error if the device does not
- * support even 1K; rejects if VITE_EARTH_RESOLUTION has a wrong value.
+ * Returns the level, or undefined after showing an error if the device does not support
+ * even 1K or its graphics stopped during the measurement; rejects if
+ * VITE_EARTH_RESOLUTION has a wrong value.
  */
 async function selectResolution(
   renderer: THREE.WebGLRenderer,
@@ -111,6 +142,15 @@ async function selectResolution(
     return undefined;
   }
 
+  const saved = readQualityMode();
+  const skipChooser =
+    !takeChooseRequest() &&
+    saved !== undefined &&
+    (saved === "auto" || supportedResolutions(maxTextureSize).includes(saved));
+  const changeButton = prepareChangeButton();
+  changeButton.hidden = !skipChooser;
+  if (skipChooser && saved !== "auto") return saved;
+
   const probe = new AbortController();
   const stop = () => probe.abort();
   renderer.domElement.addEventListener("webglcontextlost", stop);
@@ -122,12 +162,24 @@ async function selectResolution(
       return fallback;
     },
   );
-  const resolution = await chooseResolution(
-    requiredElement("#quality") as HTMLFormElement,
-    maxTextureSize,
-    controlScheme,
-    recommendation,
-  );
+  let resolution: EarthResolution | undefined;
+  if (skipChooser) {
+    const measuring = requiredElement("#measuring");
+    measuring.hidden = false;
+    resolution = await recommendation;
+    measuring.hidden = true;
+    // Only a lost WebGL context stops the probe here, and its message is visible.
+    if (probe.signal.aborted) resolution = undefined;
+  } else {
+    resolution = await chooseResolution(
+      requiredElement("#quality") as HTMLFormElement,
+      maxTextureSize,
+      controlScheme,
+      recommendation,
+      saved,
+    );
+    changeButton.hidden = false;
+  }
   stop();
   renderer.domElement.removeEventListener("webglcontextlost", stop);
   return resolution;

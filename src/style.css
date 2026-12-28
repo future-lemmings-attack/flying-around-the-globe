@@ -41,7 +41,8 @@ canvas {
   align-content: safe center;
   justify-items: center;
   gap: 1rem;
-  padding: 1rem;
+  /* Felül a „Change quality” gomb (KAN-34) helye marad szabadon. */
+  padding: 4.5rem 1rem 1rem;
   overflow: auto;
   background: #102b3b;
   color: white;
@@ -59,6 +60,15 @@ canvas {
 }
 #loading svg {
   width: min(14rem, 45vmin);
+}
+/* Alacsony ablakban kisebb rajzzal az újrapróbálás gombja is kifér. */
+@media (max-height: 520px) {
+  #loading {
+    gap: 0.5rem;
+  }
+  #loading svg {
+    width: 25vmin;
+  }
 }
 #loading .globe {
   fill: #1c6ea4;
@@ -178,6 +188,46 @@ canvas {
 }
 #loading :focus-visible,
 #quality :focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+/* Mentett automatikus mód mérése (KAN-34): a próba jelenetét eltakarja. */
+#measuring {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 1rem;
+  background: #102b3b;
+  color: white;
+  font:
+    18px system-ui,
+    sans-serif;
+  text-align: center;
+}
+#measuring[hidden] {
+  display: none;
+}
+/* Minőség módosítása (KAN-34): a jobb felső sarokban kis kijelzőn sem takarja a
+   sebességmérőt és az iránytűt. */
+#change-quality {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid white;
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 70%);
+  color: white;
+  font:
+    600 16px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+#change-quality[hidden] {
+  display: none;
+}
+#change-quality:focus-visible {
   outline: 3px solid white;
   outline-offset: 3px;
 }

@@ -16,6 +16,7 @@ export default defineConfig({
         "src/livery.ts",
         "src/maneuvers.ts",
         "src/plane.ts",
+        "src/qualityStorage.ts",
         "src/scale.ts",
         "src/smoke.ts",
         "src/speed.ts",

@@ -52,6 +52,8 @@ hidden sections with the attribute `data-scheme="keyboard"` or `data-scheme="joy
 `chooseResolution()` shows the one that belongs to the detected scheme, already during the
 measurement. The other one stays hidden from screen readers too.
 
+- A saved graphics mode skips the screen, and the guide with it. The detection still runs
+  at every start. The "Change quality" button brings the guide back.
 - There is no control selector on purpose, and the guide cannot get the focus.
 - If a key in `src/input.ts` or `src/main.ts` changes, update the keyboard guide too.
 - The touch guide ends with a note that touch controls are coming soon.

@@ -192,9 +192,10 @@ async function expectOnlyGuide(page: Page, expected: "keyboard" | "touch") {
   await expect(touchGuide(page)).toBeVisible({ visible: !keyboard });
   await expect(comingSoon(page)).toBeVisible({ visible: !keyboard });
   await expect(page.getByRole("radio")).toHaveCount(4);
-  await expect(
-    page.locator("#quality :is(select, [type=checkbox])"),
-  ).toHaveCount(0);
+  await expect(page.locator("#quality select")).toHaveCount(0);
+  // The only checkbox belongs to the saved graphics mode.
+  await expect(page.locator("#quality [type=checkbox]")).toHaveCount(1);
+  await expect(page.getByLabel("Remember my choice")).toBeVisible();
   await expect(page.locator("#quality button")).toHaveCount(1);
 }
 
@@ -265,4 +266,27 @@ for (const device of ["phone", "laptop"] as const)
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeInViewport({ ratio: 1 });
     });
+  });
+
+for (const mode of ["auto", "1k", "2k", "4k"])
+  test(`KAN-34 AC7: a saved ${mode} does not stop the detection`, async ({
+    page,
+  }) => {
+    await emulate(page, "laptop");
+    await page.goto("/");
+    await page.evaluate((value) => {
+      localStorage.setItem("earth-quality", value);
+    }, mode);
+    for (const [device, expected] of [
+      ["phone", "joystick"],
+      ["laptop", "keyboard"],
+    ] as const) {
+      await setDevice(page, device);
+      await page.reload();
+      // Nobody presses the start button.
+      await expect.poll(() => scheme(page)).toBe(expected);
+      expect(await page.evaluate(() => Object.entries(localStorage))).toEqual([
+        ["earth-quality", mode],
+      ]);
+    }
   });

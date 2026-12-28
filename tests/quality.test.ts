@@ -189,3 +189,33 @@ test("KAN-33 AC12: the documents cover the sizes and the control guides", () => 
   }
   assert.doesNotMatch(read("controls.md"), /no visible effect yet/);
 });
+
+test("KAN-34 AC3: only the four exact modes are valid", async () => {
+  const { parseQualityMode } = await quality();
+  for (const mode of ["auto", "1k", "2k", "4k"])
+    assert.equal(parseQualityMode(mode), mode);
+  for (const value of [null, "", "8k", "4K", " 4k", "Auto", '{"mode":"4k"}'])
+    assert.equal(parseQualityMode(value), undefined, String(value));
+});
+
+test("KAN-34 AC9: the documents cover the saved mode", () => {
+  const read = (path: string) =>
+    readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  for (const [path, topics] of [
+    [
+      "docs/graphics-quality.md",
+      ["earth-quality", "#choose-quality", "src/qualityStorage.ts"],
+    ],
+    ["docs/graphics-quality.md", ["Remember my choice", "Change quality"]],
+    ["docs/architecture.md", ["src/qualityStorage.ts", "saved"]],
+    ["docs/browser-tests.md", ["saved"]],
+    ["docs/controls.md", ["Change quality"]],
+    ["vitest.config.ts", ["src/qualityStorage.ts"]],
+  ] as const) {
+    const text = read(path);
+    for (const topic of topics)
+      assert.ok(text.includes(topic), `${path}: ${topic}`);
+    const prose = text.replace(/```[\s\S]*?```|`[^`]*`/g, "");
+    assert.doesNotMatch(prose, /[áéíóöőúüű]/i, path);
+  }
+});
