@@ -41,6 +41,7 @@ drift away and disappear (see [Clouds](docs/clouds.md)).
 - [Development scripts](docs/development.md): `start.sh` and the knowledge graph script
 - [Controls](docs/controls.md): joystick or keyboard, and how the game chooses
 - [Graphics quality](docs/graphics-quality.md): the probe and the recommended detail level
+- [Earth surface](docs/earth-surface.md): the globe, its maps and shaders
 - [Loading screen](docs/loading-screen.md): the status until the first playable frame
 - [Browser tests](docs/browser-tests.md): running and writing Playwright tests
 - [Logic coverage](docs/COVERAGE.md): measured modules and thresholds

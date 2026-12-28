@@ -3,7 +3,9 @@
 // package, so the real Earth package is not needed. The loader gets fake responses.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
+  existsSync,
   mkdtempSync,
   readFileSync,
   renameSync,
@@ -1016,4 +1018,52 @@ test("KAN-36 AC9: the failure, the time limit and 429 are documented", () => {
   for (const topic of ["timedOut", "retryAfter", "Retry-After", "loadPicture"])
     assert.ok(assets.includes(topic), `docs/earth-assets.md: ${topic}`);
   assert.doesNotMatch(assets, /The loader has no timeout/);
+});
+
+// --- KAN-37: the two real masks of the browser tests ---
+
+test("KAN-37 AC7: the test masks are unchanged files of the locked package", () => {
+  // Copied from the manifest of this version; see docs/earth-surface.md.
+  const masks = {
+    "lakes-4k.png": [
+      "4k/lakes.png",
+      "d0863ce92c7fb143b05d71f2c30f7ed72f3651c6653aee226b46df892a320874",
+    ],
+    "surface-1k.png": [
+      "1k/surface.png",
+      "f124e4aae3cf2265a61396a3fb61bbbfc9530388c987c087d725d9ab39ab0103",
+    ],
+  };
+  const folder = join(root, "e2e/fixtures/earth-masks");
+  const lock = JSON.parse(
+    readFileSync(join(root, "earth-assets.lock.json"), "utf8"),
+  ) as { version: string };
+  assert.equal(lock.version, "v1.3.0", "replace the masks and their hashes");
+  for (const [name, [, hash]] of Object.entries(masks))
+    assert.equal(
+      createHash("sha256")
+        .update(readFileSync(join(folder, name)))
+        .digest("hex"),
+      hash,
+      name,
+    );
+  assert.match(
+    readFileSync(join(folder, "LICENSE"), "utf8"),
+    /MIT License[\s\S]*Sebastian Lague/,
+  );
+  const readme = readFileSync(join(folder, "README.md"), "utf8");
+  for (const [name, [source]] of Object.entries(masks))
+    assert.ok(readme.includes(name) && readme.includes(source), name);
+
+  // The developer's own package, if there is one, must have the same hashes.
+  const manifest = join(
+    root,
+    `local-assets/earth-${lock.version}/manifest.json`,
+  );
+  if (!existsSync(manifest)) return;
+  const { files } = JSON.parse(readFileSync(manifest, "utf8")) as {
+    files: { path: string; sha256: string }[];
+  };
+  for (const [source, hash] of Object.values(masks))
+    assert.equal(files.find(({ path }) => path === source)?.sha256, hash);
 });

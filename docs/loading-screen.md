@@ -29,13 +29,12 @@ Each one changes the page at once:
 | Stage     | Text                       | Operation                                                      |
 | --------- | -------------------------- | -------------------------------------------------------------- |
 | `prepare` | Preparing the game…        | The script and WebGL start. The text is already in the HTML    |
-| `load`    | Loading the Earth…         | The five package files and `earth.png` are loaded in parallel  |
-| `surface` | Preparing the surface…     | The ocean is brightened and the texture is created             |
-| `terrain` | Shaping the terrain…       | The sphere is created                                          |
+| `load`    | Loading the Earth…         | The five package files are loaded in parallel                  |
+| `surface` | Preparing the surface…     | The globe with its material is created                         |
+| `terrain` | Shaping the terrain…       | The globe is added to the scene; the place of the terrain      |
 | `takeoff` | Getting ready for takeoff… | The objects and the shaders are created, the first frame drawn |
 
-The file counter appears in `load` and stays visible until the end. `earth.png` is not
-counted, so the screen can stay in `load` with 5 of 5 files.
+The file counter appears in `load` and stays visible until the end.
 
 The operations are never slowed down to make a text readable. `surface` and `terrain`
 currently run in one task, so the browser normally does not paint them. They will become
@@ -55,14 +54,14 @@ earlier has no effect.
 
 ## The Earth package
 
-`loadStartupFiles()` loads the chosen level and `earth.png` with the
+`loadStartupFiles()` loads the five files of the chosen level with the
 [browser loader](earth-assets.md#the-browser-loader). The start waits for every file.
 
-- **The globe is still drawn from `earth.png`.** The decoded layers are therefore freed
-  at once. The globe that uses them (KAN-37) has to keep them.
+- **The globe is drawn from the maps,** so the decoded layers stay in the memory until the
+  end of the game. See [Earth surface](earth-surface.md).
 - **Only builds that have the package request it:** the dev server, and the release build
   with `VITE_EARTH_ASSET_SOURCE=remote`. Every other build, so also the pull request
-  previews and `npm run preview`, starts with `earth.png` alone and shows no counter. The
+  previews and `npm run preview`, downloads only `earth.png` and shows no counter. The
   condition is `hasEarthPackage` in `src/main.ts`; see
   [Earth release switch](ci.md#earth-release-switch).
 
@@ -81,9 +80,9 @@ Retry button appears.
 
 - **Only the player starts a new attempt.** After a 429 the button is disabled for the
   `retryAfter` seconds of the error; then it only becomes usable.
-- **An attempt is one operation.** `loadStartupFiles()` has its own `AbortController`. The
-  first failure stops every other request, and nothing decoded stays in the memory, so a
-  late response cannot change the new counter.
+- **An attempt is one operation.** The first failure stops every other request of the
+  loader, and nothing decoded stays in the memory, so a late response cannot change the new
+  counter.
 - **A new attempt requests all files again,** from the same addresses: `loadUntilReady()`
   creates the loader once and keeps the chosen level. The browser may answer from its cache.
 - **Only the download is repeated.** The renderer, the scene and the loop are created once,

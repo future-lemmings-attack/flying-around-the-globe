@@ -70,3 +70,25 @@ test("KAN-31 AC13: the coverage document lists every measured module", () => {
   const coverage = read("docs/COVERAGE.md");
   for (const path of measured) assert.ok(coverage.includes(path), path);
 });
+
+test("KAN-37 AC8: the globe of the maps is documented", () => {
+  const surface = read("docs/earth-surface.md");
+  for (const topic of [
+    ...["createEarth()", "earth.vert.glsl", "earth.frag.glsl", "surface.png"],
+    ...["lakes.png", "LAKE_COLOR", "linear", "sRGB", "date line"],
+    ...["earth.png", "e2e/fixtures/earth-masks", "SHA-256"],
+  ])
+    assert.ok(surface.includes(topic), topic);
+  assert.doesNotMatch(surface, /[áéíóöőúüű]/i);
+  assert.ok(read("README.md").includes("(docs/earth-surface.md)"));
+  const architecture = read("docs/architecture.md");
+  for (const file of ["src/earth/createEarth.ts", "src/earth/material.ts"])
+    assert.ok(architecture.includes(file), file);
+  // Sentences that were true only until this change.
+  assert.doesNotMatch(
+    ["architecture", "earth-assets", "graphics-quality", "loading-screen"]
+      .map((name) => read(`docs/${name}.md`))
+      .join("\n"),
+    /still drawn from `earth\.png`|no visible effect yet|uses only `earth\.png` yet|\(KAN-37\)/,
+  );
+});

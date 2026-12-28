@@ -1,5 +1,6 @@
 // The quality screen before the flight and the graphics probe behind it.
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { magentaPicture, magentaShare } from "./magenta.ts";
 
 test.use({ viewport: { width: 800, height: 600 } });
 
@@ -37,9 +38,8 @@ function earthRequests(page: Page) {
   return requests;
 }
 
-/** Returns the sorted requests of a start: the package files and the drawn picture. */
+/** Returns the sorted requests of a start: the five package files, without earth.png. */
 const startFiles = (resolution: string) => [
-  "/earth.png",
   ...["lakes.png", "land.webp", "ocean.webp", "surface.png"].map(
     (name) => `/earth/v1.3.0/${resolution}/${name}`,
   ),
@@ -703,7 +703,6 @@ test("KAN-35 AC3: the real operations change the status, without a delay", async
   await openGated(page);
   await expect(startButton(page)).toBeVisible();
   const maps = await holdRequests(page, /\/earth\/v/);
-  const picture = await holdRequests(page, /\/earth\.png/);
   await level(page, "2K").check();
   await holdFrames(page);
   await page.evaluate(() => {
@@ -711,13 +710,12 @@ test("KAN-35 AC3: the real operations change the status, without a delay", async
   });
   await startButton(page).click();
   await expect.poll(() => maps.length).toBe(5);
-  await expect.poll(() => picture.length).toBe(1);
-  for (const route of maps) await route.continue();
-  // The surface cannot be prepared until its picture arrives.
+  for (const route of maps.slice(1)) await route.continue();
+  // The surface cannot be prepared until the last file arrives.
   await expect(status(page)).toHaveText(
-    "Loading the Earth… 2K · 5 of 5 files ready",
+    "Loading the Earth… 2K · 4 of 5 files ready",
   );
-  await picture[0].continue();
+  await maps[0].continue();
   await expect(status(page)).toHaveText(
     "Getting ready for takeoff… 2K · 5 of 5 files ready",
   );
@@ -809,9 +807,7 @@ for (const moment of ["download", "first frame"] as const)
       moment === "download" ? await holdRequests(page, /\/earth\/v/) : [];
     await level(page, "1K").check();
     await holdFrames(page);
-    const picture = page.waitForResponse(/\/earth\.png/);
     await startButton(page).click();
-    await (await picture).finished();
     if (moment === "download") await expect.poll(() => maps.length).toBe(5);
     else await expect.poll(() => queued(page)).toBe(1);
 
@@ -978,8 +974,8 @@ test("KAN-36 AC4: an old attempt leaves no count, texture or second loop", async
   await openGated(page);
   const lakes = await holdRequests(page, /\/lakes\.png/);
   await startWith(page, "1K");
-  // Three maps and earth.png have arrived and are being decoded.
-  await expect.poll(held).toBe(4);
+  // Three maps have arrived and are being decoded.
+  await expect.poll(held).toBe(3);
   await lakes[0].fulfill({ status: 404 });
   await expect(retryButton(page)).toBeVisible();
 
@@ -993,8 +989,7 @@ test("KAN-36 AC4: an old attempt leaves no count, texture or second loop", async
     spied.__held = undefined;
     for (const release of finish) release();
   });
-  // Only earth.png of the new attempt may stay open.
-  await expect.poll(open).toBe(1);
+  await expect.poll(open).toBe(0);
   await expect(status(page)).toHaveText(
     "Loading the Earth… 1K · 0 of 5 files ready",
   );
@@ -1018,31 +1013,8 @@ test("KAN-36 AC4: an old attempt leaves no count, texture or second loop", async
     expect(await queued(page)).toBe(1);
   }
   await expect(loading(page)).toBeHidden();
-  expect(await open()).toBe(0);
-});
-
-test("KAN-36 AC7: a failed earth.png stops the package and can be retried", async ({
-  page,
-}) => {
-  await openGated(page);
-  const maps = await holdRequests(page, /\/earth\/v/);
-  const picture = await holdRequests(page, /\/earth\.png/);
-  const cancelled: string[] = [];
-  page.on("requestfailed", (request) => {
-    if (request.url().includes("/earth/v")) cancelled.push(request.url());
-  });
-  await startWith(page, "1K");
-  await expect.poll(() => maps.length).toBe(5);
-  await expect.poll(() => picture.length).toBe(1);
-  await picture[0].fulfill({ status: 500 });
-  await expect(status(page)).toHaveText(
-    "Loading failed Could not load earth.png (HTTP 500).",
-  );
-  await expect.poll(() => cancelled.length).toBe(5);
-  await page.unroute(/\/earth\/v/);
-  await page.unroute(/\/earth\.png/);
-  await retryButton(page).click();
-  await expect(page.locator("#speed")).toBeVisible();
+  // The globe keeps the four maps of the successful attempt.
+  expect(await open()).toBe(4);
 });
 
 test("KAN-36 AC8: a graphics failure replaces the retry", async ({ page }) => {
@@ -1303,7 +1275,7 @@ test("KAN-34 AC5: the button works while the Earth is loading", async ({
 }) => {
   let requested = false;
   // The answer never arrives.
-  await page.route("**/earth.png", () => {
+  await page.route("**/land.webp", () => {
     requested = true;
   });
   await openSaved(page, "1k");
@@ -1415,4 +1387,42 @@ for (const [width, height] of [
     const title = (await page.locator("#loading-title").boundingBox())!;
     expect(title.y).toBeGreaterThanOrEqual(button.y + button.height);
     await expect(retryButton(page)).toBeInViewport({ ratio: 1 });
+  });
+
+// --- KAN-37: the globe of the maps ends the loading ---
+
+for (const name of levelNames)
+  test(`KAN-37 AC5: the first frame of the ${name} globe ends the loading`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+    await openGated(page);
+    const requests = earthRequests(page);
+    // Magenta maps show that the package is really drawn.
+    const picture = await magentaPicture(page);
+    await page.route(/\/(land|ocean)\.webp/, (route) => route.fulfill(picture));
+    await startWith(page, name);
+    await holdFrames(page);
+    await expect.poll(() => queued(page)).toBe(1);
+    await expect(status(page)).toContainText(`${name} · 5 of 5 files ready`);
+    await expect(loading(page)).toBeVisible();
+    expect((await flight(page))?.frames).toBe(0);
+
+    await drawFrame(page);
+    await expect(loading(page)).toBeHidden();
+    expect((await flight(page))?.frames).toBe(1);
+    const globe = await page.evaluate(
+      () =>
+        (
+          window as unknown as { __flightSmoke: () => { globe: string } }
+        ).__flightSmoke().globe,
+    );
+    expect(globe).toBe(name.toLowerCase());
+    expect(await magentaShare(page)).toBeGreaterThan(0.3);
+    expect(requests.sort()).toEqual(startFiles(name.toLowerCase()));
+    expect(errors).toEqual([]);
   });

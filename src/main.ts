@@ -34,6 +34,7 @@ import {
   EarthAssetError,
   type EarthResolution,
 } from "./earth/assets.ts";
+import { createEarth } from "./earth/createEarth.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
 import { createLoadingScreen } from "./loadingScreen.ts";
@@ -54,7 +55,7 @@ const loading = createLoadingScreen(requiredElement("#loading"));
 
 /**
  * Whether the server of this build has the Earth package. The deployed builds get it
- * only with the release switch (docs/ci.md); until then they fly with earth.png alone.
+ * only with the release switch (docs/ci.md); until then they draw earth.png.
  */
 const hasEarthPackage =
   import.meta.env.DEV || import.meta.env.VITE_EARTH_ASSET_SOURCE === "remote";
@@ -188,39 +189,23 @@ async function selectResolution(
 type EarthLoader = ReturnType<typeof createEarthLoader>;
 
 /**
- * Makes one attempt to download everything the start needs: earth.png and, if the build
- * has the package, the five files of the chosen level, whose number is shown. The globe
- * still uses earth.png, so the decoded maps are freed at once; the globe made of them
- * (KAN-37) has to keep them.
+ * Makes one attempt to download everything the globe needs: the five files of the chosen
+ * level, whose number is shown, or earth.png if the build has no package.
  * Input: the loader and the chosen level.
- * Returns the picture of the globe and dispose(). Rejects with the first failure; then
- * the other downloads stop, and nothing of the attempt stays in the memory.
+ * Returns the maps or the picture, with dispose(). Rejects with the first failure; the
+ * loader then stops the other downloads and frees everything of the attempt.
  */
 async function loadStartupFiles(
   loader: EarthLoader,
   resolution: EarthResolution,
 ) {
-  const attempt = new AbortController();
-  const signal = AbortSignal.any([attempt.signal, failure.signal]);
-  const picture = loader.loadPicture({ signal });
-  const maps = hasEarthPackage
-    ? loader.load(resolution, {
-        signal,
-        onProgress: ({ completed }) => loading.showFiles(resolution, completed),
-      })
-    : undefined;
-  if (maps) loading.showFiles(resolution, 0);
-  try {
-    const [ready, layers] = await Promise.all([picture, maps]);
-    layers?.dispose();
-    return ready;
-  } catch (cause) {
-    attempt.abort(cause);
-    // One of the two may have succeeded before the other failed.
-    for (const result of await Promise.allSettled([picture, maps]))
-      if (result.status === "fulfilled") result.value?.dispose();
-    throw cause;
-  }
+  const { signal } = failure;
+  if (!hasEarthPackage) return loader.loadPicture({ signal });
+  loading.showFiles(resolution, 0);
+  return loader.load(resolution, {
+    signal,
+    onProgress: ({ completed }) => loading.showFiles(resolution, completed),
+  });
 }
 
 /**
@@ -228,8 +213,8 @@ async function loadStartupFiles(
  * player asks for a new one. The attempts share the loader, so they use the same
  * addresses.
  * Input: the chosen level.
- * Returns the picture of the globe and dispose(), or undefined if showError() stopped the
- * start. Rejects if a setting is wrong, because a new attempt would not help.
+ * Returns the maps or the picture, or undefined if showError() stopped the start.
+ * Rejects if a setting is wrong, because a new attempt would not help.
  */
 async function loadUntilReady(resolution: EarthResolution) {
   const loader = createEarthLoader();
@@ -245,6 +230,45 @@ async function loadUntilReady(resolution: EarthResolution) {
     }
   }
   return undefined;
+}
+
+/**
+ * Creates the globe of the builds without the Earth package, with a brighter ocean.
+ * Input: earth.png as a texture, which is only read here, and the anisotropy.
+ * Returns the mesh; it has its own copy of the picture.
+ */
+function createPictureEarth(
+  picture: THREE.Texture,
+  anisotropy: number,
+): THREE.Mesh {
+  const image = picture.image as ImageBitmap;
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("A Föld képének feldolgozása nem támogatott.");
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const r = pixels.data[i];
+    const g = pixels.data[i + 1];
+    const b = pixels.data[i + 2];
+    if (b > r * 1.5 && b > g * 1.3 && r < 30 && g < 30) {
+      pixels.data[i] = 10 + r;
+      pixels.data[i + 1] = 64 + g * 2;
+      pixels.data[i + 2] = 105 + b;
+    }
+  }
+  context.putImageData(pixels, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  // The loader has already turned the picture, so its first row is the south.
+  texture.flipY = false;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = anisotropy;
+  return new THREE.Mesh(
+    new THREE.SphereGeometry(RADIUS, 96, 64),
+    new THREE.MeshBasicMaterial({ map: texture }),
+  );
 }
 
 /**
@@ -310,37 +334,15 @@ async function start() {
   if (!loaded || hasFailed()) return;
 
   loading.show("surface");
-  const image = loaded.picture.image as ImageBitmap;
-  const canvas = document.createElement("canvas");
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("A Föld képének feldolgozása nem támogatott.");
-  context.drawImage(image, 0, 0);
-  loaded.dispose();
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const r = pixels.data[i];
-    const g = pixels.data[i + 1];
-    const b = pixels.data[i + 2];
-    if (b > r * 1.5 && b > g * 1.3 && r < 30 && g < 30) {
-      pixels.data[i] = 10 + r;
-      pixels.data[i + 1] = 64 + g * 2;
-      pixels.data[i + 2] = 105 + b;
-    }
-  }
-  context.putImageData(pixels, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  // The loader has already turned the picture, so its first row is the south.
-  texture.flipY = false;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+  const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+  // The maps stay in the memory, because the globe draws them until the end.
+  const earth =
+    "picture" in loaded
+      ? createPictureEarth(loaded.picture, anisotropy)
+      : createEarth(loaded, anisotropy);
+  if ("picture" in loaded) loaded.dispose();
 
   loading.show("terrain");
-  const earth = new THREE.Mesh(
-    new THREE.SphereGeometry(RADIUS, 96, 64),
-    new THREE.MeshBasicMaterial({ map: texture }),
-  );
   scene.add(earth);
 
   loading.show("takeoff");
@@ -385,6 +387,8 @@ async function start() {
       value: () => ({
         // The detail level chosen on the quality screen.
         resolution,
+        // What the globe is drawn from: the level of the maps, or "earth.png".
+        globe: "picture" in loaded ? "earth.png" : resolution,
         // "joystick" or "keyboard", detected at startup.
         controlScheme,
         controls: { ...controls },

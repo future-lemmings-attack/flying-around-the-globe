@@ -28,6 +28,8 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/earth/quality.ts`            | Recommendation of the detail level                       | [Graphics quality](graphics-quality.md) |
 | `src/earth/graphicsProbe.ts`      | Measurement of the frame times                           | [Graphics quality](graphics-quality.md) |
 | `src/earth/assets.ts`             | Loader of the Earth package                              | [Earth assets](earth-assets.md)         |
+| `src/earth/createEarth.ts`        | The globe made of the maps                               | [Earth surface](earth-surface.md)       |
+| `src/earth/material.ts`           | Material and shaders of the globe                        | [Earth surface](earth-surface.md)       |
 
 Only `src/main.ts` connects the parts. The movement, input and speed modules do not
 touch the scene, so Vitest can test them without a browser.
@@ -45,11 +47,12 @@ current step, except during step 4:
 4. `selectResolution()` decides the detail level. A saved mode starts without a question.
    Otherwise it measures the device, shows the data sizes and the control guide, and waits
    until the player chooses, see [Graphics quality](graphics-quality.md).
-5. It loads `earth.png` and, if the build has the Earth package, the five files of the
-   chosen level. It waits for all of them, and after a failure for the player's retry; the
-   globe uses only `earth.png` yet.
-6. It brightens the dark ocean pixels on a canvas and uses the result as the texture of
-   the globe, a sphere with the radius `RADIUS`.
+5. It loads the five files of the chosen level, or only `earth.png` if the build does not
+   have the Earth package. It waits for all of them, and after a failure for the player's
+   retry.
+6. It creates the globe, a sphere with the radius `RADIUS`. `createEarth()` draws it from
+   the maps, see [Earth surface](earth-surface.md). Without the package
+   `createPictureEarth()` uses `earth.png` and brightens its dark ocean pixels.
 7. It creates the flight above southern Africa (30° S, 26° E), heading north, and then
    the HUD, the plane, the trails, the smoke, the clouds and the shadows.
 8. It compiles the shaders and draws the first frame.

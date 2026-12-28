@@ -1,5 +1,5 @@
-// Loads the smoke sample with the real browser decoder. The game does not use the
-// loader yet, so the tests import the module on an empty page of the test server.
+// Loads the smoke sample with the real browser decoder. The tests import the
+// module on an empty page of the test server, without the game.
 import { expect, test, type Page } from "@playwright/test";
 
 const levels = ["1k", "2k", "4k"] as const;

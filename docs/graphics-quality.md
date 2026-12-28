@@ -7,7 +7,8 @@ Earth is requested before the start button is pressed. A returning player can sk
 screen, see [The saved mode](#the-saved-mode).
 
 The chosen level decides which files the [loading screen](loading-screen.md) waits for.
-The globe is still drawn from `earth.png`, so **the level has no visible effect yet**.
+The globe is drawn from the maps of this level, see [Earth surface](earth-surface.md). The
+builds without the Earth package always draw `earth.png`, so there the level has no effect.
 
 ## Files
 
@@ -94,9 +95,8 @@ the shared `terrain.bin`.
 - **They must follow the package version.** A test fails if `EARTH_SIZES.version` differs
   from `earth-assets.lock.json`. It cannot check the bytes; see
   [Changing the version](earth-assets.md#changing-the-version).
-- **The size does not contain `earth.png`,** which every start also downloads. The
-  deployed builds without the package download only that picture, whichever level is
-  chosen.
+- **The deployed builds without the package** download only `earth.png`, whichever level is
+  chosen. The shown sizes do not apply to them.
 
 ## The screen
 
