@@ -29,7 +29,11 @@ import { createTrails } from "./trail.ts";
 import "./style.css";
 import { createClouds } from "./clouds.ts";
 import { createCloudShadows } from "./cloudShadow.ts";
-import { createEarthLoader, type EarthResolution } from "./earth/assets.ts";
+import {
+  createEarthLoader,
+  EarthAssetError,
+  type EarthResolution,
+} from "./earth/assets.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { recommendResolution } from "./earth/quality.ts";
 import { createLoadingScreen } from "./loadingScreen.ts";
@@ -54,8 +58,12 @@ const loading = createLoadingScreen(requiredElement("#loading"));
 const hasEarthPackage =
   import.meta.env.DEV || import.meta.env.VITE_EARTH_ASSET_SOURCE === "remote";
 
+/** Aborted by showError(): the start cannot go on, and its downloads have to stop. */
+const failure = new AbortController();
+
 function showError(message: string, cause: unknown) {
   console.error(message, cause);
+  failure.abort(cause);
   loading.hide();
   error.textContent = message;
   error.hidden = false;
@@ -125,27 +133,73 @@ async function selectResolution(
   return resolution;
 }
 
+type EarthLoader = ReturnType<typeof createEarthLoader>;
+
 /**
- * Loads the five files of the chosen level and shows their number on the loading
- * screen. The globe still uses earth.png, so the decoded files are freed at once; the
- * globe made of them (KAN-37) has to keep them.
- * Input: the chosen level.
- * Rejects if a file cannot be loaded, so the flight does not start without it.
+ * Makes one attempt to download everything the start needs: earth.png and, if the build
+ * has the package, the five files of the chosen level, whose number is shown. The globe
+ * still uses earth.png, so the decoded maps are freed at once; the globe made of them
+ * (KAN-37) has to keep them.
+ * Input: the loader and the chosen level.
+ * Returns the picture of the globe and dispose(). Rejects with the first failure; then
+ * the other downloads stop, and nothing of the attempt stays in the memory.
  */
-async function loadEarthPackage(resolution: EarthResolution) {
-  if (!hasEarthPackage) return;
-  loading.showFiles(resolution, 0);
-  const layers = await createEarthLoader().load(resolution, {
-    onProgress: ({ completed }) => loading.showFiles(resolution, completed),
-  });
-  layers.dispose();
+async function loadStartupFiles(
+  loader: EarthLoader,
+  resolution: EarthResolution,
+) {
+  const attempt = new AbortController();
+  const signal = AbortSignal.any([attempt.signal, failure.signal]);
+  const picture = loader.loadPicture({ signal });
+  const maps = hasEarthPackage
+    ? loader.load(resolution, {
+        signal,
+        onProgress: ({ completed }) => loading.showFiles(resolution, completed),
+      })
+    : undefined;
+  if (maps) loading.showFiles(resolution, 0);
+  try {
+    const [ready, layers] = await Promise.all([picture, maps]);
+    layers?.dispose();
+    return ready;
+  } catch (cause) {
+    attempt.abort(cause);
+    // One of the two may have succeeded before the other failed.
+    for (const result of await Promise.allSettled([picture, maps]))
+      if (result.status === "fulfilled") result.value?.dispose();
+    throw cause;
+  }
+}
+
+/**
+ * Downloads the files of the start, and after every failed attempt waits until the
+ * player asks for a new one. The attempts share the loader, so they use the same
+ * addresses.
+ * Input: the chosen level.
+ * Returns the picture of the globe and dispose(), or undefined if showError() stopped the
+ * start. Rejects if a setting is wrong, because a new attempt would not help.
+ */
+async function loadUntilReady(resolution: EarthResolution) {
+  const loader = createEarthLoader();
+  while (!hasFailed()) {
+    loading.show("load");
+    try {
+      return await loadStartupFiles(loader, resolution);
+    } catch (cause) {
+      if (hasFailed()) return undefined;
+      if (!(cause instanceof EarthAssetError)) throw cause;
+      console.error("The download failed.", cause);
+      await loading.showFailure(cause);
+    }
+  }
+  return undefined;
 }
 
 /**
  * Returns whether an error message is on the screen. The graphics context can be lost
  * at any time, so start() has to check this after everything it waits for.
  */
-const hasFailed = () => !error.hidden;
+const hasFailed = () => failure.signal.aborted;
 
 async function start() {
   const renderer = new THREE.WebGLRenderer({
@@ -193,21 +247,18 @@ async function start() {
   const resolution = await selectResolution(renderer, controlScheme);
   if (!resolution || hasFailed()) return;
 
-  loading.show("load");
-  const [image] = await Promise.all([
-    new THREE.ImageLoader().loadAsync(`${import.meta.env.BASE_URL}earth.png`),
-    loadEarthPackage(resolution),
-  ]);
-
-  if (hasFailed()) return;
+  const loaded = await loadUntilReady(resolution);
+  if (!loaded || hasFailed()) return;
 
   loading.show("surface");
+  const image = loaded.picture.image as ImageBitmap;
   const canvas = document.createElement("canvas");
   canvas.width = image.width;
   canvas.height = image.height;
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("A Föld képének feldolgozása nem támogatott.");
   context.drawImage(image, 0, 0);
+  loaded.dispose();
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < pixels.data.length; i += 4) {
     const r = pixels.data[i];
@@ -221,6 +272,8 @@ async function start() {
   }
   context.putImageData(pixels, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
+  // The loader has already turned the picture, so its first row is the south.
+  texture.flipY = false;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
 

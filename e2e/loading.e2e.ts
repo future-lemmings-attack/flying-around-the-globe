@@ -732,8 +732,9 @@ test("KAN-35 AC3: the real operations change the status, without a delay", async
     "Shaping the terrain…",
     "Getting ready for takeoff…",
   ]);
-  // Three.js checks the shaders every 10 ms; nothing else may wait.
-  expect(timers.filter((delay) => delay > 10)).toEqual([]);
+  // Three.js checks the shaders every 10 ms, and the downloads have a time limit of 20
+  // seconds; nothing else may wait.
+  expect(timers.filter((delay) => delay > 10 && delay !== 20_000)).toEqual([]);
 });
 
 test("KAN-35 AC4: nothing runs on the quality screen", async ({ page }) => {
@@ -789,17 +790,12 @@ test("KAN-35 AC4, AC5: the first frame hands over the controls to one loop", asy
   await page.keyboard.up("a");
 });
 
-test("KAN-35: a failed file replaces the status with the error", async ({
-  page,
-}) => {
-  await openGated(page);
-  await page.route(/\/lakes\.png/, (route) => route.fulfill({ status: 404 }));
-  await startWith(page, "1K");
-  await expect(page.getByRole("alert")).toBeVisible();
-  await expect(loading(page)).toBeHidden();
-  await expectWaiting(page);
-  expect(await flight(page)).toBeNull();
-});
+/** Takes away the graphics context, as a browser can do at any time. */
+const loseGraphics = (page: Page) =>
+  page.locator("#app canvas").evaluate((canvas) => {
+    const gl = (canvas as HTMLCanvasElement).getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  });
 
 for (const moment of ["download", "first frame"] as const)
   test(`KAN-35 AC4: a graphics failure during the ${moment} stops the start`, async ({
@@ -816,14 +812,13 @@ for (const moment of ["download", "first frame"] as const)
     if (moment === "download") await expect.poll(() => maps.length).toBe(5);
     else await expect.poll(() => queued(page)).toBe(1);
 
-    await page.locator("#app canvas").evaluate((canvas) => {
-      const gl = (canvas as HTMLCanvasElement).getContext("webgl2");
-      gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    });
+    await loseGraphics(page);
     await expect(page.getByRole("alert")).toBeVisible();
     for (const route of maps) await route.continue();
-    // The hidden counter still works, so it shows when the last file is ready.
-    await expect(page.locator("#loading-files")).toContainText("5 of 5");
+    // The files of a stopped start are not counted any more (KAN-36).
+    await expect(page.locator("#loading-files")).toContainText(
+      moment === "download" ? "0 of 5" : "5 of 5",
+    );
     await drawFrame(page);
 
     await expect(page.getByRole("alert")).toBeVisible();
@@ -832,3 +827,233 @@ for (const moment of ["download", "first frame"] as const)
     // No loop asks for the next frame.
     expect(await queued(page)).toBe(0);
   });
+
+// KAN-36: a failed download can be repeated without reloading the page.
+const retryButton = (page: Page) =>
+  loading(page).getByRole("button", { name: "Retry" });
+/** Answers every matching request with an error until the returned function runs. */
+async function failRequests(
+  page: Page,
+  pattern: RegExp,
+  answer: { status: number; headers?: Record<string, string> },
+) {
+  await page.route(pattern, (route) => route.fulfill(answer));
+  return () => page.unroute(pattern);
+}
+
+test.describe("KAN-36 on a small touchscreen", () => {
+  test.use({ viewport: { width: 320, height: 480 }, hasTouch: true });
+
+  for (const [problem, reason] of [
+    [404, "HTTP 404"],
+    [403, "HTTP 403"],
+    ["timeout", "no data for 20 seconds"],
+  ] as const)
+    test(`KAN-36 AC1: ${problem} names the file and offers a retry`, async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await openGated(page);
+      let repair = () => page.unroute(/\/lakes\.png/);
+      if (problem === "timeout") {
+        const held = await holdRequests(page, /\/lakes\.png/);
+        await startWith(page, "2K");
+        await expect.poll(() => held.length).toBe(1);
+        await expect(status(page)).toContainText("4 of 5 files ready");
+        await page.clock.fastForward(20_000);
+      } else {
+        repair = await failRequests(page, /\/lakes\.png/, { status: problem });
+        await startWith(page, "2K");
+      }
+      await expect(status(page)).toHaveText(
+        `Loading failed Could not load 2k/lakes.png (${reason}).`,
+      );
+      await expectWaiting(page);
+      await expect(retryButton(page)).toBeEnabled();
+      await retryButton(page).scrollIntoViewIfNeeded();
+      await expect(retryButton(page)).toBeInViewport({ ratio: 1 });
+      const overflow = await loading(page).evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      await repair();
+      await retryButton(page).tap();
+      await expect(page.locator("#speed")).toBeVisible();
+    });
+});
+
+test("KAN-36 AC2: 429 asks for patience and never repeats by itself", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openGated(page);
+  const requests = earthRequests(page);
+  const repair = await failRequests(page, /\/lakes\.png/, {
+    status: 429,
+    headers: { "Retry-After": "120" },
+  });
+  await startWith(page, "1K");
+  await expect(status(page)).toHaveText(
+    "Loading failed The server is busy: 1k/lakes.png (HTTP 429). Please wait 120 seconds, then retry.",
+  );
+  await expect(retryButton(page)).toBeDisabled();
+  const { length } = requests;
+  await page.clock.fastForward(90_000);
+  await expect(retryButton(page)).toBeDisabled();
+  await page.clock.fastForward(30_000);
+  await expect(retryButton(page)).toBeEnabled();
+  await expect(status(page)).toHaveText("Loading failed You can retry now.");
+  await page.clock.fastForward(600_000);
+  expect(requests).toHaveLength(length);
+  await repair();
+  await retryButton(page).click();
+  await expect(page.locator("#speed")).toBeVisible();
+});
+
+test("KAN-36 AC3: a retry uses the same addresses and starts the flight", async ({
+  page,
+  baseURL,
+}) => {
+  await openGated(page);
+  const urls: string[] = [];
+  page.on("request", (request) => urls.push(request.url()));
+  const earth = () => urls.filter((url) => /\/earth(\.png|\/v)/.test(url));
+  const repair = await failRequests(page, /\/lakes\.png/, { status: 404 });
+  await startWith(page, "2K");
+  await expect(retryButton(page)).toBeVisible();
+  const first = earth().sort();
+  expect(first).toEqual(startFiles("2k").map((path) => baseURL + path));
+  // A reloaded page would lose this mark.
+  await page.evaluate(() => (document.body.dataset.opened = "once"));
+  await repair();
+  urls.length = 0;
+  await retryButton(page).dblclick();
+  await expect(loading(page)).toBeHidden();
+  await expect
+    .poll(async () => (await flight(page))?.frames ?? 0)
+    .toBeGreaterThan(1);
+  expect(earth().sort()).toEqual(first);
+  expect(urls.filter((url) => new URL(url).origin !== baseURL)).toEqual([]);
+  expect((await state(page))?.resolution).toBe("2k");
+  await expect(page.locator("body")).toHaveAttribute("data-opened", "once");
+});
+
+test("KAN-36 AC4: an old attempt leaves no count, texture or second loop", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const spied = window as unknown as {
+      __bitmaps: ImageBitmap[];
+      /** Finishes the held decodings; undefined if they are not held. */
+      __held?: (() => void)[];
+    };
+    spied.__bitmaps = [];
+    spied.__held = [];
+    const decode = window.createImageBitmap.bind(window);
+    window.createImageBitmap = async (...input: unknown[]) => {
+      const bitmap = await (
+        decode as (...input: unknown[]) => Promise<ImageBitmap>
+      )(...input);
+      spied.__bitmaps.push(bitmap);
+      const { __held } = spied;
+      if (__held) await new Promise<void>((resolve) => __held.push(resolve));
+      return bitmap;
+    };
+  });
+  const held = () =>
+    page.evaluate(
+      () => (window as unknown as { __held?: unknown[] }).__held?.length,
+    );
+  /** Returns how many decoded pictures still use memory. */
+  const open = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __bitmaps: ImageBitmap[] }).__bitmaps.filter(
+          ({ width }) => width > 0,
+        ).length,
+    );
+  await openGated(page);
+  const lakes = await holdRequests(page, /\/lakes\.png/);
+  await startWith(page, "1K");
+  // Three maps and earth.png have arrived and are being decoded.
+  await expect.poll(held).toBe(4);
+  await lakes[0].fulfill({ status: 404 });
+  await expect(retryButton(page)).toBeVisible();
+
+  // The old pictures get ready while the new attempt has no response yet.
+  const maps = await holdRequests(page, /\/earth\/v/);
+  await retryButton(page).click();
+  await expect.poll(() => maps.length).toBe(5);
+  await page.evaluate(() => {
+    const spied = window as unknown as { __held?: (() => void)[] };
+    const finish = spied.__held ?? [];
+    spied.__held = undefined;
+    for (const release of finish) release();
+  });
+  // Only earth.png of the new attempt may stay open.
+  await expect.poll(open).toBe(1);
+  await expect(status(page)).toHaveText(
+    "Loading the Earth… 1K · 0 of 5 files ready",
+  );
+
+  // The second attempt fails too, after some of its files are ready.
+  const isLakes = (route: Route) => route.request().url().includes("lakes");
+  for (const route of maps) if (!isLakes(route)) await route.continue();
+  await expect(status(page)).toContainText("4 of 5 files ready");
+  await maps.find(isLakes)!.fulfill({ status: 404 });
+  await expect(retryButton(page)).toBeVisible();
+  await expect.poll(open).toBe(0);
+
+  await page.unroute(/\/earth\/v/);
+  await page.unroute(/\/lakes\.png/);
+  await holdFrames(page);
+  await retryButton(page).click();
+  await expect.poll(() => queued(page)).toBe(1);
+  for (let frames = 1; frames <= 4; frames++) {
+    await drawFrame(page);
+    expect((await flight(page))?.frames).toBe(frames);
+    expect(await queued(page)).toBe(1);
+  }
+  await expect(loading(page)).toBeHidden();
+  expect(await open()).toBe(0);
+});
+
+test("KAN-36 AC7: a failed earth.png stops the package and can be retried", async ({
+  page,
+}) => {
+  await openGated(page);
+  const maps = await holdRequests(page, /\/earth\/v/);
+  const picture = await holdRequests(page, /\/earth\.png/);
+  const cancelled: string[] = [];
+  page.on("requestfailed", (request) => {
+    if (request.url().includes("/earth/v")) cancelled.push(request.url());
+  });
+  await startWith(page, "1K");
+  await expect.poll(() => maps.length).toBe(5);
+  await expect.poll(() => picture.length).toBe(1);
+  await picture[0].fulfill({ status: 500 });
+  await expect(status(page)).toHaveText(
+    "Loading failed Could not load earth.png (HTTP 500).",
+  );
+  await expect.poll(() => cancelled.length).toBe(5);
+  await page.unroute(/\/earth\/v/);
+  await page.unroute(/\/earth\.png/);
+  await retryButton(page).click();
+  await expect(page.locator("#speed")).toBeVisible();
+});
+
+test("KAN-36 AC8: a graphics failure replaces the retry", async ({ page }) => {
+  await openGated(page);
+  const requests = earthRequests(page);
+  await failRequests(page, /\/lakes\.png/, { status: 404 });
+  await startWith(page, "1K");
+  await expect(retryButton(page)).toBeVisible();
+  const { length } = requests;
+  await loseGraphics(page);
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(loading(page)).toBeHidden();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expectWaiting(page);
+  expect(requests).toHaveLength(length);
+});

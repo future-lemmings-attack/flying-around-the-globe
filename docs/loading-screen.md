@@ -6,22 +6,23 @@ first playable frame. The player gets the plane exactly when the screen disappea
 
 ## Files
 
-| File                   | Role                                                              |
-| ---------------------- | ----------------------------------------------------------------- |
-| `index.html`           | `#loading`: title, drawing and status; `#hud`: the hidden HUD     |
-| `src/style.css`        | Layout and the orbit animation of the plane                       |
-| `src/loadingScreen.ts` | `createLoadingScreen()`: changes the texts and the visibility     |
-| `src/main.ts`          | `start()` calls it when an operation starts; `loadEarthPackage()` |
-| `e2e/loading.e2e.ts`   | The tests, named `KAN-35`                                         |
+| File                   | Role                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `index.html`           | `#loading`: title, drawing and status; `#hud`: the hidden HUD                        |
+| `src/style.css`        | Layout and the orbit animation of the plane                                          |
+| `src/loadingScreen.ts` | `createLoadingScreen()`: changes the texts and the visibility                        |
+| `src/main.ts`          | `start()` calls it when an operation starts; `loadUntilReady()` repeats the download |
+| `e2e/loading.e2e.ts`   | The tests, named `KAN-35` and `KAN-36`                                               |
 
-`createLoadingScreen(element)` gets the `#loading` element and returns three functions.
+`createLoadingScreen(element)` gets the `#loading` element and returns four functions.
 Each one changes the page at once:
 
-| Function                       | Effect                                                |
-| ------------------------------ | ----------------------------------------------------- |
-| `show(stage)`                  | Shows the screen with the text of the operation       |
-| `showFiles(resolution, ready)` | Shows the level and the number of ready files, 0 to 5 |
-| `hide()`                       | Hides the screen without a transition                 |
+| Function                       | Effect                                                                |
+| ------------------------------ | --------------------------------------------------------------------- |
+| `show(stage)`                  | Shows the screen with the text of the operation                       |
+| `showFiles(resolution, ready)` | Shows the level and the number of ready files, 0 to 5                 |
+| `showFailure(error)`           | Shows a failed download; the promise is fulfilled by the retry button |
+| `hide()`                       | Hides the screen without a transition                                 |
 
 ## Stages
 
@@ -54,8 +55,8 @@ earlier has no effect.
 
 ## The Earth package
 
-`loadEarthPackage()` loads the chosen level with the
-[browser loader](earth-assets.md#the-browser-loader). A missing file stops the start.
+`loadStartupFiles()` loads the chosen level and `earth.png` with the
+[browser loader](earth-assets.md#the-browser-loader). The start waits for every file.
 
 - **The globe is still drawn from `earth.png`.** The decoded layers are therefore freed
   at once. The globe that uses them (KAN-37) has to keep them.
@@ -65,9 +66,32 @@ earlier has no effect.
   condition is `hasEarthPackage` in `src/main.ts`; see
   [Earth release switch](ci.md#earth-release-switch).
 
+## A failed download
+
+If a file cannot be loaded, the status names it with the reason, the drawing stops, and the
+Retry button appears.
+
+| Case                          | Text after "Loading failed"                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| HTTP error                    | Could not load 2k/lakes.png (HTTP 404).                                          |
+| No new data for 20 seconds    | Could not load 2k/lakes.png (no data for 20 seconds).                            |
+| No connection or damaged file | Could not load 2k/lakes.png.                                                     |
+| 429                           | The server is busy: 2k/lakes.png (HTTP 429). Please wait 30 seconds, then retry. |
+| 429, after the waiting time   | You can retry now.                                                               |
+
+- **Only the player starts a new attempt.** After a 429 the button is disabled for the
+  `retryAfter` seconds of the error; then it only becomes usable.
+- **An attempt is one operation.** `loadStartupFiles()` has its own `AbortController`. The
+  first failure stops every other request, and nothing decoded stays in the memory, so a
+  late response cannot change the new counter.
+- **A new attempt requests all files again,** from the same addresses: `loadUntilReady()`
+  creates the loader once and keeps the chosen level. The browser may answer from its cache.
+- **Only the download is repeated.** The renderer, the scene and the loop are created once,
+  after a successful attempt, so there cannot be a second loop.
+
 ## Accessibility
 
-- The status is one `role="status"` region with `aria-atomic="true"`, so a screen reader
+- The status, including a failure and the end of the waiting time, is one `role="status"` region with `aria-atomic="true"`, so a screen reader
   reads the operation and the counter together. It may skip a text that is quickly
   replaced.
 - The drawing is hidden from screen readers.
@@ -77,8 +101,9 @@ earlier has no effect.
 
 ## Errors
 
-`showError()` hides the loading screen and shows `#error`. There is no retry yet
-(KAN-36): the player has to reload the page.
+Other problems, such as missing WebGL or a wrong setting, cannot be solved by a new
+download. `showError()` then hides the loading screen, stops the running downloads and
+shows `#error`. The player has to reload the page.
 
 The graphics context can also be lost while `start()` waits for something. It therefore
 calls `hasFailed()` after every wait and stops if a message is already shown. A new

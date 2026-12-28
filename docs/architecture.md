@@ -44,7 +44,8 @@ current step, except during step 4:
 4. `selectResolution()` measures the device, shows the data sizes and the control guide,
    and waits until the player chooses a detail level, see [Graphics quality](graphics-quality.md).
 5. It loads `earth.png` and, if the build has the Earth package, the five files of the
-   chosen level. It waits for all of them; the globe uses only `earth.png` yet.
+   chosen level. It waits for all of them, and after a failure for the player's retry; the
+   globe uses only `earth.png` yet.
 6. It brightens the dark ocean pixels on a canvas and uses the result as the texture of
    the globe, a sphere with the radius `RADIUS`.
 7. It creates the flight above southern Africa (30° S, 26° E), heading north, and then
@@ -85,11 +86,14 @@ its place exponentially, except in the first frame, where it jumps there.
 `showError()` logs the cause and shows a message in `#error`. The messages are Hungarian,
 like the rest of the user interface. It is used in three cases:
 
-- `start()` fails: WebGL is not available, `VITE_EARTH_RESOLUTION` is wrong, or
-  `earth.png` or a file of the Earth package cannot be loaded.
+- `start()` fails: WebGL is not available or a `VITE_EARTH_*` setting is wrong.
 - `MAX_TEXTURE_SIZE` is below 1024, so not even the 1K maps fit.
 - `webglcontextlost`: the browser took away the graphics context. The player has to
   reload the page.
+
+It also stops the running downloads and the rest of the start. A failed download is not
+such an error: the [loading screen](loading-screen.md#a-failed-download) shows it with a
+retry button.
 
 A missing HTML element throws an error in `requiredElement()`. For `#app` and `#error`
 this happens before `showError()` can work, so the message is only in the console.

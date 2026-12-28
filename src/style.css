@@ -83,9 +83,9 @@ canvas {
   min-height: 1.5em;
   font-variant-numeric: tabular-nums;
 }
-/* Csökkentett mozgásnál a gép áll. */
+/* Csökkentett mozgásnál és letöltési hiba után (KAN-36) a gép áll. */
 @media (prefers-reduced-motion: no-preference) {
-  #loading-plane {
+  #loading:not(.failed) #loading-plane {
     animation: loading-orbit 6s linear infinite;
   }
 }
@@ -159,6 +159,7 @@ canvas {
 #quality dd {
   margin: 0;
 }
+#loading button,
 #quality button {
   margin-top: 0.75rem;
   padding: 0.8rem 1.5rem;
@@ -170,10 +171,12 @@ canvas {
   font-weight: 700;
   cursor: pointer;
 }
+#loading button:disabled,
 #quality button:disabled {
   cursor: default;
   opacity: 0.5;
 }
+#loading :focus-visible,
 #quality :focus-visible {
   outline: 3px solid white;
   outline-offset: 3px;
