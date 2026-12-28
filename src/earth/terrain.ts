@@ -1,7 +1,7 @@
 // The shape of the globe: raises the mountains out of the sphere and tells the height of
 // the drawn surface. The grid and the rules of the seam are described in docs/terrain.md.
 import { SphereGeometry, Vector3, type BufferGeometry } from "three";
-import { RADIUS, TERRAIN_HEIGHT } from "../scale.ts";
+import { RADIUS, TERRAIN_HEIGHT, TERRAIN_SMOOTHING } from "../scale.ts";
 
 /** Cells of the grid from west to east and from north to south. */
 const CELLS_AROUND = 512;
@@ -12,6 +12,8 @@ const CELL_ANGLE = (2 * Math.PI) / CELLS_AROUND;
 const COLUMNS = CELLS_AROUND + 1;
 /** Number of samples in terrain.bin and of vertices in the mesh. */
 const SAMPLES = COLUMNS * (CELLS_DOWN + 1);
+/** Number of places whose height smoothSurface() averages. */
+const SMOOTHING_POINTS = 64;
 /** Scene units of one step of a 16-bit sample. */
 const UNITS_PER_STEP = TERRAIN_HEIGHT / 65_535;
 
@@ -139,5 +141,42 @@ export function raiseTerrain(
         cornerShare * cornerHeight) /
         (northWestShare + southEastShare + cornerShare)
     );
+  };
+}
+
+/**
+ * Smooths the terrain for the flight, so that the plane does not shake above every rock and
+ * starts to climb before it reaches a mountain. The result depends only on the place, not on
+ * the time or on the way of the plane.
+ * Input: the surface, as raiseTerrain() returns it.
+ * Returns a function that tells the weighted average radius of the ground within
+ * TERRAIN_SMOOTHING. It allocates nothing and only reads the direction.
+ */
+export function smoothSurface(surfaceRadius: SurfaceRadius): SurfaceRadius {
+  // Evenly spread directions in space (a Fibonacci sphere). They do not belong to north, so
+  // the average has no jump at the poles or at the date line.
+  const turn = Math.PI * (3 - Math.sqrt(5));
+  const offsets = Array.from({ length: SMOOTHING_POINTS }, (_, i) => {
+    const y = 1 - (2 * i + 1) / SMOOTHING_POINTS;
+    const side = Math.sqrt(1 - y * y);
+    return new Vector3(Math.cos(turn * i) * side, y, Math.sin(turn * i) * side);
+  });
+  const place = new Vector3();
+
+  return (direction) => {
+    let sum = 0;
+    let weights = 0;
+    for (const offset of offsets) {
+      // The offsets along the surface reach the edge of the circle. Their weight is 0, the
+      // weight of those that point up or down, so to the middle, is 1.
+      const weight = offset.dot(direction) ** 2;
+      place
+        .copy(direction)
+        .addScaledVector(offset, TERRAIN_SMOOTHING / RADIUS)
+        .normalize();
+      sum += weight * (surfaceRadius(place) - RADIUS);
+      weights += weight;
+    }
+    return RADIUS + sum / weights;
   };
 }

@@ -73,7 +73,8 @@ slower than real time.
 
 1. `stepFlight()` moves the maneuver and the flight.
 2. The compass and the speed HUD are updated.
-3. The plane is placed on its path and gets its bank and maneuver.
+3. The plane is placed on its path, above the [terrain](terrain.md#flying-above-the-terrain),
+   and gets its bank and maneuver.
 4. The shadow of the plane, the trails and the smoke follow the visible plane.
 5. `dissipateClouds()` pushes away the touched clouds, then the clouds move, and their
    shadows follow.
@@ -86,7 +87,8 @@ coordinates from step 3.
 
 `flight.position` is a unit vector from the centre of the Earth, and `flight.heading` is
 a unit vector tangent to the surface. Objects are placed by multiplying the position by
-`RADIUS` plus an altitude from `src/scale.ts`. +Y is geographic north.
+`RADIUS` plus an altitude from `src/scale.ts`; the plane and the shadows use the height of the
+[terrain](terrain.md) instead of `RADIUS`. +Y is geographic north.
 
 The camera is above the plane at `CAMERA_ALTITUDE` and looks down at it. Its up direction
 is the heading, so the direction of travel always points up on the screen. It approaches

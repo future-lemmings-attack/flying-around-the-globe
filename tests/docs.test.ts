@@ -98,7 +98,7 @@ test("KAN-38 AC11: the terrain is documented", () => {
   for (const topic of [
     ...["raiseTerrain()", "createGlobeGeometry()", "terrain.bin", "513"],
     ...["north to south", "west to east", "TERRAIN_HEIGHT", "surfaceRadius"],
-    ...["date line", "pole", "normals", "RELIEF_STRENGTH", "KAN-39"],
+    ...["date line", "pole", "normals", "RELIEF_STRENGTH"],
   ])
     assert.ok(terrain.includes(topic), topic);
   assert.doesNotMatch(terrain, /[áéíóöőúüű]/i);
@@ -112,4 +112,16 @@ test("KAN-38 AC11: the terrain is documented", () => {
       .join("\n"),
     /The surface is smooth|the place of the terrain/,
   );
+});
+
+test("KAN-39 AC9: the flight above the terrain is documented", () => {
+  const terrain = read("docs/terrain.md");
+  for (const topic of [
+    ...["smoothSurface()", "TERRAIN_SMOOTHING", "FLIGHT_ALTITUDE", "camera"],
+    ...["## Flying above the terrain", "trail"],
+  ])
+    assert.ok(terrain.includes(topic), topic);
+  assert.doesNotMatch(terrain, /KAN-39 changes this|Until KAN-39/);
+  assert.ok(read("docs/scale.md").includes("`TERRAIN_SMOOTHING`"));
+  assert.ok(read("docs/aircraft.md").includes("terrain.md"));
 });

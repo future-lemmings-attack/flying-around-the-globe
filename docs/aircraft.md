@@ -97,6 +97,8 @@ three draw calls: the body, the transparent canopy and the propeller.
 - `createTrails()` draws two soft-edged ribbons in one mesh, so they cost one
   draw call. They start at the wingtips, in the order of `plane.trailOrigins`.
   There is no engine trail: a low-flying propeller plane does not make one.
+- The plane follows the mountains, and the points of the trails stay where they were made, see
+  [Terrain](terrain.md#flying-above-the-terrain).
 - Samples are preallocated. `MAX_SAMPLES` times `SAMPLE_INTERVAL` must be longer
   than `LIFETIME`, otherwise the ends are cut off.
 - The origins come from the last section of `WING` in `src/plane.ts`, so they

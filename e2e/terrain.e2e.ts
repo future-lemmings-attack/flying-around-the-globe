@@ -21,6 +21,10 @@ interface TerrainState {
   /** Heights above the sphere: the ground under the plane, and its shadow. */
   surfaceHeight: number;
   shadowAltitude: number;
+  planeAltitude: number;
+  cameraAltitude: number;
+  /** Distance of the plane from the middle of the picture; 1 is the edge. */
+  planeOffset: number;
 }
 const state = (page: Page) =>
   page.evaluate(
@@ -348,4 +352,41 @@ test("AC10: the graphics probe draws a globe as detailed as the game", async ({
     return counts;
   });
   expect(vertices).toEqual([513 * 257]);
+});
+
+test("KAN-39 AC5: the plane follows a mountain in the middle of the picture", async ({
+  page,
+}) => {
+  // The start (30° S) is on the top, 0.24 high; the ground falls to the sea in 5.6°.
+  const mountain = Buffer.alloc(plateau.length);
+  for (let i = 0; i < mountain.length / 2; i++) {
+    const cells = Math.abs(Math.floor(i / 513) - 171);
+    mountain.writeUInt16LE(
+      Math.round(52_428 * Math.max(0, 1 - cells / 8)),
+      i * 2,
+    );
+  }
+  await page.route("**/terrain.bin", (route) =>
+    route.fulfill({ body: mountain }),
+  );
+  await startGame(page);
+  await expect
+    .poll(async () => (await state(page))?.frames ?? 0)
+    .toBeGreaterThan(0);
+  const start = (await state(page))!;
+  expect(start.planeAltitude).toBeGreaterThan(0.7);
+  let now = start;
+  await expect
+    .poll(
+      async () => {
+        now = (await state(page))!;
+        expect(now.planeAltitude - now.surfaceHeight).toBeGreaterThan(0.35);
+        expect(Math.abs(now.cameraAltitude - 4.8)).toBeLessThan(0.02);
+        expect(now.planeOffset).toBeLessThan(1e-6);
+        return now.planeAltitude;
+      },
+      { intervals: [50] },
+    )
+    .toBeCloseTo(0.52, 6);
+  expect(now.surfaceHeight).toBe(0);
 });

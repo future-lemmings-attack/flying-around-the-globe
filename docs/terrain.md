@@ -6,16 +6,17 @@ given place.
 
 ## Files
 
-| File                                | Role                                                       |
-| ----------------------------------- | ---------------------------------------------------------- |
-| `src/earth/terrain.ts`              | `createGlobeGeometry()`, `raiseTerrain()`, `SurfaceRadius` |
-| `src/earth/assets.ts`               | `decodeTerrain()` checks the length and reads the samples  |
-| `src/scale.ts`                      | `TERRAIN_HEIGHT`                                           |
-| `src/earth/material.ts`             | `RELIEF_STRENGTH` and the direction of the light           |
-| `src/earth/shaders/earth.frag.glsl` | `slopeToLight()`: the shading                              |
-| `src/main.ts`                       | Raises the terrain and gives its height to the shadows     |
-| `tests/terrain.test.ts`             | Vertices, seam, poles, height, plane and shadows           |
-| `e2e/terrain.e2e.ts`                | Shading, visible shadow, loading and the probe             |
+| File                                | Role                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------- |
+| `src/earth/terrain.ts`              | `createGlobeGeometry()`, `raiseTerrain()`, `smoothSurface()`, `SurfaceRadius` |
+| `src/earth/assets.ts`               | `decodeTerrain()` checks the length and reads the samples                     |
+| `src/scale.ts`                      | `TERRAIN_HEIGHT`, `TERRAIN_SMOOTHING`                                         |
+| `src/earth/material.ts`             | `RELIEF_STRENGTH` and the direction of the light                              |
+| `src/earth/shaders/earth.frag.glsl` | `slopeToLight()`: the shading                                                 |
+| `src/main.ts`                       | Raises the terrain and gives its height to the shadows and the plane          |
+| `tests/terrain.test.ts`             | Vertices, seam, poles, height, plane and shadows                              |
+| `tests/terrain-flight.test.ts`      | Height of the plane and of the trails along a route                           |
+| `e2e/terrain.e2e.ts`                | Shading, visible shadow, loading and the probe                                |
 
 ## The grid
 
@@ -56,10 +57,32 @@ to 0.04, half of the height of the shadows. If you change the segments or the di
 cells, change `surfaceRadius` too; the `AC4` test compares it with the mesh.
 
 - The shadows of the plane and of the clouds use it, see [Surface shadows](shadows.md).
-- The plane and its trails do not: they still fly at a fixed distance from the middle of the
-  globe. KAN-39 changes this.
+- The plane uses its smoothed version, see [below](#flying-above-the-terrain).
 - Without the Earth package there are no heights. The globe of `earth.png` is smooth, and
   `start()` uses a function that always returns `RADIUS`.
+
+## Flying above the terrain
+
+`smoothSurface(surfaceRadius)` returns a function of the same kind, which tells the weighted
+average of the ground within `TERRAIN_SMOOTHING` (0.4 units). In every frame `start()` puts the
+plane `FLIGHT_ALTITUDE` (0.52) above this average.
+
+- **Why an average:** directly above the mesh the fastest plane would climb and sink with up to
+  2 units per second, and it would shake. With the average it is about 0.4, and the climb starts
+  before the mountain.
+- **Only the place counts:** there is no state and no time in it, so the height is the same from
+  every direction and with every frame rate. The 64 sample points are fixed directions in space,
+  not north and east, so there is no jump at the date line or at a pole.
+- **Clearance:** a narrow ridge is higher than the average around it. In the real data the middle
+  of the plane stays about 0.4 units or more above the ground.
+- **Even height:** farther than 0.4 units from land the plane is exactly 0.52 above the sea.
+- **The trail and the smoke** start at the plane and keep their world coordinates. Each point of
+  the trail therefore stays above the terrain of its own place. Do not move old points with the
+  height of the plane, or the trail would sink into the mountain behind it.
+- **The camera** keeps 4.8 units from the sphere and looks at the plane, so the plane stays in the
+  middle. Above high mountains it looks up to 6% larger.
+- **The clouds** keep their height, so above mountains the plane is higher than the clouds. It
+  still pushes them away, because only the angle counts there.
 
 ## Shading
 
@@ -73,12 +96,14 @@ side opposite to the shadows (`SHADOW_CONFIG`), everywhere on the Earth.
 
 ## Tuning
 
-- **`TERRAIN_HEIGHT`:** the plane flies at `FLIGHT_ALTITUDE` (0.52) and reaches 0.2 units
-  below that in a roll. Until KAN-39 the terrain must stay below the difference, 0.32. The
-  `AC7` test checks it. Higher mountains also cut more of the flat shadows.
+- **`TERRAIN_HEIGHT`:** the plane reaches 0.2 units below its middle in a roll. While the
+  highest terrain is below the difference from `FLIGHT_ALTITUDE`, 0.32, no smoothing can lead it
+  into the ground; the `AC7` test checks it. Higher mountains also cut more of the flat shadows.
+- **`TERRAIN_SMOOTHING`:** a larger circle gives a calmer flight, but less room above narrow
+  ridges. `tests/terrain-flight.test.ts` checks both.
 - **`RELIEF_STRENGTH`:** 0 turns the shading off. From about 3 the steepest slopes are black.
 
 ## Tests with the real package
 
-One test in each file reads `local-assets/earth-v1.3.0/terrain.bin`. They are skipped if it is
+Some tests in each file read `local-assets/earth-v1.3.0/terrain.bin`. They are skipped if it is
 missing, so also in CI, where artificial grids check the same rules.
