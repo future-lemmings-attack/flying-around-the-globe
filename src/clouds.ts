@@ -10,18 +10,19 @@ import {
 const CLOUD_GROUP_COUNT = 11;
 const MIN_CLOUDS_PER_GROUP = 18;
 const MAX_CLOUDS_PER_GROUP = 28;
-const CLOUD_DRIFT_SPEED = 0.005;
+const CLOUD_DRIFT_SPEED = 0.0017;
 const CLOUD_RESPAWN_THRESHOLD = 23;
 
 /** Ennyi másodperc alatt úszik be egy pótlásként megjelenő csoport. */
 const APPEAR_SECONDS = 4;
 
 // A felhők csak a kép közepe körül léteznek. Szögtávolságok onnan mérve (rad);
-// a képernyő sarka 16:9-en kb. 0,13, 21:9-en 0,17, 32:9-en 0,29 radiánra van.
+// a képernyő sarka legfeljebb 0,485 radiánra van, mert a látómező 16:9 fölött nem
+// szélesedik (camera.ts). Egy csoport a felhőivel és az árnyékaival kb. 0,16 radiánt nyúlik ki.
 /** Ennél messzebb kerülve egy csoport a terület túloldalára kerül át. */
-const REGION_EXIT = 0.33;
+const REGION_EXIT = 0.79;
 /** Ebben a sávban, a képernyőn kívül lépnek be az áthelyezett csoportok. */
-const REGION_ENTRY = { min: 0.25, max: 0.29 };
+const REGION_ENTRY = { min: 0.67, max: 0.73 };
 
 const vertexShader = `
   varying vec2 vUv;

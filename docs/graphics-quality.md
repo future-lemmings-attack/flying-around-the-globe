@@ -35,7 +35,9 @@ builds without the Earth package always draw `earth.png`, so there the level has
 ## The probe
 
 `measureFrameTimes()` draws a textured globe with the renderer of the game, so it uses
-the real drawing surface and pixel ratio. The textures are generated, and nothing is
+the real drawing surface and pixel ratio. The camera height and the field of view are also
+those of the game, see [Scale](scale.md#camera-and-view), and the globe has as many triangles as
+the [terrain](terrain.md#raising-the-globe). The textures are generated, and nothing is
 downloaded.
 
 1. The first 5 frame intervals are the warm-up and are left out.

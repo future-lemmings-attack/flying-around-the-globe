@@ -35,6 +35,7 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 | `e2e/startGame.ts`            | Shared helper that opens the game and starts the flight                                          |
 | `e2e/earth-assets.e2e.ts`     | Decoding of the Earth maps                                                                       |
 | `e2e/earth.e2e.ts`            | The globe of the maps and the build without them, see [Earth surface](earth-surface.md)          |
+| `e2e/terrain.e2e.ts`          | Shading, shadows on the terrain and its loading, see [Terrain](terrain.md)                       |
 | `e2e/magenta.ts`              | Shared helpers: a magenta picture and its share on the screen                                    |
 | `e2e/fixtures/earth-masks/`   | Two real maps, see [Earth surface](earth-surface.md#the-test-masks)                              |
 | `e2e/fixtures/earth/`         | Small sample package, see [Earth assets](earth-assets.md)                                        |
@@ -47,7 +48,7 @@ The server runs with `--mode smoke`, which changes two things:
 - `window.__flightSmoke()` returns the current state of the game: the chosen detail level
   (`resolution`), what the globe is drawn from (`globe`: the level or `earth.png`), the detected control scheme (`controlScheme`), the pressed controls,
   bank, number of rendered frames, simulated seconds (`gameTime`), speed, flip, maneuver, smoke, and the altitudes of the
-  plane and the camera. It is a snapshot; changing it does not affect the game.
+  plane and the camera, the height of the ground under the plane (`surfaceHeight`) and of its shadow (`shadowAltitude`), the lag and the field of view of the camera (`cameraFov`). It is a snapshot; changing it does not affect the game.
 
 ## Slow rendering
 

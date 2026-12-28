@@ -1,9 +1,17 @@
 import { Vector3 } from "three";
+import { CLOUD_PUSH_SPEED } from "./scale.ts";
 
 /** Sebességszintek (rad/s): S alatt, gomb nélkül és W alatt. */
-export const MIN_SPEED = 0.06;
-export const CRUISE_SPEED = 0.09;
-export const MAX_SPEED = 0.15;
+export const MIN_SPEED = 0.026;
+export const CRUISE_SPEED = 0.039;
+export const MAX_SPEED = 0.065;
+/**
+ * Angular speed of a full turn (rad/s). Together with CRUISE_SPEED it gives the radius of
+ * a turn on the globe, so change them in proportion.
+ */
+const TURN_SPEED = 0.61;
+/** The bank of a full turn (rad); it does not depend on TURN_SPEED. */
+const MAX_BANK = 0.448;
 /** A sebesség és a fordulás beállásának gyorsasága (1/s). */
 const SPEED_RESPONSE = 1.5;
 const TURN_RESPONSE = 6;
@@ -62,7 +70,7 @@ export function createFlight(position: Vector3, heading: Vector3): Flight {
  */
 export function turnRate(
   controls: Readonly<Controls>,
-  turnSpeed = 1.4,
+  turnSpeed = TURN_SPEED,
 ): number {
   return (Number(controls.left) - Number(controls.right)) * turnSpeed;
 }
@@ -72,7 +80,7 @@ export function updateBank(
   controls: Readonly<Controls>,
   delta: number,
 ): number {
-  const target = turnRate(controls) * 0.32;
+  const target = turnRate(controls, MAX_BANK);
   return bank + (target - bank) * (1 - Math.exp(-5 * delta));
 }
 
@@ -126,7 +134,7 @@ export function advanceFlight(
   flight: Flight,
   controls: Readonly<Controls>,
   delta: number,
-  turnSpeed = 1.4,
+  turnSpeed = TURN_SPEED,
 ): void {
   flight.turn = approach(
     flight.turn,
@@ -240,7 +248,7 @@ export function dissipateClouds(
       .copy(backward)
       .addScaledVector(away, 0.5)
       .normalize()
-      .multiplyScalar(0.5);
+      .multiplyScalar(CLOUD_PUSH_SPEED);
 
     cloud.drifting = true;
     changed = true;

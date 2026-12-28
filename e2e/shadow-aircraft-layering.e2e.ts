@@ -65,9 +65,12 @@ async function measureLayering(
       const { createManeuvers } = (await import(
         paths[4]
       )) as typeof import("../src/maneuvers.ts");
-      const { RADIUS, ALTITUDE, FLIGHT_ALTITUDE } = (await import(
+      const { RADIUS } = (await import(
         paths[5]
       )) as typeof import("../src/scale.ts");
+      // Fixed low altitudes, not those of the game: in the game the shadows are too far
+      // from the plane to overlap it, so the masking would not be tested.
+      const [ALTITUDE, FLIGHT_ALTITUDE] = [0.07, 0.11];
 
       const renderer = new THREE.WebGLRenderer({
         antialias: false,

@@ -14,7 +14,7 @@ interface GameState {
   maneuver: "loop" | "roll" | null;
   smoke: boolean;
 }
-const CRUISE_SPEED = 0.09;
+const CRUISE_SPEED = 0.039;
 
 const { userAgent, isMobile, hasTouch } = devices["Pixel 7"];
 // A small window, because the software renderer is slow.
@@ -144,10 +144,10 @@ test("AC2, AC4: up and down change the speed, the middle restores it", async ({
   // Touching the edge steers at once.
   await touch.press(1, x, y - radius * 0.8);
   await expectControls(page, "accelerate");
-  await expect.poll(speed).toBeGreaterThan(CRUISE_SPEED + 0.01);
+  await expect.poll(speed).toBeGreaterThan(CRUISE_SPEED + 0.005);
   await touch.move(1, x, y + radius * 0.8);
   await expectControls(page, "brake");
-  await expect.poll(speed).toBeLessThan(CRUISE_SPEED - 0.01);
+  await expect.poll(speed).toBeLessThan(CRUISE_SPEED - 0.005);
   await touch.move(1, x + radius * 0.8, y);
   await expectControls(page, "right");
   // Back into the dead zone, with the finger still down.
@@ -168,7 +168,7 @@ test("AC3, AC4: one finger turns and accelerates until it is lifted", async ({
   await expect.poll(async () => (await state(page))!.bank).toBeGreaterThan(0.2);
   await expect
     .poll(async () => (await state(page))!.speed)
-    .toBeGreaterThan(CRUISE_SPEED + 0.01);
+    .toBeGreaterThan(CRUISE_SPEED + 0.005);
   await touch.lift(1);
   await expectControls(page);
   expect(await knobOffset(page)).toBeLessThan(1);

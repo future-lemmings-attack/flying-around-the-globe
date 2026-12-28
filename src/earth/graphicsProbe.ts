@@ -9,16 +9,17 @@ import {
   PerspectiveCamera,
   RepeatWrapping,
   Scene,
-  SphereGeometry,
   Vector2,
   type WebGLRenderer,
 } from "three";
+import { verticalFov } from "../camera.ts";
 import { CAMERA_ALTITUDE, RADIUS } from "../scale.ts";
 import {
   PROBE_SAMPLES,
   PROBE_TIME_LIMIT,
   PROBE_WARMUP_FRAMES,
 } from "./quality.ts";
+import { createGlobeGeometry } from "./terrain.ts";
 
 /** Width and height of the generated textures, in pixels. */
 const TEXTURE_SIZE = 256;
@@ -38,14 +39,15 @@ function noiseTexture(): DataTexture {
 }
 
 /**
- * Creates the test scene: a textured globe seen from the camera height of the game.
+ * Creates the test scene: a textured globe seen from the camera height and with
+ * the field of view of the game, with as many triangles as the globe of the game.
  * Input: width divided by height of the drawing surface.
  * Returns the scene, the camera and dispose(), which frees the graphics memory.
  */
 function createProbeScene(aspect: number) {
   const color = noiseTexture();
   const detail = noiseTexture();
-  const geometry = new SphereGeometry(RADIUS, 96, 64);
+  const geometry = createGlobeGeometry();
   // Not MeshStandardMaterial: for that one Three.js creates an internal texture that
   // stays in the renderer after the material is freed.
   const material = new MeshPhongMaterial({
@@ -55,7 +57,7 @@ function createProbeScene(aspect: number) {
   });
   const scene = new Scene();
   scene.add(new Mesh(geometry, material), new HemisphereLight());
-  const camera = new PerspectiveCamera(42, aspect, 0.05, 100);
+  const camera = new PerspectiveCamera(verticalFov(aspect), aspect, 0.05, 100);
   camera.position.z = RADIUS + CAMERA_ALTITUDE;
   return {
     scene,

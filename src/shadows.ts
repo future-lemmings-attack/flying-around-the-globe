@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SHADOW_ALTITUDE } from "./scale.ts";
 
 /** Stencil bit reserved for the visible aircraft body. */
 export const AIRCRAFT_STENCIL_BIT = 1;
@@ -10,7 +11,7 @@ const AIRCRAFT_SHADOW_STENCIL_BIT = 2;
 export const SHADOW_CONFIG = Object.freeze({
   azimuthDegrees: 45,
   zenithDegrees: 30,
-  surfaceOffset: 0.08,
+  surfaceOffset: SHADOW_ALTITUDE,
 });
 
 export interface ShadowConfig {

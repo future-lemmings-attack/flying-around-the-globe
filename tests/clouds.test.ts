@@ -10,9 +10,9 @@ import { ALTITUDE, RADIUS } from "../src/scale.ts";
 const RESPAWN_THRESHOLD = 23;
 /** A kép közepének kezdeti iránya a tesztekben. */
 const CENTER = new Vector3(0.6, 0, 0.8);
-/** A terület határa, és a 21:9-es képernyő sarkának távolsága (rad). */
-const REGION_EXIT = 0.33;
-const SCREEN_CORNER = 0.171;
+/** A terület határa, és a 16:9-es képernyő sarkának távolsága (rad). */
+const REGION_EXIT = 0.79;
+const SCREEN_CORNER = 0.485;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -78,9 +78,9 @@ test("ha egy felhőnek nem jut hely, a csoport közepére kerül", () => {
 
 test("a pólusra kerülő új csoport felhői is érvényes helyet kapnak", () => {
   // A véletlengenerátor a Math.imul()-ra épül; ezzel az értékkel minden húzás
-  // 0,25, azaz az új csoport 0,26 radiánra, +Y irányban jelenik meg. Innen
+  // 0,25, azaz az új csoport 0,685 radiánra, +Y irányban jelenik meg. Innen
   // ez pontosan az északi pólus.
-  const center = new Vector3(0, Math.cos(0.26), Math.sin(0.26));
+  const center = new Vector3(0, Math.cos(0.685), Math.sin(0.685));
   const system = createClouds(new Scene(), RADIUS, ALTITUDE, center);
   const cloudCount = system.clouds.length;
   vi.spyOn(Math, "imul").mockReturnValue(0x40000000 - 1013904223);
@@ -116,7 +116,7 @@ test("az új csoport a képernyőn kívüli belépési sávban jelenik meg", () 
     const count = system.clouds.length;
     while (system.clouds.length === count) removeClouds(system, 1);
     const angle = groupsOf(system).at(-1)!.position.angleTo(CENTER);
-    assert.ok(angle >= 0.25 - 1e-10 && angle <= 0.29 + 1e-10, `${angle}`);
+    assert.ok(angle >= 0.67 - 1e-10 && angle <= 0.73 + 1e-10, `${angle}`);
   }
 });
 
@@ -166,7 +166,7 @@ test("a felhők a kamera körül maradnak, és a képernyőn kívül lépnek be"
   }
   assert.ok(
     system.clouds.every(({ position }) =>
-      groupsOf(system).some((g) => g.position.angleTo(position) < 0.06),
+      groupsOf(system).some((g) => g.position.angleTo(position) < 0.07),
     ),
   );
 });
