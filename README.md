@@ -43,7 +43,7 @@ drift away and disappear (see [Clouds](docs/clouds.md)).
 - [Graphics quality](docs/graphics-quality.md): the probe and the recommended detail level
 - [Earth surface](docs/earth-surface.md): the globe, its maps and shaders
 - [Terrain](docs/terrain.md): the mountains, their shading and the height of the ground
-- [Destination](docs/destination.md): the choice of a city, its pin and the arrow to it
+- [Destination](docs/destination.md): the choice of a city, its pin, the arrow to it and the names of the cities
 - [Loading screen](docs/loading-screen.md): the status until the first playable frame
 - [Browser tests](docs/browser-tests.md): running and writing Playwright tests
 - [Logic coverage](docs/COVERAGE.md): measured modules and thresholds

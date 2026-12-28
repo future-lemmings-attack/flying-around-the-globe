@@ -36,6 +36,8 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/earth/terrain.ts`            | Mountains and the height of the ground                   | [Terrain](terrain.md)                   |
 | `src/earth/cities.ts`             | The list of the cities                                   | [Destination](destination.md)           |
 | `src/earth/destination.ts`        | The selected city and its pin                            | [Destination](destination.md)           |
+| `src/earth/cityNames.ts`          | Visible names of cities and their layout                 | [Destination](destination.md)           |
+| `src/cityNameLayer.ts`            | Names of the cities over the picture                     | [Destination](destination.md)           |
 | `src/destinationGuide.ts`         | Arrow to the destination and the arrival                 | [Destination](destination.md)           |
 | `src/destinationPanel.ts`         | Button and panel of the destination                      | [Destination](destination.md)           |
 

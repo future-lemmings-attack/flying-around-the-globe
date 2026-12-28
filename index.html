@@ -44,6 +44,8 @@
         />
       </symbol>
     </svg>
+    <!-- Városnevek (KAN-57): a kép és a műszerek között. A src/cityNameLayer.ts kezeli. -->
+    <div id="city-names" aria-hidden="true"></div>
     <!-- A műszerek csak az első kész képkockától láthatók (KAN-35). -->
     <div id="hud" hidden>
       <!-- Iránytű HUD: a tok (#compass-case) és az üveg áll; a számlap és a
@@ -179,6 +181,10 @@
         <button id="destination-clear" type="button" hidden>
           Clear destination
         </button>
+        <label>
+          <input type="checkbox" id="city-names-toggle" />
+          Show city names
+        </label>
         <ul id="destination-list"></ul>
       </section>
     </div>
