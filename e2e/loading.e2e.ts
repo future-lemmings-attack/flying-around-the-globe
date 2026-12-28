@@ -46,6 +46,11 @@ const startFiles = (resolution: string) => [
   "/earth/v1.3.0/terrain.bin",
 ];
 
+/** The files that are requested once, after the first playable frame (KAN-40, KAN-41). */
+const waterFiles = ["wave-a.png", "wave-b.png", "noise.png"].map(
+  (name) => `/earth/v1.3.0/${name}`,
+);
+
 /**
  * Opens the game with a clock that only the test moves, so the speed of the software
  * renderer does not matter.
@@ -931,7 +936,9 @@ test("KAN-36 AC3: a retry uses the same addresses and starts the flight", async 
   await expect
     .poll(async () => (await flight(page))?.frames ?? 0)
     .toBeGreaterThan(1);
-  expect(earth().sort()).toEqual(first);
+  await expect
+    .poll(() => earth().sort())
+    .toEqual([...first, ...waterFiles.map((path) => baseURL + path)].sort());
   expect(urls.filter((url) => new URL(url).origin !== baseURL)).toEqual([]);
   expect((await state(page))?.resolution).toBe("2k");
   await expect(page.locator("body")).toHaveAttribute("data-opened", "once");
@@ -1013,8 +1020,8 @@ test("KAN-36 AC4: an old attempt leaves no count, texture or second loop", async
     expect(await queued(page)).toBe(1);
   }
   await expect(loading(page)).toBeHidden();
-  // The globe keeps the four maps of the successful attempt.
-  expect(await open()).toBe(4);
+  // The globe keeps the four maps of the successful attempt and the three of the water.
+  await expect.poll(open).toBe(4 + waterFiles.length);
 });
 
 test("KAN-36 AC8: a graphics failure replaces the retry", async ({ page }) => {
@@ -1411,6 +1418,8 @@ for (const name of levelNames)
     await expect(status(page)).toContainText(`${name} · 5 of 5 files ready`);
     await expect(loading(page)).toBeVisible();
     expect((await flight(page))?.frames).toBe(0);
+    const files = startFiles(name.toLowerCase());
+    expect(requests.sort()).toEqual(files);
 
     await drawFrame(page);
     await expect(loading(page)).toBeHidden();
@@ -1423,6 +1432,8 @@ for (const name of levelNames)
     );
     expect(globe).toBe(name.toLowerCase());
     expect(await magentaShare(page)).toBeGreaterThan(0.3);
-    expect(requests.sort()).toEqual(startFiles(name.toLowerCase()));
+    await expect
+      .poll(() => requests.sort())
+      .toEqual([...files, ...waterFiles].sort());
     expect(errors).toEqual([]);
   });

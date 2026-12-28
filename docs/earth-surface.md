@@ -3,8 +3,8 @@
 The globe shows the daytime land, the ocean and the lakes in their real places. It is drawn
 from the four maps of the chosen [detail level](graphics-quality.md), which the
 [browser loader](earth-assets.md#the-browser-loader) downloads. The mountains
-are described in [Terrain](terrain.md). The surface does not react to the lights of the
-scene; the moving water is not drawn yet.
+are described in [Terrain](terrain.md), and the moving water in [Ocean](ocean.md). The
+surface does not react to the lights of the scene.
 
 ## Files
 
@@ -33,10 +33,11 @@ color = mix(base, LAKE_COLOR, lakes.r)
 ```
 
 The slopes of the land are then made lighter or darker, see
-[Terrain](terrain.md#shading). Flat ground and water keep this colour.
+[Terrain](terrain.md#shading). Flat ground keeps this colour. The ocean gets its waves and foam,
+and the lakes their glint, before the mixing, see [Ocean](ocean.md).
 
-- **`surface.png`:** only the red channel is used, 0 for ocean and 1 for land. Green is the
-  distance from the shore and blue the depth.
+- **`surface.png`:** red is 0 for ocean and 1 for land. Green is the distance from the shore,
+  used by the [foam](ocean.md#foam). Blue is the depth and is not used.
 - **`lakes.png`:** the cover is continuous. Do not add a threshold: the Balaton is only a
   few pixels wide, and its 4K sample at 46.84° N, 17.72° E has a cover of 116/255.
 - **`LAKE_COLOR`:** `surface.png` marks the lakes as land, so they need a colour of their

@@ -33,6 +33,7 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/earth/assets.ts`             | Loader of the Earth package                              | [Earth assets](earth-assets.md)         |
 | `src/earth/createEarth.ts`        | The globe made of the maps                               | [Earth surface](earth-surface.md)       |
 | `src/earth/material.ts`           | Material and shaders of the globe                        | [Earth surface](earth-surface.md)       |
+| `src/earth/ocean.ts`              | Moving waves and foam                                    | [Ocean](ocean.md)                       |
 | `src/earth/terrain.ts`            | Mountains and the height of the ground                   | [Terrain](terrain.md)                   |
 | `src/earth/cities.ts`             | The list of the cities                                   | [Destination](destination.md)           |
 | `src/earth/destination.ts`        | The selected city and its pin                            | [Destination](destination.md)           |
@@ -70,7 +71,10 @@ current step, except during step 4:
 8. It compiles the shaders and draws the first frame.
 9. It hides the loading screen, shows the HUD, connects the keyboard and, in the
    `joystick` scheme, the joystick and the action buttons, shows the button of the
-   [destination](destination.md) if the build has the package, and starts the loop with `renderer.setAnimationLoop()`.
+   [destination](destination.md) if the build has the package, and starts the loop with
+   `renderer.setAnimationLoop()`.
+10. If the globe is made of the maps, it downloads the waves and the noise of the foam during
+    the flight, see [Ocean](ocean.md). A failure only leaves out that effect.
 
 ## Frame loop
 
@@ -84,7 +88,7 @@ slower than real time.
    and gets its bank and maneuver.
 4. The shadow of the plane, the trails and the smoke follow the visible plane.
 5. `dissipateClouds()` pushes away the touched clouds, then the clouds move, and their
-   shadows follow.
+   shadows follow, and the [waves and the foam](ocean.md) move.
 6. The camera follows, and the scene is rendered.
 
 The order matters: steps 3 to 6 use the position from step 1, and step 4 needs the world

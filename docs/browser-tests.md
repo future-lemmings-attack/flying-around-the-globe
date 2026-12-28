@@ -39,7 +39,10 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 | `e2e/city-names.e2e.ts`       | The names of the cities in the picture, see [Destination](destination.md)                        |
 | `e2e/guide.e2e.ts`            | The arrow to the destination and the arrival, see [Destination](destination.md)                  |
 | `e2e/destination.e2e.ts`      | The choice of the destination city, see [Destination](destination.md)                            |
+| `e2e/ocean.e2e.ts`            | The moving water, the glint and the late loading of the waves, see [Ocean](ocean.md)             |
+| `e2e/foam.e2e.ts`             | The foam at the shores, the glint of the lakes and the late noise, see [Ocean](ocean.md)         |
 | `e2e/magenta.ts`              | Shared helpers: a magenta picture and its share on the screen                                    |
+| `e2e/water.ts`                | Shared helpers: pictures of the water on an empty page and the state of the flight               |
 | `e2e/fixtures/earth-masks/`   | Two real maps, see [Earth surface](earth-surface.md#the-test-masks)                              |
 | `e2e/fixtures/earth/`         | Small sample package, see [Earth assets](earth-assets.md)                                        |
 
