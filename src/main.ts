@@ -7,6 +7,7 @@ import {
   updateBank,
   type Controls,
 } from "./flight.ts";
+import { verticalFov } from "./camera.ts";
 import { createCompass } from "./compass.ts";
 import {
   detectControlScheme,
@@ -38,6 +39,7 @@ import {
 import { createEarth } from "./earth/createEarth.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
+import { raiseTerrain, type SurfaceRadius } from "./earth/terrain.ts";
 import { createLoadingScreen } from "./loadingScreen.ts";
 import { chooseResolution } from "./qualityScreen.ts";
 import { readQualityMode } from "./qualityStorage.ts";
@@ -304,9 +306,10 @@ async function start() {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x071e31);
+  const aspect = window.innerWidth / window.innerHeight;
   const camera = new THREE.PerspectiveCamera(
-    42,
-    window.innerWidth / window.innerHeight,
+    verticalFov(aspect),
+    aspect,
     0.05,
     100,
   );
@@ -318,6 +321,7 @@ async function start() {
   // Already needed on the quality screen, which can also be resized.
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
+    camera.fov = verticalFov(camera.aspect);
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
@@ -344,6 +348,11 @@ async function start() {
   if ("picture" in loaded) loaded.dispose();
 
   loading.show("terrain");
+  // earth.png has no heights, so that globe stays smooth.
+  const surfaceRadius: SurfaceRadius =
+    "picture" in loaded
+      ? () => RADIUS
+      : raiseTerrain(earth.geometry, loaded.terrain);
   scene.add(earth);
 
   loading.show("takeoff");
@@ -368,9 +377,13 @@ async function start() {
     scene,
     cloudSystem.clouds,
     cloudSystem.meshes,
-    () => RADIUS,
+    surfaceRadius,
   );
-  const aircraftShadow = createAircraftShadow(scene, plane.group, () => RADIUS);
+  const aircraftShadow = createAircraftShadow(
+    scene,
+    plane.group,
+    surfaceRadius,
+  );
   const { clouds } = cloudSystem;
   const cameraPosition = new THREE.Vector3();
   const lookAt = new THREE.Vector3();
@@ -405,7 +418,12 @@ async function start() {
         // Magasságok a felszín felett, és a kamera lemaradása (rad).
         cameraAltitude: camera.position.length() - RADIUS,
         planeAltitude: plane.group.position.length() - RADIUS,
+        // Heights above the sphere: the ground under the plane, and its shadow.
+        surfaceHeight: surfaceRadius(flight.position) - RADIUS,
+        shadowAltitude: aircraftShadow.group.position.length() - RADIUS,
         cameraLag: camera.position.angleTo(flight.position),
+        // The vertical field of view in degrees.
+        cameraFov: camera.fov,
       }),
     });
   }

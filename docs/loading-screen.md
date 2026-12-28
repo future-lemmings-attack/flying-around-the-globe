@@ -31,14 +31,14 @@ Each one changes the page at once:
 | `prepare` | Preparing the game…        | The script and WebGL start. The text is already in the HTML    |
 | `load`    | Loading the Earth…         | The five package files are loaded in parallel                  |
 | `surface` | Preparing the surface…     | The globe with its material is created                         |
-| `terrain` | Shaping the terrain…       | The globe is added to the scene; the place of the terrain      |
+| `terrain` | Shaping the terrain…       | `raiseTerrain()` shapes the globe, which is added to the scene |
 | `takeoff` | Getting ready for takeoff… | The objects and the shaders are created, the first frame drawn |
 
 The file counter appears in `load` and stays visible until the end.
 
 The operations are never slowed down to make a text readable. `surface` and `terrain`
-currently run in one task, so the browser normally does not paint them. They will become
-visible when their work takes longer.
+currently run in one task, so the browser normally does not paint them. Together
+they take about 0.1 seconds on a desktop computer.
 
 ## The first frame
 

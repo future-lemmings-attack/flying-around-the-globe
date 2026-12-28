@@ -5,38 +5,51 @@
 /** A Föld sugara; minden más méret ehhez viszonyul. */
 export const RADIUS = 10;
 
+/**
+ * Height of the largest possible terrain sample above the sea. It must stay below
+ * FLIGHT_ALTITUDE by more than half the wingspan, see docs/terrain.md.
+ */
+export const TERRAIN_HEIGHT = RADIUS * 0.03;
+
 /** A repülőgép modellje egy egységének mérete a jelenetben. */
-export const PLANE_SCALE = RADIUS * 0.02;
+export const PLANE_SCALE = RADIUS * 0.04;
 /** A hurok manőver sugara. */
-export const LOOP_RADIUS = RADIUS * 0.015;
+export const LOOP_RADIUS = RADIUS * 0.03;
 
 /** A felhők magassága a felszín felett. */
-export const ALTITUDE = RADIUS * 0.007;
-/** A repülőgép magassága a felszín felett, kevéssel a felhők fölött. */
-export const FLIGHT_ALTITUDE = ALTITUDE + RADIUS * 0.004;
-/** A kamera magassága a felszín felett; ettől függ a gép látszó mérete. */
-export const CAMERA_ALTITUDE = RADIUS * 0.16;
+export const ALTITUDE = RADIUS * 0.052;
+/** A repülőgép magassága a felszín felett: a felhők között repül. */
+export const FLIGHT_ALTITUDE = ALTITUDE;
+/** Height of every shadow above the surface. */
+export const SHADOW_ALTITUDE = RADIUS * 0.008;
+/**
+ * A kamera magassága a felszín felett; ettől függ a gép látszó mérete, és az,
+ * hogy hány képernyőpontra nyúlik a térkép egy képpontja.
+ */
+export const CAMERA_ALTITUDE = RADIUS * 0.48;
 
 /** Ilyen közelről löki meg a gép a felhőt. Szög (rad), nem a sugár aránya. */
-export const DISSIPATE_ANGLE = 0.012;
+export const DISSIPATE_ANGLE = 0.03;
+/** Initial speed of a cloud that the plane has pushed away (units/s). */
+export const CLOUD_PUSH_SPEED = RADIUS * 0.03;
 /** Egy felhő szélességének és magasságának határai. */
-export const CLOUD_WIDTH = { min: RADIUS * 0.0198, max: RADIUS * 0.0396 };
-export const CLOUD_HEIGHT = { min: RADIUS * 0.0162, max: RADIUS * 0.0414 };
+export const CLOUD_WIDTH = { min: RADIUS * 0.0495, max: RADIUS * 0.099 };
+export const CLOUD_HEIGHT = { min: RADIUS * 0.0405, max: RADIUS * 0.1035 };
 /** A felhők szórása a csoport közepe körül; egyes felhők 1,35-ször ekkorára. */
-export const CLOUD_GROUP_SPREAD = RADIUS * 0.02;
+export const CLOUD_GROUP_SPREAD = RADIUS * 0.05;
 /** Egy csoport két felhőjének legkisebb távolsága. */
-export const CLOUD_MIN_DISTANCE = RADIUS * 0.00225;
+export const CLOUD_MIN_DISTANCE = RADIUS * 0.005625;
 
 /** A szárnyvégi csík félszélessége az elején és a végén. */
-export const TRAIL_START_WIDTH = RADIUS * 0.0002;
-export const TRAIL_END_WIDTH = RADIUS * 0.0007;
+export const TRAIL_START_WIDTH = RADIUS * 0.0006;
+export const TRAIL_END_WIDTH = RADIUS * 0.0021;
 
 /** Egy füstpamacs mérete keletkezéskor és az élete végén. */
-export const PUFF_START_SIZE = RADIUS * 0.01;
-export const PUFF_END_SIZE = RADIUS * 0.03;
+export const PUFF_START_SIZE = RADIUS * 0.02;
+export const PUFF_END_SIZE = RADIUS * 0.06;
 /** Két pamacs távolsága; sebességtől független. */
-export const PUFF_SPACING = RADIUS * 0.003;
+export const PUFF_SPACING = RADIUS * 0.006;
 /** Ilyen közel érinti a gép a pamacsot. */
-export const PUFF_CONTACT_RADIUS = RADIUS * 0.009;
+export const PUFF_CONTACT_RADIUS = RADIUS * 0.018;
 /** Az érintett pamacs sodródási sebessége (egység/s). */
-export const PUFF_DISPERSE_SPEED = RADIUS * 0.025;
+export const PUFF_DISPERSE_SPEED = RADIUS * 0.05;

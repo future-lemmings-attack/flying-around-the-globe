@@ -58,10 +58,16 @@ async function measure(page: Page, options: Options): Promise<Result> {
     const { createManeuvers } = (await import(
       paths[5]
     )) as typeof import("../src/maneuvers.ts");
-    const { RADIUS, ALTITUDE, FLIGHT_ALTITUDE, CAMERA_ALTITUDE } =
-      (await import(paths[6])) as typeof import("../src/scale.ts");
+    const { RADIUS } = (await import(
+      paths[6]
+    )) as typeof import("../src/scale.ts");
+    // Fixed low altitudes, not those of the game: in the game the shadows are too far
+    // from the plane to overlap it, so the masking would not be tested.
+    // The drawn surface is lower than RADIUS, so that the shadows are 0.16 above it and a
+    // banked wing of the large plane still dips below them.
+    const [ALTITUDE, FLIGHT_ALTITUDE, CAMERA_ALTITUDE] = [0.06, 0.14, 3.12];
 
-    // Arrange: a játékkal azonos fény, magasság és felülnézeti kamera.
+    // Arrange: a játékkal azonos fény és felülnézeti kamera.
     const size = 256;
     const renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -78,7 +84,7 @@ async function measure(page: Page, options: Options): Promise<Result> {
       new THREE.PlaneGeometry(10, 10),
       new THREE.MeshBasicMaterial({ color: 0x7799aa }),
     );
-    surface.position.z = RADIUS;
+    surface.position.z = RADIUS - 0.08;
     scene.add(surface);
 
     const up = new THREE.Vector3(0, 0, 1);
@@ -129,7 +135,7 @@ async function measure(page: Page, options: Options): Promise<Result> {
         .sub(calculateShadowOffset(target, ALTITUDE))
         .setLength(RADIUS + ALTITUDE);
       mesh.quaternion.setFromUnitVectors(up, mesh.position.clone().normalize());
-      mesh.scale.set(0.35, 0.35, 1);
+      mesh.scale.set(0.7, 0.7, 1);
     }
     const clouds = [selected.recycled ? system.clouds[0] : system.clouds[1]];
     const meshes = [selected.recycled ? firstMesh : cloudMesh];

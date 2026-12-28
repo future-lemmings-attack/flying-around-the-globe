@@ -5,12 +5,12 @@ import { TRAIL_END_WIDTH, TRAIL_START_WIDTH } from "./scale.ts";
 // rajzolódnak, ezért együtt egy rajzolási hívásba kerülnek.
 
 /** Ennyi időnként rögzül egy új keresztmetszet (s). */
-const SAMPLE_INTERVAL = 0.025;
+const SAMPLE_INTERVAL = 0.0375;
 /** A megőrzött keresztmetszetek legnagyobb száma. */
-export const MAX_SAMPLES = 40;
+export const MAX_SAMPLES = 80;
 
 /** Ennyi idő alatt halványul el egy pont (s); ez adja a csík hosszát. */
-const LIFETIME = 0.9;
+const LIFETIME = 2.7;
 const OPACITY = 0.75;
 
 /** A csíkok száma; a sorrend a `plane.trailOrigins` sorrendje. */

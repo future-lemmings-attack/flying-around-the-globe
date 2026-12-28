@@ -92,3 +92,24 @@ test("KAN-37 AC8: the globe of the maps is documented", () => {
     /still drawn from `earth\.png`|no visible effect yet|uses only `earth\.png` yet|\(KAN-37\)/,
   );
 });
+
+test("KAN-38 AC11: the terrain is documented", () => {
+  const terrain = read("docs/terrain.md");
+  for (const topic of [
+    ...["raiseTerrain()", "createGlobeGeometry()", "terrain.bin", "513"],
+    ...["north to south", "west to east", "TERRAIN_HEIGHT", "surfaceRadius"],
+    ...["date line", "pole", "normals", "RELIEF_STRENGTH", "KAN-39"],
+  ])
+    assert.ok(terrain.includes(topic), topic);
+  assert.doesNotMatch(terrain, /[áéíóöőúüű]/i);
+  assert.ok(read("README.md").includes("(docs/terrain.md)"));
+  assert.ok(read("docs/architecture.md").includes("src/earth/terrain.ts"));
+  assert.ok(read("docs/scale.md").includes("TERRAIN_HEIGHT"));
+  // Sentences that were true only until this change.
+  assert.doesNotMatch(
+    ["earth-surface", "loading-screen"]
+      .map((name) => read(`docs/${name}.md`))
+      .join("\n"),
+    /The surface is smooth|the place of the terrain/,
+  );
+});

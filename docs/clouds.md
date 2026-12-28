@@ -63,8 +63,8 @@ only one of them.
   random angle.
 - Each group has 18 to 28 clouds. With the current seed this gives 240 clouds.
 - Clouds are scattered around the group centre, denser towards the middle and
-  at most 0.27 units away.
-- Clouds in a group keep a minimum distance of 0.0225 units. Each one gets 30
+  at most 0.675 units away.
+- Clouds in a group keep a minimum distance of 0.05625 units. Each one gets 30
   attempts to find a free place; if all fail, it is put at the group centre.
 
 Random values come from `randomGenerator(34)`, a generator with a fixed seed, so
@@ -74,24 +74,24 @@ the initial layout is the same on every page load. Adding or removing a
 ## The region around the camera
 
 All distances are angles at the centre of the globe, measured from the middle of
-the screen. The corner of a 16:9 screen is at about 0.13 rad, that of a 21:9
-screen at about 0.17 rad. On a 32:9 screen it is at about 0.29 rad, so a group can
-become visible in the corner as it enters.
+the screen. The corner of a 16:9 screen is at about 0.485 rad. A wider screen does not
+see further, because `verticalFov()` limits the view, see [scale.md](scale.md). A group
+reaches about 0.16 rad beyond its centre with its shadows, so it is still off screen when it enters.
 
 | Constant       | Value         | Meaning                                                 |
 | -------------- | ------------- | ------------------------------------------------------- |
-| `REGION_ENTRY` | 0.25–0.29 rad | where replacement and recycled group centres are placed |
-| `REGION_EXIT`  | 0.33 rad      | beyond this, a group leaves the region                  |
+| `REGION_ENTRY` | 0.67–0.73 rad | where replacement and recycled group centres are placed |
+| `REGION_EXIT`  | 0.79 rad      | beyond this, a group leaves the region                  |
 
 `recycleGroups()` moves each group that left the region, with its remaining clouds,
-to the opposite side, which is ahead of the plane in flight. Up to 21:9 both edges are off
+to the opposite side, which is ahead of the plane in flight. Both edges are off
 screen, so nobody sees a group jump. If you change the camera height or field of
 view, keep `REGION_ENTRY` outside the corner of the screen. Empty groups that leave
 the region are deleted.
 
 ## Drift
 
-All groups turn around one fixed, tilted axis at 0.005 rad/s, about 21 minutes
+All groups turn around one fixed, tilted axis at 0.0017 rad/s, about an hour
 for a full circle. `update()` then copies the world position of each grouped
 mesh back to `cloud.position`, so that contact detection uses what is on the
 screen.
@@ -99,12 +99,14 @@ screen.
 ## Contact with the plane: `dissipateClouds()`
 
 A cloud is hit when the angle between its direction and the direction of the
-plane is at most `radius`. The 0.012 rad (`DISSIPATE_ANGLE`) is about 0.12 units
+plane is at most `radius`. The 0.03 rad (`DISSIPATE_ANGLE`) is about 0.32 units
 at cloud altitude. Only the centre of the cloud counts, not its drawn size.
+The plane flies at the height of the clouds, so it can also cut the edge of a large cloud
+without pushing it away.
 Clouds that are already drifting or removed are skipped. The function returns
 `true` if it hit at least one cloud.
 
-The cloud gets a speed of 0.5 units/s. The direction combines the heading of the
+The cloud gets a speed of 0.3 units/s (`CLOUD_PUSH_SPEED`). The direction combines the heading of the
 plane with a sideways push, half as strong, away from the plane.
 
 > **Known mismatch:** the comment in the code says the push is opposite to the
@@ -112,7 +114,7 @@ plane with a sideways push, half as strong, away from the plane.
 > pushed forward, along the heading. This section describes what the code does.
 
 While drifting, the velocity is kept tangent to the globe and decays by
-`e^(−0.8·delta)`. The cloud travels roughly 0.4 units before it disappears.
+`e^(−0.8·delta)`. The cloud travels roughly 0.23 units before it disappears.
 
 ## Respawn
 
@@ -128,7 +130,7 @@ clouds therefore stays roughly constant.
 
 ## Appearance
 
-Each cloud is a 1×1 plane, scaled to 0.20–0.40 by 0.16–0.41 units, that lies flat
+Each cloud is a 1×1 plane, scaled to 0.50–0.99 by 0.41–1.04 units, that lies flat
 above the surface. There is no texture: the fragment shader draws the soft,
 irregular outline and the white to blue-grey colours from layered noise.
 
@@ -172,7 +174,7 @@ clouds on the screen, and it is why the browser tests wait up to 20 s in
 | ---------------------------------------------- | ------ | ------------------------------------- |
 | `CLOUD_GROUP_COUNT`                            | 11     | number of groups at the start         |
 | `MIN_CLOUDS_PER_GROUP`, `MAX_CLOUDS_PER_GROUP` | 18, 28 | clouds per group                      |
-| `CLOUD_DRIFT_SPEED`                            | 0.005  | rotation of the groups in rad/s       |
+| `CLOUD_DRIFT_SPEED`                            | 0.0017 | rotation of the groups in rad/s       |
 | `CLOUD_RESPAWN_THRESHOLD`                      | 23     | removed clouds needed for a new group |
 
 If you change the group size, set the respawn threshold to the new average.

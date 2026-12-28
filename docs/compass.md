@@ -70,7 +70,7 @@ Moves the displayed angle towards the target along the shorter path
 - the 359° → 0° transition: no full spin;
 - crossing a pole: the bearing physically flips by 180°, and the smoothing
   turns it over in about 0.3 s, at most about 28° per frame at 60 fps;
-- at full turn rate the display lags by about 8° (1.4 rad/s ÷ 10).
+- at full turn rate the display lags by about 3.5° (0.61 rad/s ÷ 10).
 
 Raising `rate` above 10 may break the AC17 test (< 30° per frame). Do not add a
 CSS `transition` to `#compass-rose`; the smoothing is done in JS.

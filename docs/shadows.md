@@ -10,7 +10,7 @@ aircraft silhouette shadow.
 
 - azimuth: 45 degrees, measured from north toward east
 - zenith: 30 degrees
-- surface offset: 0.08 world units
+- surface offset: `SHADOW_ALTITUDE` from `src/scale.ts`, 0.08 world units
 
 `calculateShadowOffset(position, height, config?)` receives a world position,
 the current object height above the surface and optional configuration. It
@@ -27,8 +27,8 @@ shadows with the soft cloud shader and reuses the meshes of removed clouds.
 `createSurfaceShadows()` in `src/shadows.ts` is a simpler variant with the same
 offset calculation; the game does not use it.
 
-The cloud shadows sit `surfaceOffset` above the surface, so a banked or rolling
-wing can dip below them. To keep them off the aircraft, their material tests
+The cloud shadows sit `surfaceOffset` above the surface. If `FLIGHT_ALTITUDE` is tuned
+low, a banked or rolling wing can dip below them. To keep them off the aircraft, their material tests
 `AIRCRAFT_STENCIL_BIT` (set by the opaque body) and skips the marked pixels. It
 never writes the stencil buffer. The transparent canopy and propeller are not
 marked, so a shadow can still show through them where no opaque part is behind.
@@ -64,6 +64,10 @@ lift. The cloned geometry remains three-dimensional.
 uses `cloudSystem.meshes`; the aircraft system uses `plane.group`. Both update
 after the live object state has changed.
 
+Both get the `surfaceRadius` function of the [terrain](terrain.md#asking-for-the-height), so
+they lie 0.08 units above the local ground. A shadow stays flat: on a steep slope the mountain
+can hide a part of it.
+
 For a future sun model, replace the azimuth and zenith source passed to
 `calculateShadowOffset()`. Cloud and aircraft renderers do not need to change
 their surface placement contract.
@@ -76,5 +80,8 @@ their surface placement contract.
 - `tests/aircraft-shadow-exclusions.test.ts`,
   `tests/shadow-maneuver-height.test.ts`, `tests/shadow-render-order.test.ts`:
   exclusions, height during maneuvers and render order of the aircraft shadow.
+- `e2e/cloud-shadow-fix.e2e.ts` and `e2e/shadow-aircraft-layering.e2e.ts` use fixed low
+  altitudes. At the altitudes of the game the shadows hardly overlap the plane, so the
+  masking could not be tested.
 - `e2e/*shadow*.e2e.ts`: pixel tests of the layering of the shadows, the clouds
   and the plane, see [Browser tests](browser-tests.md).

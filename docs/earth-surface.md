@@ -2,23 +2,24 @@
 
 The globe shows the daytime land, the ocean and the lakes in their real places. It is drawn
 from the four maps of the chosen [detail level](graphics-quality.md), which the
-[browser loader](earth-assets.md#the-browser-loader) downloads. The surface is smooth and
-does not react to lights; the terrain and the moving water are not drawn yet.
+[browser loader](earth-assets.md#the-browser-loader) downloads. The mountains
+are described in [Terrain](terrain.md). The surface does not react to the lights of the
+scene; the moving water is not drawn yet.
 
 ## Files
 
 | File                                | Role                                                           |
 | ----------------------------------- | -------------------------------------------------------------- |
-| `src/earth/createEarth.ts`          | `createEarth()`: the sphere                                    |
+| `src/earth/createEarth.ts`          | `createEarth()`: the sphere, still without mountains           |
 | `src/earth/material.ts`             | `createEarthMaterial()`, `LAKE_COLOR`: textures and uniforms   |
-| `src/earth/shaders/earth.vert.glsl` | Passes on the texture coordinates                              |
-| `src/earth/shaders/earth.frag.glsl` | Mixes the maps                                                 |
+| `src/earth/shaders/earth.vert.glsl` | Passes on the texture coordinates and the slope                |
+| `src/earth/shaders/earth.frag.glsl` | Mixes the maps and shades the slopes                           |
 | `src/main.ts`                       | `start()` creates the globe; `createPictureEarth()` see below  |
 | `e2e/earth.e2e.ts`                  | Colours, real places, the date line and the build without maps |
 | `e2e/fixtures/earth-masks/`         | Two real maps for the tests                                    |
 
 `createEarth(maps, anisotropy)` gets the textures `land`, `ocean`, `surface` and `lakes`,
-and returns a mesh with the radius `RADIUS`. It changes the wrapping and the anisotropy of
+and returns a smooth mesh with the radius `RADIUS`. It changes the wrapping and the anisotropy of
 the textures, so call it before they are drawn. The maps must not be disposed while the
 globe is visible.
 
@@ -30,6 +31,9 @@ The shaders are imported as text with Vite's `?raw`.
 base  = mix(ocean, land, surface.r)
 color = mix(base, LAKE_COLOR, lakes.r)
 ```
+
+The slopes of the land are then made lighter or darker, see
+[Terrain](terrain.md#shading). Flat ground and water keep this colour.
 
 - **`surface.png`:** only the red channel is used, 0 for ocean and 1 for land. Green is the
   distance from the shore and blue the depth.

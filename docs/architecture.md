@@ -23,6 +23,7 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/shadows.ts`                  | Shared shadow rules and the shadow of the plane          | `docs/shadows.md`                       |
 | `src/compass.ts`                  | Compass HUD                                              | [Compass HUD](compass.md)               |
 | `src/scale.ts`                    | Sizes and distances                                      | [Scale](scale.md)                       |
+| `src/camera.ts`                   | Field of view for the shape of the window                | [Scale](scale.md#camera-and-view)       |
 | `src/qualityScreen.ts`            | Quality screen with the control guide                    | [Graphics quality](graphics-quality.md) |
 | `src/qualityStorage.ts`           | Saved graphics mode                                      | [Graphics quality](graphics-quality.md) |
 | `src/loadingScreen.ts`            | Status of the startup                                    | [Loading screen](loading-screen.md)     |
@@ -31,6 +32,7 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/earth/assets.ts`             | Loader of the Earth package                              | [Earth assets](earth-assets.md)         |
 | `src/earth/createEarth.ts`        | The globe made of the maps                               | [Earth surface](earth-surface.md)       |
 | `src/earth/material.ts`           | Material and shaders of the globe                        | [Earth surface](earth-surface.md)       |
+| `src/earth/terrain.ts`            | Mountains and the height of the ground                   | [Terrain](terrain.md)                   |
 
 Only `src/main.ts` connects the parts. The movement, input and speed modules do not
 touch the scene, so Vitest can test them without a browser.
@@ -53,7 +55,8 @@ current step, except during step 4:
    have the Earth package. It waits for all of them, and after a failure for the player's
    retry.
 6. It creates the globe, a sphere with the radius `RADIUS`. `createEarth()` draws it from
-   the maps, see [Earth surface](earth-surface.md). Without the package
+   the maps, see [Earth surface](earth-surface.md), and `raiseTerrain()` raises the
+   mountains, see [Terrain](terrain.md). Without the package
    `createPictureEarth()` uses `earth.png` and brightens its dark ocean pixels.
 7. It creates the flight above southern Africa (30° S, 26° E), heading north, and then
    the HUD, the plane, the trails, the smoke, the clouds and the shadows.
@@ -86,7 +89,9 @@ a unit vector tangent to the surface. Objects are placed by multiplying the posi
 
 The camera is above the plane at `CAMERA_ALTITUDE` and looks down at it. Its up direction
 is the heading, so the direction of travel always points up on the screen. It approaches
-its place exponentially, except in the first frame, where it jumps there.
+its place exponentially, except in the first frame, where it jumps there. `verticalFov()`
+gives its field of view at the start and on every resize, see
+[Scale](scale.md#camera-and-view).
 
 ## Errors
 

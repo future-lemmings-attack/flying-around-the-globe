@@ -33,7 +33,7 @@ test("a teljes kör és a pólus átlépése folyamatosan megőrzi a helyzetet �
 test("az ellentétes fordulók kioltják egymást, de a repülő halad", () => {
   const flight = createFlight(new Vector3(1, 0, 0), new Vector3(0, 1, 0));
   advanceFlight(flight, controls(false, true, true), 1);
-  assert.ok(flight.position.distanceTo(new Vector3(1, 0, 0)) > 0.05);
+  assert.ok(flight.position.distanceTo(new Vector3(1, 0, 0)) > 0.02);
   assert.ok(Math.abs(flight.position.z) < 1e-8);
 });
 
@@ -132,7 +132,7 @@ test("a repülő útvonala mellett lévő felhők a saját oldaluk felé sodród
     // függetlenül attól, milyen közel van a felhő az útvonalhoz.
     const sideways = velocity.z * Math.sign(cloudPosition.z);
     assert.ok(Math.abs(sideways / Math.abs(velocity.y) - 0.5) < 1e-8);
-    assert.ok(Math.abs(velocity.length() - 0.5) < 1e-8);
+    assert.ok(Math.abs(velocity.length() - 0.3) < 1e-8);
   }
 });
 
@@ -151,7 +151,7 @@ test("a repülőtől oldalra eső közeli felhő teljesen normált oldali irány
     true,
   );
   assert.equal(cloud.drifting, true);
-  assert.ok(Math.abs(cloud.velocity.length() - 0.5) < 1e-12);
+  assert.ok(Math.abs(cloud.velocity.length() - 0.3) < 1e-12);
 });
 
 // --- KAN-25: haladási irány (bearing) ---
