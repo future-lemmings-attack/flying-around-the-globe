@@ -10,7 +10,7 @@ aircraft silhouette shadow.
 
 - azimuth: 45 degrees, measured from north toward east
 - zenith: 30 degrees
-- surface offset: 0.01 world units
+- surface offset: 0.08 world units
 
 `calculateShadowOffset(position, height, config?)` receives a world position,
 the current object height above the surface and optional configuration. It
@@ -22,11 +22,16 @@ uses a stable alternate axis so the offset stays finite.
 
 ## Cloud shadows
 
-`createSurfaceShadows()` keeps a single mesh for each active cloud mesh. It
-derives height and surface radius on every update, copies cloud scale and
-visibility, and releases retired mappings. `createCloudShadows()` in
-`src/cloudShadow.ts` uses the same offset calculation for the existing soft
-cloud shader.
+The game uses `createCloudShadows()` in `src/cloudShadow.ts`, which draws the
+shadows with the soft cloud shader and reuses the meshes of removed clouds.
+`createSurfaceShadows()` in `src/shadows.ts` is a simpler variant with the same
+offset calculation; the game does not use it.
+
+The cloud shadows sit `surfaceOffset` above the surface, so a banked or rolling
+wing can dip below them. To keep them off the aircraft, their material tests
+`AIRCRAFT_STENCIL_BIT` (set by the opaque body) and skips the marked pixels. It
+never writes the stencil buffer. The transparent canopy and propeller are not
+marked, so a shadow can still show through them where no opaque part is behind.
 
 ## Aircraft shadow
 
@@ -35,7 +40,18 @@ transparent material and follows `plane.group` after `plane.update()`. The
 shadow uses the live world transform, so turn, bank, flip and maneuvers
 affect it. Smoke and trails do not create shadow meshes.
 
-Shadow meshes render before the clouds, allowing clouds to cover the shadow.
+Shadow meshes render before the clouds without writing to the depth buffer.
+This lets transparent clouds cover even shadow geometry that extends above
+the cloud layer during a maneuver, while the shadow still tests against
+existing surface depth. The renderer requests a stencil buffer: the opaque
+aircraft body marks its visible pixels, and the aircraft shadow skips those
+pixels. This prevents the three-dimensional shadow from drawing over the
+body without changing cloud ordering. A separate stencil bit marks pixels
+already shaded in the current frame, so overlapping shadow meshes and faces
+blend only once. The renderer must clear the stencil buffer for each frame.
+The transparent canopy and propeller
+still render after the shadow with their original materials. Renderer
+initialization fails explicitly if the stencil buffer is unavailable.
 Callers can exclude specific aircraft objects, such as the canopy, from the
 shadow clone without changing the visible aircraft. For flip, loop, roll and
 bank, the shadow follows the model's rotation and forward movement, while its
@@ -51,3 +67,14 @@ after the live object state has changed.
 For a future sun model, replace the azimuth and zenith source passed to
 `calculateShadowOffset()`. Cloud and aircraft renderers do not need to change
 their surface placement contract.
+
+## Tests
+
+- `tests/shadows.test.ts`: offset calculation, `createSurfaceShadows()` and the
+  aircraft shadow.
+- `tests/cloud-shadow.test.ts`: `createCloudShadows()`.
+- `tests/aircraft-shadow-exclusions.test.ts`,
+  `tests/shadow-maneuver-height.test.ts`, `tests/shadow-render-order.test.ts`:
+  exclusions, height during maneuvers and render order of the aircraft shadow.
+- `e2e/*shadow*.e2e.ts`: pixel tests of the layering of the shadows, the clouds
+  and the plane, see [Browser tests](browser-tests.md).

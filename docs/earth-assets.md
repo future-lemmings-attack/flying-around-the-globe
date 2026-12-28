@@ -6,9 +6,9 @@ which can be damaged, incomplete or from another version. `scripts/check-earth.m
 finds these problems by comparing the copy with a version lock that is in Git.
 
 The dev server and the local preview serve the same copy at `/earth/<version>/`, so
-the Earth can be tried without a network connection. The game itself does not
-request these files yet: the [browser loader](#the-browser-loader) is ready, but
-nothing calls it.
+the Earth can be tried without a network connection. On the dev server the game loads
+five of these files at startup and does not start without them, although the globe is
+still drawn from `earth.png`. See [Loading screen](loading-screen.md#the-earth-package).
 
 The check and the server only read local files. Neither downloads the package. CI
 checks only the lock, because the package is not available there.
@@ -182,6 +182,11 @@ afterwards, so a retry is simply another `load()` call on the same loader. Reque
 
 `onProgress` is called once per file, after it is decoded, in the order of completion.
 
+`loadPicture(options)` loads `earth.png` from the application folder with the same rules.
+It returns `picture`, a texture whose first row is the south, and `dispose()`. It applies
+the colour profile of the file, unlike the maps. It can go when the globe is drawn from the
+maps (KAN-37).
+
 ### Errors and cancelling
 
 | Rejected with            | When                                                                                                                  |
@@ -190,8 +195,16 @@ afterwards, so a retry is simply another `load()` call on the same loader. Reque
 | the reason of the signal | The caller aborted the `AbortSignal`.                                                                                 |
 
 In both cases the other requests stop, and the finished layers are freed. The caller
-gets no partial result. The loader has no timeout and never retries by itself.
-Cancelling after a successful load has no effect.
+gets no partial result. The loader never retries by itself. Cancelling after a successful
+load has no effect.
+
+`EarthAssetError` has two more fields:
+
+- `timedOut`: true if no new data of the file arrived for 20 seconds (`STALL_LIMIT`). A slow
+  download that keeps arriving may take any time, and the decoding has no limit.
+- `retryAfter`: the seconds to wait after a 429, otherwise `undefined`. It comes from the
+  `Retry-After` header, which can be a number or a date. A missing or wrong value gives 30
+  seconds, and the longest waiting time is 300 seconds.
 
 ### Water layers
 

@@ -6,7 +6,8 @@ of the choice and the guide of the detected [controls](controls.md). No picture 
 Earth is requested before the start button is pressed. A returning player can skip this
 screen, see [The saved mode](#the-saved-mode).
 
-The game still flies with `earth.png`, so **the chosen level has no visible effect yet**.
+The chosen level decides which files the [loading screen](loading-screen.md) waits for.
+The globe is still drawn from `earth.png`, so **the level has no visible effect yet**.
 
 ## Files
 
@@ -93,8 +94,9 @@ the shared `terrain.bin`.
 - **They must follow the package version.** A test fails if `EARTH_SIZES.version` differs
   from `earth-assets.lock.json`. It cannot check the bytes; see
   [Changing the version](earth-assets.md#changing-the-version).
-- **The screen shows the size of the package, not of the real download.** The game still
-  downloads only `earth.png`, whichever level is chosen.
+- **The size does not contain `earth.png`,** which every start also downloads. The
+  deployed builds without the package download only that picture, whichever level is
+  chosen.
 
 ## The screen
 
@@ -111,7 +113,8 @@ the shared `terrain.bin`.
 - A supported level above the recommendation can be picked and started.
 - The guide of the detected controls is above the start button. The controls cannot be
   chosen here.
-- It covers the HUD. The controls and the frame loop are created only after the start.
+- The HUD is hidden, and the controls and the frame loop do not exist until the
+  [first frame](loading-screen.md#the-first-frame).
 
 ## The saved mode
 

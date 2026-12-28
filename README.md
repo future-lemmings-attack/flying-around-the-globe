@@ -41,6 +41,7 @@ drift away and disappear (see [Clouds](docs/clouds.md)).
 - [Development scripts](docs/development.md): `start.sh` and the knowledge graph script
 - [Controls](docs/controls.md): joystick or keyboard, and how the game chooses
 - [Graphics quality](docs/graphics-quality.md): the probe and the recommended detail level
+- [Loading screen](docs/loading-screen.md): the status until the first playable frame
 - [Browser tests](docs/browser-tests.md): running and writing Playwright tests
 - [Logic coverage](docs/COVERAGE.md): measured modules and thresholds
 - [Continuous Integration](docs/ci.md): the CI workflow and the deployment
@@ -54,8 +55,9 @@ production build after type checking, and `npm run preview` serves that build lo
 
 `npm run check:earth` checks your local copy of the Earth asset package, which is
 not in Git. `npm run check:earth:lock` checks only the format of the version lock
-and needs no package. Unpack the package into `local-assets/earth-<version>`, and
-`npm run dev` and `npm run preview` serve it without a network connection. See
+and needs no package. Unpack the package into `local-assets/earth-<version>`:
+`npm run dev` serves it without a network connection, and **the game does not start
+there without it**. `npm run preview` serves it too, but that build does not request it. See
 [Earth assets](docs/earth-assets.md).
 
 `npm install` also activates the Husky Git hooks. Before a commit,

@@ -513,6 +513,7 @@ async function rejection(promise: Promise<unknown>): Promise<unknown> {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -889,4 +890,130 @@ test("KAN-31: two failures report the first one", async () => {
   assert.equal(error.file, "1k/ocean.webp");
   // Vitest fails the run if the second failure stays unhandled.
   await settle();
+});
+
+// --- KAN-36: time limit, waiting time and retry ---
+
+/** The error of a file, as the loading screen reads it. */
+interface LoadError {
+  file: string;
+  status: number | undefined;
+  timedOut: boolean;
+  retryAfter: number | undefined;
+}
+
+test("KAN-36 AC5: 20 seconds without new data stop the loading", async () => {
+  vi.useFakeTimers();
+  const { createEarthLoader, EarthAssetError } = await loaderModule();
+  // No response at all, and a response that stops in the middle.
+  for (const started of [false, true]) {
+    const browser = fakeBrowser();
+    const failure = rejection(
+      createEarthLoader({ source: "local" }).load("2k"),
+    );
+    for (const { file, respond } of browser.requests)
+      if (file !== "2k/lakes.png") respond();
+      else if (started)
+        respond(
+          200,
+          new ReadableStream({
+            start: (body) => body.enqueue(new Uint8Array(1)),
+          }),
+        );
+    let stopped = false;
+    void failure.then(() => (stopped = true));
+    await vi.advanceTimersByTimeAsync(19_900);
+    assert.equal(stopped, false);
+    await vi.advanceTimersByTimeAsync(200);
+    const error = await failure;
+    assert.ok(error instanceof EarthAssetError);
+    const { file, timedOut } = error as unknown as LoadError;
+    assert.deepEqual([file, timedOut], ["2k/lakes.png", true]);
+    assert.ok(browser.requests.every(({ init }) => init.signal?.aborted));
+    assert.equal(browser.bitmaps.length, 3);
+    assert.ok(browser.bitmaps.every(({ closed }) => closed === 1));
+  }
+});
+
+test("KAN-36 AC5: a slow download that keeps arriving succeeds", async () => {
+  vi.useFakeTimers();
+  const { createEarthLoader } = await loaderModule();
+  const browser = fakeBrowser();
+  let body!: ReadableStreamDefaultController<Uint8Array>;
+  const loading = createEarthLoader({ source: "local" }).load("2k");
+  for (const { file, respond } of browser.requests)
+    if (file !== "2k/lakes.png") respond();
+    else respond(200, new ReadableStream({ start: (c) => void (body = c) }));
+  // 75 seconds in total, with 15 seconds between two parts.
+  for (const letter of "lakes") {
+    await vi.advanceTimersByTimeAsync(15_000);
+    body.enqueue(new TextEncoder().encode(letter));
+  }
+  body.close();
+  await vi.advanceTimersByTimeAsync(0);
+  const { lakes } = await loading;
+  // The parts are joined in the right order.
+  assert.equal((lakes.image as unknown as FakeBitmap).file, "lakes");
+  // No timer is left behind.
+  assert.equal(vi.getTimerCount(), 0);
+});
+
+test("KAN-36 AC6: Retry-After gives the waiting time of a 429", async () => {
+  vi.useFakeTimers({ now: Date.UTC(2026, 11, 28, 10, 0, 0) });
+  const { createEarthLoader } = await loaderModule();
+  const cases: [string | undefined, number][] = [
+    ["5", 5],
+    ["Mon, 28 Dec 2026 10:00:45 GMT", 45],
+    [undefined, 30],
+    ["soon", 30],
+    ["-5", 30],
+    ["3600", 300],
+    ["Tue, 29 Dec 2026 10:00:00 GMT", 300],
+  ];
+  for (const [header, seconds] of cases) {
+    const headers =
+      header === undefined ? undefined : { "Retry-After": header };
+    vi.stubGlobal("fetch", async () =>
+      Promise.resolve(new Response("wait", { status: 429, headers })),
+    );
+    const error = (await rejection(
+      createEarthLoader({ source: "local" }).load("1k"),
+    )) as LoadError;
+    assert.deepEqual(
+      [error.status, error.retryAfter, error.timedOut],
+      [429, seconds, false],
+      String(header),
+    );
+  }
+});
+
+test("KAN-36: the picture comes from the application folder", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const browser = fakeBrowser();
+  const loading = createEarthLoader({
+    source: "local",
+    appBase: "/game/",
+  }).loadPicture();
+  browser.requests[0].respond(200, "picture");
+  const { picture, dispose } = await loading;
+  assert.deepEqual(
+    browser.requests.map(({ url }) => url),
+    ["/game/earth.png"],
+  );
+  assert.equal(picture.colorSpace, SRGBColorSpace);
+  // The picture has a colour profile, and its colours would change without it.
+  assert.equal(browser.bitmaps[0].options.colorSpaceConversion, "default");
+  dispose();
+  assert.equal(browser.bitmaps[0].closed, 1);
+});
+
+test("KAN-36 AC9: the failure, the time limit and 429 are documented", () => {
+  const screen = readFileSync(join(root, "docs/loading-screen.md"), "utf8");
+  for (const topic of ["Retry", "429", "20 seconds", "showFailure"])
+    assert.ok(screen.includes(topic), `docs/loading-screen.md: ${topic}`);
+  assert.doesNotMatch(screen, /There is no retry yet/);
+  const assets = readFileSync(join(root, "docs/earth-assets.md"), "utf8");
+  for (const topic of ["timedOut", "retryAfter", "Retry-After", "loadPicture"])
+    assert.ok(assets.includes(topic), `docs/earth-assets.md: ${topic}`);
+  assert.doesNotMatch(assets, /The loader has no timeout/);
 });

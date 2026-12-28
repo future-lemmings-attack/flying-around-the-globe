@@ -24,16 +24,18 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/scale.ts`                    | Sizes and distances                                      | [Scale](scale.md)                       |
 | `src/qualityScreen.ts`            | Quality screen with the control guide                    | [Graphics quality](graphics-quality.md) |
 | `src/qualityStorage.ts`           | Saved graphics mode                                      | [Graphics quality](graphics-quality.md) |
+| `src/loadingScreen.ts`            | Status of the startup                                    | [Loading screen](loading-screen.md)     |
 | `src/earth/quality.ts`            | Recommendation of the detail level                       | [Graphics quality](graphics-quality.md) |
 | `src/earth/graphicsProbe.ts`      | Measurement of the frame times                           | [Graphics quality](graphics-quality.md) |
-| `src/earth/assets.ts`             | Loader of the new Earth maps; not used by the game yet   | [Earth assets](earth-assets.md)         |
+| `src/earth/assets.ts`             | Loader of the Earth package                              | [Earth assets](earth-assets.md)         |
 
 Only `src/main.ts` connects the parts. The movement, input and speed modules do not
 touch the scene, so Vitest can test them without a browser.
 
 ## Startup
 
-`start()` runs once, in this order:
+`start()` runs once, in this order. The [loading screen](loading-screen.md) shows the
+current step, except during step 4:
 
 1. It creates the renderer, with the pixel ratio limited to 1.5, and adds its canvas to
    `#app`.
@@ -42,14 +44,17 @@ touch the scene, so Vitest can test them without a browser.
    [Controls](controls.md). For now it only selects the control guide of the next step.
 4. `selectResolution()` decides the detail level. A saved mode starts without a question.
    Otherwise it measures the device, shows the data sizes and the control guide, and waits
-   until the player chooses, see [Graphics quality](graphics-quality.md). The level is not used yet.
-5. It loads `earth.png` and waits for it. Nothing of the game is drawn until the image
-   arrives.
+   until the player chooses, see [Graphics quality](graphics-quality.md).
+5. It loads `earth.png` and, if the build has the Earth package, the five files of the
+   chosen level. It waits for all of them, and after a failure for the player's retry; the
+   globe uses only `earth.png` yet.
 6. It brightens the dark ocean pixels on a canvas and uses the result as the texture of
    the globe, a sphere with the radius `RADIUS`.
 7. It creates the flight above southern Africa (30° S, 26° E), heading north, and then
-   the HUD, the plane, the trails, the smoke, the input, the clouds and the shadows.
-8. It starts the loop with `renderer.setAnimationLoop()`.
+   the HUD, the plane, the trails, the smoke, the clouds and the shadows.
+8. It compiles the shaders and draws the first frame.
+9. It hides the loading screen, shows the HUD, connects the keyboard and starts the loop
+   with `renderer.setAnimationLoop()`.
 
 ## Frame loop
 
@@ -83,11 +88,14 @@ its place exponentially, except in the first frame, where it jumps there.
 `showError()` logs the cause and shows a message in `#error`. The messages are Hungarian;
 the quality screen and its button are English. It is used in three cases:
 
-- `start()` fails: WebGL is not available, `VITE_EARTH_RESOLUTION` is wrong or `earth.png`
-  cannot be loaded.
+- `start()` fails: WebGL is not available or a `VITE_EARTH_*` setting is wrong.
 - `MAX_TEXTURE_SIZE` is below 1024, so not even the 1K maps fit.
 - `webglcontextlost`: the browser took away the graphics context. The player has to
   reload the page.
+
+It also stops the running downloads and the rest of the start. A failed download is not
+such an error: the [loading screen](loading-screen.md#a-failed-download) shows it with a
+retry button.
 
 A missing HTML element throws an error in `requiredElement()`. For `#app` and `#error`
 this happens before `showError()` can work, so the message is only in the console.

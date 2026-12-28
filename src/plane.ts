@@ -10,6 +10,7 @@ import {
 import type { Band, Swatch } from "./livery.ts";
 import type { Maneuvers } from "./maneuvers.ts";
 import { PLANE_SCALE } from "./scale.ts";
+import { AIRCRAFT_STENCIL_BIT } from "./shadows.ts";
 
 // Légcsavaros műrepülőgép. A modell tengelyei: +Z előre, +Y felfelé, X oldalra.
 // A test minden alkatrésze egyetlen geometriába olvad, a festésüket egy közös
@@ -426,6 +427,10 @@ export function createPlane() {
       metalness: 1,
       envMap: sky,
       envMapIntensity: 1,
+      stencilWrite: true,
+      stencilWriteMask: AIRCRAFT_STENCIL_BIT,
+      stencilRef: AIRCRAFT_STENCIL_BIT,
+      stencilZPass: THREE.ReplaceStencilOp,
     }),
   );
   const canopy = new THREE.Mesh(
