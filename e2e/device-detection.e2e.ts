@@ -183,7 +183,7 @@ const keyboardGuide = (page: Page) =>
 const touchGuide = (page: Page) =>
   page.getByRole("region", { name: "Touch controls" });
 const comingSoon = (page: Page) =>
-  page.getByText("Touch controls are coming soon.");
+  page.getByText("The right buttons are coming soon.");
 
 /** Checks that one guide is visible and that the player cannot choose the controls. */
 async function expectOnlyGuide(page: Page, expected: "keyboard" | "touch") {

@@ -31,6 +31,7 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 | `e2e/scale.e2e.ts`            | Proportions of the scene                                                                         |
 | `e2e/loading.e2e.ts`          | [Quality screen](graphics-quality.md), saved mode, probe and [loading screen](loading-screen.md) |
 | `e2e/device-detection.e2e.ts` | Joystick or keyboard and the control guide on each device, see [Controls](controls.md)           |
+| `e2e/mobile-controls.e2e.ts`  | Virtual joystick with several fingers, see [Controls](controls.md)                               |
 | `e2e/startGame.ts`            | Shared helper that opens the game and starts the flight                                          |
 | `e2e/earth-assets.e2e.ts`     | Decoding of the Earth maps                                                                       |
 | `e2e/fixtures/earth/`         | Small sample package, see [Earth assets](earth-assets.md)                                        |
@@ -63,6 +64,13 @@ moves the time, and `page.clock.resume()` lets the game run normally.
 The `KAN-35` tests keep the real clock but hold the frames in a queue. `drawFrame(page)`
 draws the next one, so a test can stop between the last file and the first frame, and see
 whether more than one loop asks for frames.
+
+## Multi-touch
+
+`page.touchscreen` can only tap. `e2e/mobile-controls.e2e.ts` therefore sends
+`Input.dispatchTouchEvent` through a CDP session, which creates real pointer events with
+pointer capture. To lift one of several fingers, send `touchEnd` naming that finger;
+leaving it out of a `touchMove` sends no `pointerup`. `touchCancel` cancels all fingers.
 
 ## Writing a test
 

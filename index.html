@@ -78,6 +78,11 @@
       </svg>
       <!-- Sebességmutató HUD (KAN-26): a szöveget a src/speed.ts frissíti. -->
       <div id="speed" aria-hidden="true">200 km/h</div>
+      <!-- Virtuális joystick (KAN-43): csak joystick módban látható, a
+           src/controls/virtualJoystick.ts kezeli. -->
+      <div id="joystick" aria-hidden="true" hidden>
+        <div id="joystick-knob"></div>
+      </div>
     </div>
     <!-- Betöltőképernyő (KAN-35): már a JavaScript előtt látható, a szövegét a
          src/loadingScreen.ts frissíti. A rajz nem igényel letöltést. -->
@@ -155,8 +160,8 @@
           <dt>Right buttons</dt>
           <dd>upside down, aerobatics, smoke</dd>
         </dl>
-        <!-- A joystick és a gombok elkészültekor törlendő (KAN-43, KAN-44). -->
-        <p>Touch controls are coming soon.</p>
+        <!-- A gombok elkészültekor törlendő (KAN-44). -->
+        <p>The right buttons are coming soon.</p>
       </section>
       <button type="submit">Start flight</button>
     </form>

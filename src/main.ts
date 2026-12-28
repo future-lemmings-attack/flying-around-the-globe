@@ -13,6 +13,7 @@ import {
   readInputSignals,
   type ControlScheme,
 } from "./controls/deviceDetection.ts";
+import { createJoystick } from "./controls/virtualJoystick.ts";
 import { createInput } from "./input.ts";
 import { createManeuvers, stepFlight } from "./maneuvers.ts";
 import { createPlane } from "./plane.ts";
@@ -297,8 +298,8 @@ async function start() {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  // Decided once per start, before and independently of the graphics quality. It only
-  // selects the guide until the joystick exists (KAN-43, KAN-44).
+  // Decided once per start, before and independently of the graphics quality. It selects
+  // the guide and whether the joystick is shown.
   const controlScheme = detectControlScheme(readInputSignals());
 
   // The quality screen takes the place of the loading screen in the same task.
@@ -358,7 +359,7 @@ async function start() {
   const trails = createTrails(scene);
   const smoke = createSmoke(scene);
   const maneuvers = createManeuvers();
-  // The keyboard is connected only after the first frame.
+  // The keyboard and the joystick are connected only after the first frame.
   let controls: Readonly<Controls> = NO_CONTROLS;
   const cloudSystem = createClouds(scene, RADIUS, ALTITUDE, flight.position);
   const cloudShadows = createCloudShadows(
@@ -462,11 +463,19 @@ async function start() {
   drawFrame(firstTime);
   loading.hide();
   hud.hidden = false;
-  controls = createInput(window, {
+  const input = createInput(window, {
     KeyF: () => maneuvers.toggleFlip(),
     KeyE: () => maneuvers.start(),
     KeyG: () => smoke.toggle(),
   });
+  controls = input;
+  // The joystick writes the same object as the keyboard, so the last event wins.
+  if (controlScheme === "joystick")
+    createJoystick(
+      requiredElement("#joystick"),
+      requiredElement("#joystick-knob"),
+      input,
+    );
   renderer.setAnimationLoop(drawFrame);
 }
 

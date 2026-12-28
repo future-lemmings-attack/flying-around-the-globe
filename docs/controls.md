@@ -3,8 +3,9 @@
 At every start the game decides whether the player uses a joystick or the keyboard:
 phones and tablets get the joystick, laptops and desktops the keyboard.
 
-**For now the decision only selects the guide before the flight.** The joystick does not
-exist yet, and the keyboard works with both results. The keys are listed in [Aircraft](aircraft.md#controls).
+The decision selects the guide before the flight and whether the [joystick](#the-joystick)
+is shown. The keyboard works with both results; the keys are listed in
+[Aircraft](aircraft.md#controls). The function buttons on the right do not exist yet (KAN-44).
 
 ## Files
 
@@ -12,8 +13,9 @@ exist yet, and the keyboard works with both results. The keys are listed in [Air
 | --------------------------------- | ----------------------------------------------------- |
 | `src/controls/deviceDetection.ts` | Reads the signals of the browser and decides          |
 | `src/main.ts`                     | Calls it once in `start()`, before the quality screen |
+| `src/controls/virtualJoystick.ts` | The joystick of the `joystick` scheme                 |
 | `src/qualityScreen.ts`            | Shows the guide of the detected controls              |
-| `index.html`                      | The text of the two guides                            |
+| `index.html`, `src/style.css`     | The text of the two guides and the joystick           |
 | `src/input.ts`                    | The keyboard; it does not depend on the decision      |
 
 | Function                       | Result                                                      |
@@ -56,9 +58,39 @@ measurement. The other one stays hidden from screen readers too.
   at every start. The "Change quality" button brings the guide back.
 - There is no control selector on purpose, and the guide cannot get the focus.
 - If a key in `src/input.ts` or `src/main.ts` changes, update the keyboard guide too.
-- The touch guide ends with a note that touch controls are coming soon.
-  **Delete the note when the joystick and the buttons work (KAN-43, KAN-44)**, together
-  with its check in `e2e/device-detection.e2e.ts`.
+- The touch guide ends with the note "The right buttons are coming soon."
+  **Delete it when the buttons work (KAN-44)**, together with its check in
+  `e2e/device-detection.e2e.ts`.
+
+## The joystick
+
+In the `joystick` scheme a half transparent circle appears in the bottom left corner with
+the first frame. `start()` passes it the same `Controls` object that `createInput()`
+returns, so the flight does not know whether a key or a finger set a field. If both are
+used at once, the last event wins. `joystickControls()` turns a finger position into
+controls, and `createJoystick()` follows the finger (KAN-43).
+
+| Function                                  | Input and result                                                                |
+| ----------------------------------------- | ------------------------------------------------------------------------------- |
+| `joystickControls(x, y, radius)`          | Offset from the middle in CSS pixels (y downwards) and radius; a new `Controls` |
+| `createJoystick(element, knob, controls)` | The circle, its knob and the shared `Controls`; shows the joystick and listens  |
+
+**Directions.** Up to 25% of the radius is the dead zone: no control is active. Outside it
+only the direction matters, not the distance. There are eight sectors of 45°: up is W,
+right is D, down is S, left is A, and a diagonal sets two of them.
+
+**Pointer.** The first pointer that goes down on the circle owns the joystick. It is
+captured, so it keeps steering outside the circle, while the knob stops at the edge. Other
+pointers are ignored, also after the first one is lifted: they have to be put down again.
+The middle of the circle is read on every event, so rotating the screen during a drag works.
+
+**Reset.** One function clears the four fields, centres the knob and forgets the pointer.
+It runs on `pointerup`, `pointercancel` and `lostpointercapture` of the owning pointer, on
+`visibilitychange` to a hidden page, and on `blur` of the window. Without an owning pointer
+it does nothing, so it never releases keys that are held on a keyboard.
+
+The listeners are never removed, because the game lives as long as the page. The circle
+needs `touch-action: none`; without it the browser would scroll or zoom and cancel the drag.
 
 ## How long it is valid
 
@@ -78,7 +110,19 @@ In smoke mode `window.__flightSmoke().controlScheme` shows the result.
 ## Testing
 
 `tests/deviceDetection.test.ts` checks the rules with the signals of real browsers, and
-`e2e/device-detection.e2e.ts` the running game with emulated devices. Emulation cannot
+`e2e/device-detection.e2e.ts` the running game with emulated devices.
+`tests/virtualJoystick.test.ts` checks the directions and the pointer rules of the joystick,
+and `e2e/mobile-controls.e2e.ts` the running game with real multi-touch events, see
+[Browser tests](browser-tests.md#multi-touch).
+
+Emulation cannot show how a finger feels, so after changing the joystick check a real
+iPhone and a real Android phone:
+
+1. Drag diagonally with one finger while a second finger touches the screen and leaves.
+2. Switch to another application during a drag and come back: the plane flies straight.
+3. Drag and tap on the joystick: the page does not scroll, zoom or select anything.
+
+Emulation cannot
 prove what a browser reports on real hardware, so after changing a rule also check a
 real touchscreen laptop, in Chrome and in Firefox:
 
