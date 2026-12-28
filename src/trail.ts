@@ -107,6 +107,9 @@ export function createTrails(scene: THREE.Scene) {
     mesh,
 
     /**
+     * The points are stored in world coordinates and never move again. Each of them therefore
+     * keeps the height that belongs to the terrain at its own place.
+     *
      * @param origins a csíkok kezdőpontja: a két szárnyvég
      * @param right a pálya oldaliránya (egységvektor), erre szélesednek
      * @param delta eltelt idő másodpercben

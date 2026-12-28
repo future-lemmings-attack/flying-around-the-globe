@@ -48,7 +48,7 @@ The server runs with `--mode smoke`, which changes two things:
 - `window.__flightSmoke()` returns the current state of the game: the chosen detail level
   (`resolution`), what the globe is drawn from (`globe`: the level or `earth.png`), the detected control scheme (`controlScheme`), the pressed controls,
   bank, number of rendered frames, simulated seconds (`gameTime`), speed, flip, maneuver, smoke, and the altitudes of the
-  plane and the camera, the height of the ground under the plane (`surfaceHeight`) and of its shadow (`shadowAltitude`), the lag and the field of view of the camera (`cameraFov`). It is a snapshot; changing it does not affect the game.
+  plane and the camera, the height of the ground under the plane (`surfaceHeight`) and of its shadow (`shadowAltitude`), the distance of the plane from the middle of the picture (`planeOffset`), the lag and the field of view of the camera (`cameraFov`). It is a snapshot; changing it does not affect the game.
 
 ## Slow rendering
 

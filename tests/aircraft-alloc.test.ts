@@ -1,6 +1,7 @@
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { Scene, Vector3 } from "three";
+import { smoothSurface } from "../src/earth/terrain.ts";
 import { CRUISE_SPEED, MAX_SPEED, createFlight } from "../src/flight.ts";
 import { createManeuvers, stepFlight } from "../src/maneuvers.ts";
 import { createPlane } from "../src/plane.ts";
@@ -63,4 +64,14 @@ test("AC30: a képkockánkénti frissítés nem foglal, a HUD csak változáskor
   assert.equal(writes, 1);
   speedometer.update(MAX_SPEED);
   assert.equal(writes, 2);
+});
+
+test("KAN-39 AC7: the height of the flight is calculated without allocation", () => {
+  const flightSurface = smoothSurface(({ y }) => 10 + y * y * 0.1);
+  const direction = new Vector3(0.6, 0, 0.8);
+  counter.objects = 0;
+  for (let i = 0; i < 100; i++) assert.ok(flightSurface(direction) > 10);
+  assert.equal(counter.objects, 0);
+  // The direction of the caller is only read.
+  assert.deepEqual(direction.toArray(), [0.6, 0, 0.8]);
 });

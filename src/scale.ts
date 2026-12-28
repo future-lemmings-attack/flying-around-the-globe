@@ -10,6 +10,8 @@ export const RADIUS = 10;
  * FLIGHT_ALTITUDE by more than half the wingspan, see docs/terrain.md.
  */
 export const TERRAIN_HEIGHT = RADIUS * 0.03;
+/** Radius of the ground whose average height the plane follows, see docs/terrain.md. */
+export const TERRAIN_SMOOTHING = RADIUS * 0.04;
 
 /** A repülőgép modellje egy egységének mérete a jelenetben. */
 export const PLANE_SCALE = RADIUS * 0.04;
@@ -18,7 +20,9 @@ export const LOOP_RADIUS = RADIUS * 0.03;
 
 /** A felhők magassága a felszín felett. */
 export const ALTITUDE = RADIUS * 0.052;
-/** A repülőgép magassága a felszín felett: a felhők között repül. */
+/**
+ * Height of the plane above the smoothed terrain. Above the sea it flies among the clouds.
+ */
 export const FLIGHT_ALTITUDE = ALTITUDE;
 /** Height of every shadow above the surface. */
 export const SHADOW_ALTITUDE = RADIUS * 0.008;

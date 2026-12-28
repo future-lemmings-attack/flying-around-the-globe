@@ -39,7 +39,11 @@ import {
 import { createEarth } from "./earth/createEarth.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
-import { raiseTerrain, type SurfaceRadius } from "./earth/terrain.ts";
+import {
+  raiseTerrain,
+  smoothSurface,
+  type SurfaceRadius,
+} from "./earth/terrain.ts";
 import { createLoadingScreen } from "./loadingScreen.ts";
 import { chooseResolution } from "./qualityScreen.ts";
 import { readQualityMode } from "./qualityStorage.ts";
@@ -353,6 +357,7 @@ async function start() {
     "picture" in loaded
       ? () => RADIUS
       : raiseTerrain(earth.geometry, loaded.terrain);
+  const flightSurface = smoothSurface(surfaceRadius);
   scene.add(earth);
 
   loading.show("takeoff");
@@ -386,7 +391,6 @@ async function start() {
   );
   const { clouds } = cloudSystem;
   const cameraPosition = new THREE.Vector3();
-  const lookAt = new THREE.Vector3();
   const right = new THREE.Vector3();
   const basis = new THREE.Matrix4();
   let firstFrame = true;
@@ -421,6 +425,10 @@ async function start() {
         // Heights above the sphere: the ground under the plane, and its shadow.
         surfaceHeight: surfaceRadius(flight.position) - RADIUS,
         shadowAltitude: aircraftShadow.group.position.length() - RADIUS,
+        // Distance of the plane from the middle of the picture; 1 is the edge.
+        planeOffset: Math.hypot(
+          ...plane.group.position.clone().project(camera).toArray().slice(0, 2),
+        ),
         cameraLag: camera.position.angleTo(flight.position),
         // The vertical field of view in degrees.
         cameraFov: camera.fov,
@@ -442,7 +450,7 @@ async function start() {
     speedometer.update(flight.speed);
     plane.group.position
       .copy(flight.position)
-      .multiplyScalar(RADIUS + FLIGHT_ALTITUDE);
+      .multiplyScalar(flightSurface(flight.position) + FLIGHT_ALTITUDE);
     right.crossVectors(flight.position, flight.heading).normalize();
     basis.makeBasis(right, flight.position, flight.heading);
     plane.group.quaternion.setFromRotationMatrix(basis);
@@ -465,8 +473,8 @@ async function start() {
     const smoothing = firstFrame ? 1 : 1 - Math.exp(-5 * delta);
     camera.position.lerp(cameraPosition, smoothing);
     camera.up.copy(flight.heading);
-    lookAt.copy(flight.position).multiplyScalar(RADIUS + ALTITUDE);
-    camera.lookAt(lookAt);
+    // The camera keeps its own height; the plane stays in the middle above a mountain too.
+    camera.lookAt(plane.group.position);
     firstFrame = false;
     renderer.render(scene, camera);
     if (import.meta.env.MODE === "smoke") {
