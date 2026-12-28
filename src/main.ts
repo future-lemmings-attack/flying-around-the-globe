@@ -7,7 +7,7 @@ import {
   updateBank,
   type Controls,
 } from "./flight.ts";
-import { verticalFov } from "./camera.ts";
+import { cameraPlace, verticalFov } from "./camera.ts";
 import { createCompass } from "./compass.ts";
 import {
   detectControlScheme,
@@ -19,13 +19,7 @@ import { createJoystick } from "./controls/virtualJoystick.ts";
 import { createInput } from "./input.ts";
 import { createManeuvers, stepFlight } from "./maneuvers.ts";
 import { createPlane } from "./plane.ts";
-import {
-  ALTITUDE,
-  CAMERA_ALTITUDE,
-  DISSIPATE_ANGLE,
-  FLIGHT_ALTITUDE,
-  RADIUS,
-} from "./scale.ts";
+import { ALTITUDE, DISSIPATE_ANGLE, FLIGHT_ALTITUDE, RADIUS } from "./scale.ts";
 import { createSmoke } from "./smoke.ts";
 import { createSpeedometer } from "./speed.ts";
 import { createTrails } from "./trail.ts";
@@ -37,7 +31,10 @@ import {
   EarthAssetError,
   type EarthResolution,
 } from "./earth/assets.ts";
+import { createDestinationGuide } from "./destinationGuide.ts";
+import { createDestinationPanel } from "./destinationPanel.ts";
 import { createEarth } from "./earth/createEarth.ts";
+import { createDestination } from "./earth/destination.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
 import {
@@ -220,12 +217,14 @@ async function loadStartupFiles(
  * Downloads the files of the start, and after every failed attempt waits until the
  * player asks for a new one. The attempts share the loader, so they use the same
  * addresses.
- * Input: the chosen level.
+ * Input: the loader and the chosen level.
  * Returns the maps or the picture, or undefined if showError() stopped the start.
  * Rejects if a setting is wrong, because a new attempt would not help.
  */
-async function loadUntilReady(resolution: EarthResolution) {
-  const loader = createEarthLoader();
+async function loadUntilReady(
+  loader: EarthLoader,
+  resolution: EarthResolution,
+) {
   while (!hasFailed()) {
     loading.show("load");
     try {
@@ -340,7 +339,8 @@ async function start() {
   const resolution = await selectResolution(renderer, controlScheme);
   if (!resolution || hasFailed()) return;
 
-  const loaded = await loadUntilReady(resolution);
+  const loader = createEarthLoader();
+  const loaded = await loadUntilReady(loader, resolution);
   if (!loaded || hasFailed()) return;
 
   loading.show("surface");
@@ -391,6 +391,8 @@ async function start() {
     surfaceRadius,
   );
   const { clouds } = cloudSystem;
+  const destination = createDestination(scene, surfaceRadius);
+  const guide = createDestinationGuide(destination);
   const cameraPosition = new THREE.Vector3();
   const right = new THREE.Vector3();
   const basis = new THREE.Matrix4();
@@ -416,11 +418,20 @@ async function start() {
         // Simulated seconds since the first frame.
         gameTime,
         speed: flight.speed,
+        // The id of the destination and its place on the ground, or null.
+        destination: destination.city
+          ? {
+              id: destination.city.id,
+              position: destination.position?.toArray(),
+            }
+          : null,
+        // The arrow to the destination: degrees clockwise from up, and kilometres.
+        guide: guide.shown,
         flip: maneuvers.flip,
         maneuver: maneuvers.active,
         smoke: smoke.enabled,
         puffs: smoke.mesh.count,
-        // Magasságok a felszín felett, és a kamera lemaradása (rad).
+        // Magasságok a felszín felett.
         cameraAltitude: camera.position.length() - RADIUS,
         planeAltitude: plane.group.position.length() - RADIUS,
         // Heights above the sphere: the ground under the plane, and its shadow.
@@ -430,7 +441,13 @@ async function start() {
         planeOffset: Math.hypot(
           ...plane.group.position.clone().project(camera).toArray().slice(0, 2),
         ),
-        cameraLag: camera.position.angleTo(flight.position),
+        // Degrees between straight up and the line from the plane to the camera.
+        cameraTilt: THREE.MathUtils.radToDeg(
+          camera.position
+            .clone()
+            .sub(plane.group.position)
+            .angleTo(flight.position),
+        ),
         // The vertical field of view in degrees.
         cameraFov: camera.fov,
       }),
@@ -468,9 +485,9 @@ async function start() {
     cloudSystem.update(time / 1000, delta, flight.position);
     cloudShadows.update();
 
-    cameraPosition
-      .copy(flight.position)
-      .multiplyScalar(RADIUS + CAMERA_ALTITUDE);
+    guide.update(flight.position, flight.heading, delta);
+
+    cameraPlace(flight.position, flight.heading, cameraPosition);
     const smoothing = firstFrame ? 1 : 1 - Math.exp(-5 * delta);
     camera.position.lerp(cameraPosition, smoothing);
     camera.up.copy(flight.heading);
@@ -511,6 +528,13 @@ async function start() {
     );
     createActionButtons(requiredElement("#action-buttons"), actions);
   }
+  // Only the package has the list of the cities.
+  if (!("picture" in loaded))
+    createDestinationPanel(
+      destination,
+      () => loader.loadCities({ signal: failure.signal }),
+      controlScheme === "keyboard",
+    );
   renderer.setAnimationLoop(drawFrame);
 }
 

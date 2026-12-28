@@ -3,6 +3,7 @@
 import { afterEach, test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { Group, Mesh, Scene, Vector3 } from "three";
+import type { ShaderMaterial } from "three";
 import { createClouds } from "../src/clouds.ts";
 import type { CloudSystem } from "../src/clouds.ts";
 import { ALTITUDE, RADIUS } from "../src/scale.ts";
@@ -177,4 +178,32 @@ test("a teljesen eloszlott, elhagyott csoport törlődik", () => {
   assert.ok(groupsOf(system).some((group) => group.children.length === 0));
   travel(system, 20);
   assert.ok(groupsOf(system).every((group) => group.children.length > 0));
+});
+
+test("KAN-56 AC7: clouds fade at the edge of their region and never pop", () => {
+  const center = new Vector3(1, 0, 0);
+  const system = createClouds(new Scene(), 10, 0.52, center);
+  const opacity = (mesh: Mesh) =>
+    (mesh.material as ShaderMaterial).uniforms.uOpacity.value as number;
+  const previous = new Map<Mesh, number>();
+  let faded = 0;
+  let clear = 0;
+  // Two thirds of a round at full speed with the longest frame, so every group moves.
+  for (let i = 0; i < 1300; i++) {
+    center.applyAxisAngle(new Vector3(0, 1, 0), 0.065 * 0.05);
+    system.update(i * 0.05, 0.05, center);
+    system.clouds.forEach((cloud, index) => {
+      const mesh = system.meshes[index];
+      const now = opacity(mesh);
+      const angle = cloud.position.angleTo(center);
+      if (angle >= 0.6) assert.equal(now, 0);
+      else if (angle <= 0.42) assert.equal(now, 1);
+      if (now === 1) clear++;
+      else if (now > 0) faded++;
+      const change = Math.abs(now - (previous.get(mesh) ?? now));
+      assert.ok(change <= 0.1, `${change}`);
+      previous.set(mesh, now);
+    });
+  }
+  assert.ok(clear > 1000 && faded > 1000);
 });

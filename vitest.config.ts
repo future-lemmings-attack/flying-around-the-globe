@@ -12,6 +12,8 @@ export default defineConfig({
         "src/controls/virtualJoystick.ts",
         "src/controls/actionButtons.ts",
         "src/earth/assets.ts",
+        "src/earth/cities.ts",
+        "src/earth/destination.ts",
         "src/earth/quality.ts",
         "src/earth/terrain.ts",
         "src/flight.ts",

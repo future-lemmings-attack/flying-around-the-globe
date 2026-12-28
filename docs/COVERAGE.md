@@ -8,6 +8,8 @@ Run `npm run test:coverage` with Node.js 24 to measure the modules listed under 
 - `src/controls/virtualJoystick.ts`
 - `src/controls/actionButtons.ts`
 - `src/earth/assets.ts`
+- `src/earth/cities.ts`
+- `src/earth/destination.ts`
 - `src/earth/quality.ts`
 - `src/earth/terrain.ts`
 - `src/flight.ts`

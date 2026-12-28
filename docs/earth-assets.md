@@ -206,6 +206,12 @@ load has no effect.
   `Retry-After` header, which can be a number or a date. A missing or wrong value gives 30
   seconds, and the longest waiting time is 300 seconds.
 
+### City list
+
+`loadCities(options)` loads `cities/cities.json` and returns the checked cities. Call it only when
+the player needs the list, see [Destination](destination.md). It can be called again after a
+failure, and does not need `markFirstFrame()`.
+
 ### Water layers
 
 `loadWater(options)` loads `wave-a.png`, `wave-b.png` and `noise.png` as `waveA`, `waveB`

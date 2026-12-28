@@ -27,10 +27,16 @@ export const FLIGHT_ALTITUDE = ALTITUDE;
 /** Height of every shadow above the surface. */
 export const SHADOW_ALTITUDE = RADIUS * 0.008;
 /**
- * A kamera magassága a felszín felett; ettől függ a gép látszó mérete, és az,
+ * A függőleges kamera magassága a felszín felett. A döntött kamera is ilyen messze marad a
+ * géptől (camera.ts). Ettől függ a gép látszó mérete, és az,
  * hogy hány képernyőpontra nyúlik a térkép egy képpontja.
  */
 export const CAMERA_ALTITUDE = RADIUS * 0.48;
+/**
+ * How far the camera leans back from the vertical, around the plane (rad). It shows the sides
+ * of the mountains and of the pin. It is an angle and not a ratio of the radius.
+ */
+export const CAMERA_TILT = (25 * Math.PI) / 180;
 
 /** Ilyen közelről löki meg a gép a felhőt. Szög (rad), nem a sugár aránya. */
 export const DISSIPATE_ANGLE = 0.03;
@@ -57,3 +63,6 @@ export const PUFF_SPACING = RADIUS * 0.006;
 export const PUFF_CONTACT_RADIUS = RADIUS * 0.018;
 /** Az érintett pamacs sodródási sebessége (egység/s). */
 export const PUFF_DISPERSE_SPEED = RADIUS * 0.05;
+
+/** Height of the pin of the destination, well below the flying plane. */
+export const PIN_HEIGHT = RADIUS * 0.03;

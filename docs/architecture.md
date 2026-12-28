@@ -24,7 +24,7 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/shadows.ts`                  | Shared shadow rules and the shadow of the plane          | `docs/shadows.md`                       |
 | `src/compass.ts`                  | Compass HUD                                              | [Compass HUD](compass.md)               |
 | `src/scale.ts`                    | Sizes and distances                                      | [Scale](scale.md)                       |
-| `src/camera.ts`                   | Field of view for the shape of the window                | [Scale](scale.md#camera-and-view)       |
+| `src/camera.ts`                   | Place and field of view of the camera                    | [Scale](scale.md#camera-and-view)       |
 | `src/qualityScreen.ts`            | Quality screen with the control guide                    | [Graphics quality](graphics-quality.md) |
 | `src/qualityStorage.ts`           | Saved graphics mode                                      | [Graphics quality](graphics-quality.md) |
 | `src/loadingScreen.ts`            | Status of the startup                                    | [Loading screen](loading-screen.md)     |
@@ -34,6 +34,10 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/earth/createEarth.ts`        | The globe made of the maps                               | [Earth surface](earth-surface.md)       |
 | `src/earth/material.ts`           | Material and shaders of the globe                        | [Earth surface](earth-surface.md)       |
 | `src/earth/terrain.ts`            | Mountains and the height of the ground                   | [Terrain](terrain.md)                   |
+| `src/earth/cities.ts`             | The list of the cities                                   | [Destination](destination.md)           |
+| `src/earth/destination.ts`        | The selected city and its pin                            | [Destination](destination.md)           |
+| `src/destinationGuide.ts`         | Arrow to the destination and the arrival                 | [Destination](destination.md)           |
+| `src/destinationPanel.ts`         | Button and panel of the destination                      | [Destination](destination.md)           |
 
 Only `src/main.ts` connects the parts. The movement, input and speed modules do not
 touch the scene, so Vitest can test them without a browser.
@@ -63,7 +67,8 @@ current step, except during step 4:
    the HUD, the plane, the trails, the smoke, the clouds and the shadows.
 8. It compiles the shaders and draws the first frame.
 9. It hides the loading screen, shows the HUD, connects the keyboard and, in the
-   `joystick` scheme, the joystick and the action buttons, and starts the loop with `renderer.setAnimationLoop()`.
+   `joystick` scheme, the joystick and the action buttons, shows the button of the
+   [destination](destination.md) if the build has the package, and starts the loop with `renderer.setAnimationLoop()`.
 
 ## Frame loop
 
@@ -90,8 +95,8 @@ a unit vector tangent to the surface. Objects are placed by multiplying the posi
 `RADIUS` plus an altitude from `src/scale.ts`; the plane and the shadows use the height of the
 [terrain](terrain.md) instead of `RADIUS`. +Y is geographic north.
 
-The camera is above the plane at `CAMERA_ALTITUDE` and looks down at it. Its up direction
-is the heading, so the direction of travel always points up on the screen. It approaches
+The camera is behind and above the plane, tilted by `CAMERA_TILT`, and looks at it.
+`cameraPlace()` calculates its place. Its up direction is the heading, so the direction of travel always points up on the screen. It approaches
 its place exponentially, except in the first frame, where it jumps there. `verticalFov()`
 gives its field of view at the start and on every resize, see
 [Scale](scale.md#camera-and-view).

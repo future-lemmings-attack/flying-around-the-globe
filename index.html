@@ -139,6 +139,48 @@
           </svg>
         </div>
       </div>
+      <!-- Célváros (KAN-56): csak akkor látható, ha a build tartalmazza a városlistát. A
+           src/destinationPanel.ts kezeli. -->
+      <button
+        id="destination-open"
+        type="button"
+        lang="en"
+        aria-expanded="false"
+        aria-controls="destination"
+        hidden
+      >
+        Destination
+      </button>
+      <!-- Nyíl a célvároshoz (KAN-56): csak kiválasztott célnál látható. A nyilat és a
+           megérkezés üzenetét a src/destinationGuide.ts kezeli. -->
+      <div id="guide" lang="en" hidden>
+        <svg id="guide-arrow" viewBox="-12 -12 24 24" aria-hidden="true">
+          <path d="M0-10.5L6.5 9L0 5L-6.5 9Z" />
+        </svg>
+        <button id="guide-remove" type="button" aria-label="Remove destination">
+          ✕
+        </button>
+        <p>
+          <span id="guide-name"></span>
+          <span id="guide-distance"></span>
+        </p>
+      </div>
+      <p id="arrival" lang="en" role="status"></p>
+      <section id="destination" lang="en" aria-label="Destination" hidden>
+        <label for="destination-search">City</label>
+        <input
+          type="search"
+          id="destination-search"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p id="destination-status" role="status"></p>
+        <button id="destination-retry" type="button" hidden>Retry</button>
+        <button id="destination-clear" type="button" hidden>
+          Clear destination
+        </button>
+        <ul id="destination-list"></ul>
+      </section>
     </div>
     <!-- Betöltőképernyő (KAN-35): már a JavaScript előtt látható, a szövegét a
          src/loadingScreen.ts frissíti. A rajz nem igényel letöltést. -->

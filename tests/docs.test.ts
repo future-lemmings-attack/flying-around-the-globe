@@ -125,3 +125,31 @@ test("KAN-39 AC9: the flight above the terrain is documented", () => {
   assert.ok(read("docs/scale.md").includes("`TERRAIN_SMOOTHING`"));
   assert.ok(read("docs/aircraft.md").includes("terrain.md"));
 });
+
+test("KAN-56 AC10: the destination is documented", () => {
+  const destination = read("docs/destination.md");
+  for (const topic of [
+    ...["src/earth/cities.ts", "src/earth/destination.ts"],
+    ...["src/destinationPanel.ts", "createDestination()", "loadCities()"],
+    ...["cities/cities.json", "parseCities()", "select(", "position"],
+    ...["`id`", "Retry", "night/lights.jpg", "__flightSmoke()"],
+  ])
+    assert.ok(destination.includes(topic), topic);
+  assert.doesNotMatch(destination, /[áéíóöőúüű]/i);
+  assert.ok(read("README.md").includes("(docs/destination.md)"));
+  for (const file of ["cities.ts", "destination.ts"])
+    assert.ok(read("docs/architecture.md").includes(`src/earth/${file}`));
+});
+
+test("KAN-56 AC11: the guide, the tilted camera and the cloud edge are documented", () => {
+  const destination = read("docs/destination.md");
+  for (const topic of [
+    ...["src/destinationGuide.ts", "createDestinationGuide()", "routeTo()"],
+    ...["ARRIVAL_DISTANCE", "onChange()", "6371"],
+  ])
+    assert.ok(destination.includes(topic), topic);
+  assert.match(read("docs/scale.md"), /`cameraPlace\(\)`/);
+  assert.match(read("docs/clouds.md"), /`REGION_FADE`.*0\.42–0\.6 rad/);
+  for (const name of ["terrain", "architecture", "scale"])
+    assert.doesNotMatch(read(`docs/${name}.md`), /looks straight down/);
+});

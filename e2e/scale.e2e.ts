@@ -9,8 +9,10 @@ interface ScaleState {
   /** Height of the camera and of the plane above the surface. */
   cameraAltitude: number;
   planeAltitude: number;
-  /** How far the camera is behind the plane, as an angle (rad). */
-  cameraLag: number;
+  /** Degrees between the line from the plane to the camera and straight up. */
+  cameraTilt: number;
+  /** Distance of the plane from the middle of the picture; 1 is the edge. */
+  planeOffset: number;
   /** The vertical field of view in degrees. */
   cameraFov: number;
 }
@@ -36,7 +38,7 @@ const nextFrames = async (page: Page) => {
     .toBeGreaterThan(frames + 1);
 };
 
-test("AC1, AC7: the camera is 4.8 and the plane 0.52 above the surface", async ({
+test("KAN-56 AC6: the tilted camera keeps the plane in the middle", async ({
   page,
 }) => {
   await fly(page);
@@ -48,13 +50,15 @@ test("AC1, AC7: the camera is 4.8 and the plane 0.52 above the surface", async (
     const now = (await state(page))!;
     last = now.frames;
     expect(now.planeAltitude).toBeCloseTo(0.52, 6);
-    expect(Math.abs(now.cameraAltitude - 4.8)).toBeLessThan(0.02);
-    // Following with 5/s at 0.065 rad/s leaves the camera about 0.013 rad behind.
-    expect(now.cameraLag).toBeLessThan(0.02);
+    expect(now.planeOffset).toBeLessThan(1e-6);
+    // 10.52 + 4.28 * cos(25°) up and 4.28 * sin(25°) back is 4.51 above the globe. The
+    // camera follows with 5/s, so it is a little farther behind at full speed.
+    expect(Math.abs(now.cameraAltitude - 4.51)).toBeLessThan(0.1);
+    expect(Math.abs(now.cameraTilt - 25)).toBeLessThan(4);
   }
 });
 
-test("AC3, AC4: the view follows the window, and every corner shows the globe", async ({
+test("AC3, KAN-56 AC6: the view follows the window, and space is only in the upper corners", async ({
   page,
 }) => {
   await fly(page);
@@ -79,22 +83,26 @@ test("AC3, AC4: the view follows the window, and every corner shows the globe", 
       canvas.height = picture.height;
       const context = canvas.getContext("2d")!;
       context.drawImage(picture, 0, 0);
-      return [1, canvas.width - 2].flatMap((x) =>
-        [1, canvas.height - 2].map((y) => [
-          ...context.getImageData(x, y, 1, 1).data.slice(0, 3),
-        ]),
-      );
+      const [right, bottom] = [canvas.width - 2, canvas.height - 2];
+      return [
+        [1, bottom],
+        [right, bottom],
+        [1, 1],
+      ].map(([x, y]) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)]);
     }, image);
     // The background of the scene is 0x071e31.
-    for (const corner of corners)
-      expect(
-        Math.max(...[7, 30, 49].map((value, i) => Math.abs(value - corner[i]))),
-        `${width}x${height}: ${corners.join(" | ")}`,
-      ).toBeGreaterThan(3);
+    const isSpace = corners.map((corner) =>
+      [7, 30, 49].every((value, i) => Math.abs(value - corner[i]) <= 3),
+    );
+    expect(isSpace, `${width}x${height}: ${corners.join(" | ")}`).toEqual([
+      ...[false, false],
+      // On a narrow screen the globe fills the whole picture.
+      width > height,
+    ]);
   }
 });
 
-test("AC15: the graphics probe uses the altitude and the view of the game", async ({
+test("AC15, KAN-56 AC8: the graphics probe uses the place and the view of the game", async ({
   page,
 }) => {
   await page.route("**/empty.html", (route) =>
@@ -108,7 +116,7 @@ test("AC15: the graphics probe uses the altitude and the view of the game", asyn
     )) as typeof import("../src/earth/graphicsProbe.ts");
     const THREE = (await import(paths[1])) as typeof import("three");
     const renderer = new THREE.WebGLRenderer();
-    const views: { altitude: number; fov: number }[] = [];
+    const views: { altitude: number; tilt: number; fov: number }[] = [];
     for (const [width, height] of [
       [320, 180],
       [420, 180],
@@ -117,7 +125,18 @@ test("AC15: the graphics probe uses the altitude and the view of the game", asyn
       const controller = new AbortController();
       renderer.render = (_, camera) => {
         const { position, fov } = camera as import("three").PerspectiveCamera;
-        views.push({ altitude: position.length() - 10, fov });
+        // The plane would be 0.52 above the top of the globe.
+        const toCamera = position.clone().sub(new THREE.Vector3(0, 0, 10.52));
+        const view = camera.getWorldDirection(new THREE.Vector3()).negate();
+        views.push({
+          altitude: position.length() - 10,
+          // The camera looks at the plane, from this angle.
+          tilt: THREE.MathUtils.radToDeg(
+            Math.max(toCamera.angleTo(new THREE.Vector3(0, 0, 1)), 0) +
+              view.angleTo(toCamera),
+          ),
+          fov,
+        });
         controller.abort(new Error("seen"));
       };
       await measureFrameTimes(renderer, controller.signal).catch(() => {});
@@ -125,7 +144,10 @@ test("AC15: the graphics probe uses the altitude and the view of the game", asyn
     return views;
   });
   expect(views).toHaveLength(2);
-  for (const { altitude } of views) expect(altitude).toBeCloseTo(4.8, 6);
+  for (const { altitude, tilt } of views) {
+    expect(altitude).toBeCloseTo(4.511, 2);
+    expect(tilt).toBeCloseTo(25, 4);
+  }
   expect(views[0].fov).toBeCloseTo(42, 6);
   expect(views[1].fov).toBeCloseTo(32.6, 1);
 });
