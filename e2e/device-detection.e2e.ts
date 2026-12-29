@@ -118,6 +118,33 @@ test.describe("on a laptop with a touchscreen", () => {
       .toBeGreaterThan(frames + 1);
     expect(await scheme(page)).toBe("keyboard");
   });
+
+  test("KAN-45 AC6: every control of the quality screen works by touch", async ({
+    page,
+  }) => {
+    await emulate(page, "laptop");
+    await page.goto("/");
+    const start = page.getByRole("button", { name: "Start flight" });
+    await expect(start).toBeEnabled();
+    // 1K is the last one, because it starts the fastest.
+    for (const name of [/– 4K/, /– 2K/, /Automatic/, /– 1K/]) {
+      const level = page.getByRole("radio", { name });
+      if (await level.isDisabled()) continue;
+      await level.tap();
+      await expect(level).toBeChecked();
+    }
+    const remember = page.getByLabel("Remember my choice");
+    await remember.tap();
+    await expect(remember).toBeChecked();
+    await remember.tap();
+    await expect(remember).not.toBeChecked();
+    await start.tap();
+    await flying(page);
+    expect((await state(page))!.resolution).toBe("1k");
+    expect(await scheme(page)).toBe("keyboard");
+    await expect(page.locator("#joystick")).toBeHidden();
+    await expect(page.locator("#action-buttons")).toBeHidden();
+  });
 });
 
 test("AC3: signals that change after the start do not matter", async ({

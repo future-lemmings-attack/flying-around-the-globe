@@ -84,6 +84,9 @@ CSS `transition` to `#compass-rose`; the smoothing is done in JS.
 - With the joystick controls the compass stands above the buttons of the bottom right
   corner, see [Controls](controls.md#the-action-buttons). A `:has()` rule in
   `src/style.css` raises it only while the buttons are shown; its size does not change.
+- In a low landscape window with the buttons (lower than 320 pixels, at least 568×232) the
+  compass keeps this place, and the other elements move away from it, see
+  [Controls](controls.md#the-low-landscape-layout).
 - Do not use px for these values: browser zoom scales px, so the compass would
   grow while the globe, which always fills the window, stays the same.
 - Layers, bottom to top: case image, rotating dial with the plane symbol, glass
