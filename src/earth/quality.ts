@@ -3,7 +3,8 @@
 // graphicsProbe.ts. The rules are described in docs/graphics-quality.md.
 import type { EarthResolution } from "./assets.ts";
 
-// The limits below are provisional: they have to be tuned with the KAN-48 measurements.
+// The limits below agree with the measurements of a computer and a phone in
+// docs/performance-baseline.md. The limits of 1K are not proven yet by a slow device.
 
 /** Frame intervals at the start of the probe that are not samples. */
 export const PROBE_WARMUP_FRAMES = 5;

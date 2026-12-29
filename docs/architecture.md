@@ -30,6 +30,8 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/loadingScreen.ts`               | Status of the startup                                    | [Loading screen](loading-screen.md)           |
 | `src/diagnostics/startupReport.ts`   | Fields and text of the startup report                    | [Startup performance](startup-performance.md) |
 | `src/diagnostics/startupRecorder.ts` | Startup times, only on the dev server                    | [Startup performance](startup-performance.md) |
+| `src/diagnostics/flightReport.ts`    | Statistics and text of the flight report                 | [Performance](performance.md)                 |
+| `src/diagnostics/flightRecorder.ts`  | Frame times, only on the dev server                      | [Performance](performance.md)                 |
 | `src/earth/quality.ts`               | Recommendation of the detail level                       | [Graphics quality](graphics-quality.md)       |
 | `src/earth/graphicsProbe.ts`         | Measurement of the frame times                           | [Graphics quality](graphics-quality.md)       |
 | `src/earth/assets.ts`                | Loader of the Earth package                              | [Earth assets](earth-assets.md)               |

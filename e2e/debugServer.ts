@@ -22,15 +22,19 @@ function freePort(): Promise<number> {
 
 /**
  * Starts Vite with the project's configuration and waits until it is ready.
- * Input: the arguments of Vite without the address, and the value of VITE_EARTH_DEBUG.
+ * Input: the arguments of Vite without the address, and the VITE_ variables to set.
  * Returns the address, output() with everything written to the terminal, and stop().
  */
-export async function startVite(args: string[], debug: string) {
+export async function startVite(
+  args: string[],
+  variables: Record<string, string>,
+) {
   const port = await freePort();
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     NO_COLOR: "1",
-    VITE_EARTH_DEBUG: debug,
+    VITE_EARTH_BENCHMARK: "false",
+    ...variables,
   };
   // Playwright may set these, and they change the mode or the colours of Vite.
   delete env.NODE_ENV;

@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:smoke": "playwright test",
+    "benchmark": "VITE_EARTH_DEBUG=${VITE_EARTH_DEBUG:-false} VITE_EARTH_BENCHMARK=true vite --bypass-lock",
     "test:perf": "playwright test --config playwright.perf.config.ts",
     "prepare": "husky",
     "typecheck": "tsc --noEmit",

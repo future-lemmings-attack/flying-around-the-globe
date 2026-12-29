@@ -4,6 +4,7 @@
 import type { WebGLRenderer } from "three";
 import { version } from "../../earth-assets.lock.json";
 import type { EarthResolution } from "../earth/assets.ts";
+import { startFlightRecorder } from "./flightRecorder.ts";
 import {
   REPORT_EVENT,
   summarizeRequests,
@@ -61,7 +62,7 @@ export function createStartupRecorder() {
     },
     /**
      * The first frame is drawn and the player has the plane. The report is made and sent
-     * later, when the browser has shown that frame.
+     * later, when the browser has shown that frame. The measurement of the flight starts.
      * Input: the level of the start and the renderer of the game.
      */
     controllable(resolution: EarthResolution, renderer: WebGLRenderer) {
@@ -87,6 +88,7 @@ export function createStartupRecorder() {
       };
       // The callback of a frame runs before it is shown, the timer after that.
       window.requestAnimationFrame(() => window.setTimeout(send));
+      startFlightRecorder(resolution, renderer);
     },
   };
 }

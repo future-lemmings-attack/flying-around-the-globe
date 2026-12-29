@@ -47,6 +47,8 @@ drift away and disappear (see [Clouds](docs/clouds.md)).
 - [Destination](docs/destination.md): the choice of a city, its pin, the arrow to it and the names of the cities
 - [Loading screen](docs/loading-screen.md): the status until the first playable frame
 - [Startup performance](docs/startup-performance.md): startup times in the terminal
+- [Performance](docs/performance.md): the report during the flight and the benchmark
+- [Performance baseline](docs/performance-baseline.md): measured devices and their results
 - [Browser tests](docs/browser-tests.md): running and writing Playwright tests
 - [Logic coverage](docs/COVERAGE.md): measured modules and thresholds
 - [Continuous Integration](docs/ci.md): the CI workflow and the deployment
