@@ -58,7 +58,8 @@ async function fly(page: Page, body = JSON.stringify(cities)) {
 }
 const openButton = (page: Page) => page.locator("#destination-open");
 const panel = (page: Page) => page.locator("#destination");
-const search = (page: Page) => page.getByRole("searchbox", { name: "City" });
+const search = (page: Page) =>
+  page.getByRole("searchbox", { name: "City or country" });
 const choice = (page: Page, name: string | RegExp) =>
   panel(page).getByRole("listitem").getByRole("button", { name });
 
@@ -159,6 +160,9 @@ test("AC5: the search ignores accents and tells when nothing is found", async ({
   await search(page).fill("atlantis");
   await expect(panel(page).getByRole("listitem")).toHaveCount(0);
   await expect(panel(page).getByRole("status")).toHaveText("No city found.");
+  // The country finds its cities too.
+  await search(page).fill("south africa");
+  await expect(panel(page).locator("li")).toHaveText(["Durban, South Africa"]);
 });
 
 test("AC6: typing does not steer, and a held key can be released", async ({

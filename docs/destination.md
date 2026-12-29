@@ -1,6 +1,6 @@
 # Destination
 
-The player can choose a destination city by its name. A pin on the ground marks its place, and
+The player can choose a destination city by its name or its country. A pin on the ground marks its place, and
 an arrow at the top of the screen shows the way there with the distance. The choice does not
 steer the plane and is not saved. It ends when the plane arrives or when the player removes it.
 
@@ -33,8 +33,10 @@ and `lon` for 611 cities. The coordinates are in degrees; north and east are pos
 - **`country` can be `null`.** Hargeysa and Pristina have none.
 
 `parseCities()` checks every entry while the file is being decoded, so a wrong list is an
-`EarthAssetError`, like a missing one. `searchCities()` ignores accents and capitals and puts the
-names that start with the text first. `cityLabels()` returns the name with the English name of
+`EarthAssetError`, like a missing one. `searchCities()` ignores accents and capitals. It finds a
+city by any part of its name, or by the beginning of a word in the English name of its country, so
+"kingdom" finds the cities of the United Kingdom. The names that start with the text are first, then
+the other names, then the cities found by their country. `cityLabels()` returns the name with the English name of
 the country, and adds the coordinates where that is not enough.
 
 ## The destination
