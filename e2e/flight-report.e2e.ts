@@ -168,8 +168,9 @@ test.describe("KAN-48 in benchmark mode", () => {
     }
     // The resources after a retry are those of a straight start.
     expect(text).toMatch(/\| 2K \| (\d+ \/ \d+) \| \1 \| yes \|/);
-    // Five files, five again after the failure, three of the water and the city list.
-    expect(text).toMatch(/\| 14 \| \d+ \| \d+ \| 14 \|/);
+    // Five files, five again after the failure, three of the water, the rivers and the city
+    // list.
+    expect(text).toMatch(/\| 15 \| \d+ \| \d+ \| 15 \|/);
     expect(text).toMatch(/\| 2 \| \d+ \| [\d.]+ \| [\d.]+ \| \d+ \| [124]K \|/);
     // The saved quality of the developer is untouched.
     expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({});
@@ -188,5 +189,34 @@ test.describe("KAN-48 in benchmark mode", () => {
       .toContain("End of the benchmark");
     expect(text()).toMatch(/\| 2K \| cold \| 2 \|/);
     expect(count(text(), "| 2K | on |")).toBe(2);
+  });
+
+  test("KAN-50 AC4: the river run flies the same route with and without rivers", async ({
+    page,
+  }) => {
+    const before = server.output().length;
+    const requests: string[] = [];
+    await page.route("**/rivers/global.geojson", (route) => {
+      requests.push(route.request().url());
+      return route.fulfill({ path: "tests/fixtures/danube.geojson" });
+    });
+    await page.goto(
+      `${server.url}/e2e/benchmark/?suite=rivers&seconds=1&warmup=1&repeats=2`,
+    );
+    const text = () => server.output().slice(before);
+    await expect
+      .poll(text, { timeout: 150_000 })
+      .toContain("End of the benchmark");
+    expect(text()).not.toContain("Benchmark failed");
+    const [off, on] = ["off", "on"].map((rivers) =>
+      text().match(
+        new RegExp(
+          `\\| ${rivers} \\| 2 \\| [\\d.]+ \\| [\\d.]+ \\| \\d+ \\| (\\d+) \\|`,
+        ),
+      ),
+    );
+    expect(Number(on![1])).toBeGreaterThan(Number(off![1]));
+    // Every flight loads them, so only the drawing differs.
+    expect(requests).toHaveLength(4);
   });
 });

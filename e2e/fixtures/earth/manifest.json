@@ -63,9 +63,19 @@
       "sha256": "f905d5d5c51cbdb1ca9f84df6de40ef95b8cbbc2eb5ab00b6a818b0f4bdd7bba"
     },
     {
+      "path": "cities/cities.json",
+      "bytes": 72,
+      "sha256": "5b9fe3300b8ff153264a7d6d4f7d19a4914e89b8f8bdabd3c7fde7ce647828db"
+    },
+    {
       "path": "noise.png",
       "bytes": 106,
       "sha256": "2b4f018d1b49f45cc450873a49f78d6a4b0ca6772254dd885e7fcf9ec6784765"
+    },
+    {
+      "path": "rivers/global.geojson",
+      "bytes": 226,
+      "sha256": "e529241dc5bfd4586a7b13641cefe325b207eb82a9d1bc69c45c7b5622d64ae7"
     },
     {
       "path": "terrain.bin",

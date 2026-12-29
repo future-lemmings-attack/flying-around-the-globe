@@ -145,7 +145,9 @@ value. The rule is in `checkSource()` in `scripts/earth-server.ts`. The CI side 
 
 `vite --mode smoke`, which the Playwright tests use, always serves
 `e2e/fixtures/earth/` and ignores `EARTH_LOCAL_DIR`. The sample has the 16 required
-files: tiny one-colour images and a flat, zero-filled `terrain.bin`. Prettier and Git
+files: tiny one-colour images and a flat, zero-filled `terrain.bin`. It also has a
+`rivers/global.geojson` with one short river and a `cities/cities.json` with one city, both in Antarctica,
+because every start loads them. Prettier and Git
 leave the folder unchanged, because any changed byte in `manifest.json` breaks its
 hash.
 
@@ -212,14 +214,15 @@ load has no effect.
 
 ### City list
 
-`loadCities(options)` loads `cities/cities.json` and returns the checked cities. Call it only when
-the player needs the list, see [Destination](destination.md). It can be called again after a
-failure, and does not need `markFirstFrame()`.
+`loadCities(options)` loads `cities/cities.json` and returns the checked cities. The game
+calls it after the first frame of every start, see [Destination](destination.md). It can be called
+again after a failure, and does not need `markFirstFrame()`.
 
 ### Rivers
 
 `loadRivers(options)` loads `rivers/global.geojson` and returns the checked [rivers](rivers.md). It
-follows the same rules as `loadCities()`: call it only when the layer is switched on.
+can be called again after a failure, and does not need `markFirstFrame()`. The game calls it after
+the first frame, because the rivers are on by default.
 
 ### Water layers
 

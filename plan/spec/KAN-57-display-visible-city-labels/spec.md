@@ -12,9 +12,9 @@ több város közel esik egymáshoz. Bekapcsolható, hogy a többi látható vá
 
 ## Döntések
 
-- **Kapcsoló:** „Show city names” jelölőnégyzet a Destination panelen, alapból kikapcsolva. A panel első
-  megnyitása eddig is letölti a listát, ezért nincs új letöltés, és a KAN-56 szabálya (indításkor nincs
-  kérés a listára) megmarad. A kis kijelzőkre nem kerül új gomb.
+- **Kapcsoló:** „Show city names” jelölőnégyzet a Destination panelen, alapból bekapcsolva (a felhasználó
+  2026-12-29-i döntése, eredetileg ki volt kapcsolva). A lista ezért minden induláskor, az első képkocka után
+  letöltődik. A kis kijelzőkre nem kerül új gomb.
 - **A cél neve a kapcsolótól függetlenül látszik.** A kapcsoló a többi város nevét rejti el.
 - **Megjelenítés:** HTML feliratok a kép és a műszerek között. Elvetve: a jelenetbe rajzolt sprite-ok (a
   térkép közelében homályosak, és a mélység miatt a felhők takarnák), valamint a képre rajzolt második
@@ -54,8 +54,8 @@ több város közel esik egymáshoz. Bekapcsolható, hogy a többi látható vá
 - **AC3** – Ha két város ugyanott van, csak az egyik neve látszik; ha az egyik a cél, az ő neve látszik.
 - **AC4** – A feliratok be- és kikapcsolása nem változtatja meg a jelenet fényeit, nem kér éjszakai adatot,
   és a városlistán kívül semmit sem tölt le.
-- **AC5** – Alapból csak a cél neve látszik. A „Show city names” bekapcsolása megjeleníti a képen lévő
-  városokat, a kikapcsolása ismét csak a cél nevét hagyja meg.
+- **AC5** – Alapból a képen lévő városok neve is látszik. A „Show city names” kikapcsolása csak a cél nevét
+  hagyja meg, a bekapcsolása ismét megjeleníti a többit.
 - **AC6** – A látható feliratok nem fedik egymást és nem lógnak ki a képből 320×568, 568×320 és 1280×720 méretben.
 - **AC7** – Egy már látható felirat nem tűnik el azért, mert egy új felirat kerülne a helyére (nincs
   villogás). Kivétel a cél neve, az mindig elsőbbséget kap.

@@ -39,7 +39,9 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/earth/material.ts`              | Material and shaders of the globe                        | [Earth surface](earth-surface.md)             |
 | `src/earth/ocean.ts`                 | Moving waves and foam                                    | [Ocean](ocean.md)                             |
 | `src/earth/terrain.ts`               | Mountains and the height of the ground                   | [Terrain](terrain.md)                         |
-| `src/earth/rivers.ts`                | Lines of the rivers on the terrain, not drawn yet        | [Rivers](rivers.md)                           |
+| `src/earth/rivers.ts`                | Lines of the rivers on the terrain, and their layer      | [Rivers](rivers.md)                           |
+| `src/earth/riverMesh.ts`             | Strips of the rivers and their material                  | [Rivers](rivers.md)                           |
+| `src/riverSwitch.ts`                 | "Show rivers" switch                                     | [Rivers](rivers.md#the-switch)                |
 | `src/earth/cities.ts`                | The list of the cities                                   | [Destination](destination.md)                 |
 | `src/earth/destination.ts`           | The selected city and its pin                            | [Destination](destination.md)                 |
 | `src/earth/cityNames.ts`             | Visible names of cities and their layout                 | [Destination](destination.md)                 |
@@ -79,7 +81,8 @@ current step, except during step 4:
    [destination](destination.md) if the build has the package, and starts the loop with
    `renderer.setAnimationLoop()`.
 10. If the globe is made of the maps, it downloads the waves and the noise of the foam during
-    the flight, see [Ocean](ocean.md). A failure only leaves out that effect.
+    the flight, see [Ocean](ocean.md). If the build has the package, it also downloads the
+    [rivers](rivers.md#the-switch) and the [cities](destination.md#the-panel). A failure only leaves out that effect.
 
 ## Frame loop
 
@@ -133,6 +136,3 @@ this happens before `showError()` can work, so the message is only in the consol
 
 With `--mode smoke`, `start()` also publishes `window.__flightSmoke()` for the
 [browser tests](browser-tests.md). A normal build does not contain it.
-
-On every dev server, also outside of the smoke mode, it publishes the layer of the
-[rivers](rivers.md#the-layer) as `window.__rivers`.

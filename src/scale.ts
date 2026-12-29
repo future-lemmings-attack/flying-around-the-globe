@@ -64,5 +64,13 @@ export const PUFF_CONTACT_RADIUS = RADIUS * 0.018;
 /** Az érintett pamacs sodródási sebessége (egység/s). */
 export const PUFF_DISPERSE_SPEED = RADIUS * 0.05;
 
+/** Width of a river whose width is 1 in the data; the widest one is 2. See docs/rivers.md. */
+export const RIVER_WIDTH = RADIUS * 0.003;
+/**
+ * How far the depth of the rivers is ahead of the ground, so that they do not flicker. It must
+ * be larger than the distance of a strip from uneven ground, and smaller than SHADOW_ALTITUDE.
+ */
+export const RIVER_DEPTH_LEAD = RADIUS * 0.006;
+
 /** Height of the pin of the destination, well below the flying plane. */
 export const PIN_HEIGHT = RADIUS * 0.03;

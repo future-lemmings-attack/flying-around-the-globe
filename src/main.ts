@@ -45,6 +45,7 @@ import {
   smoothSurface,
   type SurfaceRadius,
 } from "./earth/terrain.ts";
+import { createRiverSwitch } from "./riverSwitch.ts";
 import { createLoadingScreen } from "./loadingScreen.ts";
 import { chooseResolution } from "./qualityScreen.ts";
 import { readQualityMode } from "./qualityStorage.ts";
@@ -428,8 +429,13 @@ async function start() {
   scene.add(earth);
 
   loading.show("takeoff");
-  // The benchmark starts at the Mozambique Channel, where land, shore and ocean are visible.
-  const [latitude, longitude] = benchmarking ? [-22, 44] : [-30, 26];
+  // The benchmark chooses its start. Usually it is the Mozambique Channel, where land, shore
+  // and ocean are visible.
+  const [latitude, longitude] = benchmarking
+    ? (new URLSearchParams(location.search).get("from") ?? "-22,44")
+        .split(",")
+        .map(Number)
+    : [-30, 26];
   const position = latLonToVector(
     THREE.MathUtils.degToRad(latitude),
     THREE.MathUtils.degToRad(longitude),
@@ -462,6 +468,12 @@ async function start() {
   const destination = createDestination(scene, surfaceRadius);
   const guide = createDestinationGuide(destination);
   const cityNames = createCityNameLayer(destination, camera, surfaceRadius);
+  // Empty until the player switches it on.
+  const rivers = createRiverLayer(
+    () => loader.loadRivers({ signal: failure.signal }),
+    surfaceRadius,
+  );
+  scene.add(rivers.group);
   const cameraPosition = new THREE.Vector3();
   const right = new THREE.Vector3();
   const basis = new THREE.Matrix4();
@@ -511,6 +523,8 @@ async function start() {
         guide: guide.shown,
         // The visible names of cities: the ids and the places of the cities in CSS pixels.
         names: cityNames.shown.map(({ id, x, y }) => ({ id, x, y })),
+        // The number of the visible parts of rivers; 0 while they are off.
+        rivers: rivers.lines.length,
         // Every light of the scene.
         lights: scene.getObjectsByProperty("isLight", true).map((object) => {
           const { type, intensity, color, position } = object as THREE.Light;
@@ -620,21 +634,15 @@ async function start() {
     );
     createActionButtons(requiredElement("#action-buttons"), actions);
   }
-  // Only the package has the list of the cities.
-  if (!("picture" in loaded))
+  // Only the package has the list of the cities and the rivers.
+  if (!("picture" in loaded)) {
+    createRiverSwitch(rivers);
     createDestinationPanel(
       destination,
       () => loader.loadCities({ signal: failure.signal }),
       controlScheme === "keyboard",
     );
-  // The rivers are not drawn yet (KAN-50), so only the developer can switch them on.
-  if (import.meta.env.DEV)
-    Object.assign(window, {
-      __rivers: createRiverLayer(
-        () => loader.loadRivers({ signal: failure.signal }),
-        surfaceRadius,
-      ),
-    });
+  }
   // The benchmark page reads the numbers of the renderer from here.
   if (benchmarking) Object.assign(window, { __earthRenderer: renderer });
   renderer.setAnimationLoop(drawFrame);

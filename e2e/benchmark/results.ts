@@ -31,6 +31,8 @@ export interface BenchmarkResult {
   flights: (Resources & {
     level: EarthResolution;
     water: boolean;
+    /** Whether the rivers were drawn; only the river suite sets it. */
+    rivers?: boolean;
     fps: number;
     averageMs: number;
     p95Ms: number;
@@ -119,18 +121,24 @@ export function formatBenchmark(
     const key = `${start.level} ${start.cache}`;
     groups.set(key, [...(groups.get(key) ?? []), start]);
   }
+  // The river suite measures no starts.
+  if (starts.length > 0)
+    lines.push(
+      ...table(
+        ["Level", "Cache", "Starts", "Median load ms", "Range ms"],
+        [...groups.values()].map((group) => {
+          const times = group.map(({ loadMs }) => loadMs);
+          const range = [Math.min(...times), Math.max(...times)].map(
+            Math.round,
+          );
+          return [
+            ...[name(group[0].level), group[0].cache, group.length],
+            ...[Math.round(median(times)), range.join("–")],
+          ];
+        }),
+      ),
+    );
   lines.push(
-    ...table(
-      ["Level", "Cache", "Starts", "Median load ms", "Range ms"],
-      [...groups.values()].map((group) => {
-        const times = group.map(({ loadMs }) => loadMs);
-        const range = [Math.min(...times), Math.max(...times)].map(Math.round);
-        return [
-          ...[name(group[0].level), group[0].cache, group.length],
-          ...[Math.round(median(times)), range.join("–")],
-        ];
-      }),
-    ),
     ...table(
       [
         ...["Level", "Water", "FPS", "Average ms", "P95 ms", "JS heap"],
@@ -149,6 +157,27 @@ export function formatBenchmark(
       ]),
     ),
   );
+  const compared = [false, true].map((on) =>
+    flights.filter(({ rivers }) => rivers === on),
+  );
+  if (compared.every(({ length }) => length > 0))
+    lines.push(
+      ...table(
+        [
+          ...["Rivers", "Flights", "Average ms", "P95 ms"],
+          ...["Draw calls", "Triangles"],
+        ],
+        compared.map((group) => [
+          ...[group[0].rivers ? "on" : "off", group.length],
+          ...(["averageMs", "p95Ms"] as const).map((field) =>
+            median(group.map((flight) => flight[field])).toFixed(1),
+          ),
+          ...(["drawCalls", "triangles"] as const).map((field) =>
+            Math.round(median(group.map((flight) => flight[field]))),
+          ),
+        ]),
+      ),
+    );
   if (retry) {
     const [straight, retried] = [retry.straight, retry.retried].map(
       ({ textures, geometries }) => `${textures} / ${geometries}`,

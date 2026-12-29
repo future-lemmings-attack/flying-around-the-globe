@@ -61,11 +61,8 @@ The server runs with `VITE_EARTH_DEBUG=false` and `VITE_EARTH_BENCHMARK=false`, 
 - `/earth/` serves the sample package instead of the developer's own copy.
 - `window.__flightSmoke()` returns the current state of the game: the chosen detail level
   (`resolution`), what the globe is drawn from (`globe`: the level or `earth.png`), the detected control scheme (`controlScheme`), the pressed controls,
-  bank, number of rendered frames, simulated seconds (`gameTime`), speed, flip, maneuver, smoke, the [destination](destination.md) (`destination`: its id, place and place on the screen, or `null`), the arrow to it (`guide`: angle and kilometres, or `null`), the visible names of cities (`names`), the lights of the scene (`lights`), and the altitudes of the
+  bank, number of rendered frames, simulated seconds (`gameTime`), speed, flip, maneuver, smoke, the [destination](destination.md) (`destination`: its id, place and place on the screen, or `null`), the arrow to it (`guide`: angle and kilometres, or `null`), the visible names of cities (`names`), the number of the visible parts of [rivers](rivers.md) (`rivers`), the lights of the scene (`lights`), and the altitudes of the
   plane and the camera, the height of the ground under the plane (`surfaceHeight`) and of its shadow (`shadowAltitude`), the distance of the plane from the middle of the picture (`planeOffset`), the angle (`cameraTilt`) and the field of view of the camera (`cameraFov`). It is a snapshot; changing it does not affect the game.
-
-The dev server also publishes `window.__rivers`, the layer of the [rivers](rivers.md#the-layer),
-because nothing on the page switches it yet.
 
 ## Slow rendering
 

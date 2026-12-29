@@ -19,6 +19,7 @@ export default defineConfig({
         "src/earth/destination.ts",
         "src/earth/ocean.ts",
         "src/earth/quality.ts",
+        "src/earth/riverMesh.ts",
         "src/earth/rivers.ts",
         "src/earth/terrain.ts",
         "src/flight.ts",

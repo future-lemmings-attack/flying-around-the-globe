@@ -137,9 +137,29 @@ test("AC5: a part of the name finds the city, without accents and case", () => {
   assert.deepEqual(find("s"), [
     ...[suzhouA.id, suzhouB.id, sydney.id],
     ...[budapest.id, osaka.id],
+    // Only a word of its country, the United States, starts with the text.
+    birminghamUs.id,
   ]);
   assert.equal(find("").length, cities.length);
   assert.equal(find("")[0], birminghamUk.id);
+});
+
+test("the English name of the country finds its cities", () => {
+  const georgetown = city("10", "Georgetown", "GY", 6.8, -58.17);
+  const tbilisi = city("11", "Tbilisi", "GE", 41.72, 44.79);
+  const all = [...cities, pristina, tbilisi, georgetown];
+  const find = (query: string) => searchCities(all, query).map(({ id }) => id);
+  assert.deepEqual(find("Hungary"), [budapest.id]);
+  assert.deepEqual(find(" CHINA "), [suzhouA.id, suzhouB.id]);
+  // Every word of the country counts, but only from its beginning.
+  assert.deepEqual(find("united k"), [birminghamUk.id]);
+  assert.deepEqual(find("kingdom"), [birminghamUk.id]);
+  assert.deepEqual(find("ingdom"), []);
+  // The names of the cities come before the countries.
+  assert.deepEqual(find("geor"), [georgetown.id, tbilisi.id]);
+  // A city without a country is found only by its name.
+  assert.deepEqual(find("null"), []);
+  assert.deepEqual(find("pristina"), [pristina.id]);
 });
 
 test("AC5: cities with the same name have different labels", () => {

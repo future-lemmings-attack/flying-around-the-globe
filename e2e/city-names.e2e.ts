@@ -71,6 +71,7 @@ test("AC1: the name stays next to the pin while the camera moves", async ({
   page,
 }) => {
   await fly(page);
+  await setNames(page, false);
   await choose(page, "Harare");
   await expect(labels(page)).toHaveText(["Harare"]);
   const check = async () => {
@@ -103,36 +104,35 @@ test("AC1: the name stays next to the pin while the camera moves", async ({
   await check();
 });
 
-test("AC2, AC5: the switch shows the cities of this side of the Earth", async ({
+test("AC2, AC5: the cities of this side of the Earth have names until they are switched off", async ({
   page,
 }) => {
   await fly(page);
-  await expect(labels(page)).toHaveCount(0);
-  await choose(page, "Honolulu");
-  await expect(page.locator("#guide")).toBeVisible();
-  // It is on the other side of the Earth.
-  await expect(labels(page)).toHaveCount(0);
-
-  await openButton(page).click();
-  await expect(toggle(page)).not.toBeChecked();
-  await openButton(page).click();
-  await setNames(page, true);
+  // The names appear without opening the panel.
   await expect(labels(page).filter({ hasText: "Harare" })).toHaveCount(1);
   await expect(labels(page).filter({ hasText: "Windhoek" })).toHaveCount(1);
+  // It is on the other side of the Earth, even when it is the destination.
   await expect(labels(page).filter({ hasText: "Honolulu" })).toHaveCount(0);
+  await choose(page, "Honolulu");
+  await expect(page.locator("#guide")).toBeVisible();
+  await openButton(page).click();
+  await expect(toggle(page)).toBeChecked();
+  await openButton(page).click();
+  await setNames(page, false);
+  await expect(labels(page)).toHaveCount(0);
 
   await choose(page, "Harare");
-  await setNames(page, false);
   await expect(labels(page)).toHaveText(["Harare"]);
   await page.locator("#guide-remove").click();
   await expect(labels(page)).toHaveCount(0);
+  await setNames(page, true);
+  await expect(labels(page).filter({ hasText: "Harare" })).toHaveCount(1);
 });
 
 test("AC3: the destination is readable at a crowded place", async ({
   page,
 }) => {
   await fly(page);
-  await setNames(page, true);
   const durban = labels(page).filter({ hasText: "Durban" });
   await expect(durban).toHaveText(["Durban"]);
   await choose(page, "Durban Twin");
@@ -143,18 +143,17 @@ test("AC4: the switch changes no light and loads no night data", async ({
   page,
 }) => {
   const requests = await fly(page);
-  const before = [...requests];
+  await expect(labels(page)).not.toHaveCount(0);
   const { lights } = await state(page);
   expect(lights).toHaveLength(2);
-  await setNames(page, true);
-  await expect(labels(page)).not.toHaveCount(0);
-  expect((await state(page)).lights).toEqual(lights);
   await setNames(page, false);
   await expect(labels(page)).toHaveCount(0);
   expect((await state(page)).lights).toEqual(lights);
-  const added = requests.slice(before.length);
-  expect(added).toHaveLength(1);
-  expect(added[0]).toMatch(/\/cities\/cities\.json$/);
+  await setNames(page, true);
+  await expect(labels(page)).not.toHaveCount(0);
+  expect((await state(page)).lights).toEqual(lights);
+  expect(requests.filter((path) => path.includes("/cities/"))).toHaveLength(1);
+  expect(requests.filter((path) => /night|lights/.test(path))).toEqual([]);
 });
 
 for (const [width, height, touch] of [
@@ -182,7 +181,7 @@ for (const [width, height, touch] of [
         .boundingBox())!;
       expect(row.height).toBeGreaterThanOrEqual(40);
       expect(row.x + row.width).toBeLessThanOrEqual(width);
-      await toggle(page).check();
+      await expect(toggle(page)).toBeChecked();
       await openButton(page).click();
       await expect.poll(() => labels(page).count()).toBeGreaterThan(3);
       // Read in one step, because the labels move.

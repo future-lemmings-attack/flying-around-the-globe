@@ -57,20 +57,37 @@ const fold = (text: string) =>
     .replace(/\p{M}/gu, "")
     .replace(/[øłđðıßæœ]/g, (letter) => PLAIN_LETTERS[letter]);
 
+const countries = new Intl.DisplayNames(["en"], { type: "region" });
+/** Returns the English name of a country, or an empty text if the city has none. */
+const countryName = ({ country }: City) =>
+  country ? (countries.of(country) ?? country) : "";
+
 /**
- * Finds the cities whose name contains the text. Accents and capitals do not matter.
+ * Finds the cities whose name contains the text, or that are in a country with a word that
+ * starts with it. Accents and capitals do not matter.
  * Input: the cities and the text; an empty text finds all of them.
- * Returns a new list: first the names that start with the text, both parts in the order of
- * the alphabet.
+ * Returns a new list: first the names that start with the text, then the other names, then
+ * the cities found by their country. Each part is in the order of the alphabet.
  */
 export function searchCities(cities: readonly City[], query: string): City[] {
   const text = fold(query);
   return cities
-    .map((city) => ({ city, name: fold(city.name) }))
-    .filter(({ name }) => name.includes(text))
+    .map((city) => {
+      const name = fold(city.name);
+      const inCountry = ` ${fold(countryName(city))}`.includes(` ${text}`);
+      const rank = name.startsWith(text)
+        ? 0
+        : name.includes(text)
+          ? 1
+          : inCountry
+            ? 2
+            : 3;
+      return { city, name, rank };
+    })
+    .filter(({ rank }) => rank < 3)
     .sort(
       (a, b) =>
-        Number(b.name.startsWith(text)) - Number(a.name.startsWith(text)) ||
+        a.rank - b.rank ||
         a.name.localeCompare(b.name, "en") ||
         (a.city.country ?? "").localeCompare(b.city.country ?? "", "en"),
     )
@@ -88,9 +105,8 @@ const formatDegrees = (value: number, [positive, negative]: string) =>
  * Returns the labels by the id of the city.
  */
 export function cityLabels(cities: readonly City[]): Map<string, string> {
-  const countries = new Intl.DisplayNames(["en"], { type: "region" });
-  const label = ({ name, country }: City) =>
-    country ? `${name}, ${countries.of(country)}` : name;
+  const label = (city: City) =>
+    city.country ? `${city.name}, ${countryName(city)}` : city.name;
   const uses = new Map<string, number>();
   for (const city of cities)
     uses.set(label(city), (uses.get(label(city)) ?? 0) + 1);

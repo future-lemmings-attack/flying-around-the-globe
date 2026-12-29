@@ -50,7 +50,7 @@ later. The report is made after the first frame was shown, so it does not delay 
 | `device`               | Browser, graphics device, logical processors, memory and `MAX_TEXTURE_SIZE`                              |
 | `view`                 | Size of the window in CSS pixels, and the pixel ratio of the drawing                                     |
 
-The files that are loaded during the flight (waves, noise, cities) are not in the report.
+The files that are loaded during the flight (waves, noise, rivers, cities) are not in the report.
 
 The terminal shows the same values as text:
 
