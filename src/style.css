@@ -397,6 +397,59 @@ canvas {
 #hud:has(#action-buttons:not([hidden])) #compass {
   bottom: calc(5.5vmin + 3 * (var(--button-size) + var(--button-gap)));
 }
+/* Városnevek (KAN-57): a helyüket a src/cityNameLayer.ts számolja. */
+#city-names {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: white;
+  font:
+    600 13px system-ui,
+    sans-serif;
+  pointer-events: none;
+  user-select: none;
+}
+#city-names span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* A világos felhők és sivatagok fölött is olvasható. */
+  text-shadow:
+    0 0 3px black,
+    0 0 3px black,
+    0 0 6px black;
+  white-space: nowrap;
+}
+#city-names [hidden] {
+  display: none;
+}
+/* A város pontja a szövegtől 8 képpontra (DOT_GAP). */
+#city-names span::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -8px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid black;
+  border-radius: 50%;
+  background: white;
+  transform: translate(-50%, -50%);
+}
+#city-names .dot-right::before {
+  left: calc(100% + 8px);
+}
+/* A célt a gombostű jelöli. */
+#city-names .destination {
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.3rem;
+  background: rgb(5 29 49 / 75%);
+  font-size: 16px;
+  text-shadow: none;
+}
+#city-names .destination::before {
+  content: none;
+}
 /* Célváros (KAN-56): a gomb a bal felső sarokban. */
 #destination-open {
   left: 1rem;
@@ -529,6 +582,21 @@ canvas {
 #destination :focus-visible {
   outline: 3px solid white;
   outline-offset: -1px;
+}
+/* A városnevek kapcsolója: az egész sor érinthető. */
+#destination label:has(#city-names-toggle) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+#city-names-toggle {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+  accent-color: #5df06e;
 }
 #destination-status {
   margin: 0;

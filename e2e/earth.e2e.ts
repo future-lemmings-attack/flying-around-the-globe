@@ -418,6 +418,9 @@ test.describe("the build without the Earth package", () => {
     // Without the package there is no city list (KAN-56 AC9).
     await expect(page.locator("#destination-open")).toBeHidden();
     await expect(page.locator("#guide")).toBeHidden();
+    // No names of cities either (KAN-57 AC9).
+    await expect(page.locator("#city-names > *")).toHaveCount(0);
+    await expect(page.locator("#city-names-toggle")).toBeHidden();
     // The camera is tilted here too: space shows in the upper corner (KAN-56 AC10).
     const image = (await page.screenshot()).toString("base64");
     const corner = await page.evaluate(async (data) => {

@@ -31,10 +31,11 @@ import {
   EarthAssetError,
   type EarthResolution,
 } from "./earth/assets.ts";
+import { createCityNameLayer } from "./cityNameLayer.ts";
 import { createDestinationGuide } from "./destinationGuide.ts";
 import { createDestinationPanel } from "./destinationPanel.ts";
 import { createEarth } from "./earth/createEarth.ts";
-import { createDestination } from "./earth/destination.ts";
+import { createDestination, PIN_HEAD } from "./earth/destination.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { createOcean } from "./earth/ocean.ts";
 import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
@@ -450,6 +451,7 @@ async function start() {
   const { clouds } = cloudSystem;
   const destination = createDestination(scene, surfaceRadius);
   const guide = createDestinationGuide(destination);
+  const cityNames = createCityNameLayer(destination, camera, surfaceRadius);
   const cameraPosition = new THREE.Vector3();
   const right = new THREE.Vector3();
   const basis = new THREE.Matrix4();
@@ -460,6 +462,13 @@ async function start() {
   let gameTime = 0;
 
   if (import.meta.env.MODE === "smoke") {
+    /** Returns the place of the head of the pin, calculated without the labels. */
+    const pinOnScreen = () => {
+      const { x, y } = destination.pin
+        .localToWorld(new THREE.Vector3(0, PIN_HEAD.height, 0))
+        .project(camera);
+      return [((1 + x) / 2) * innerWidth, ((1 - y) / 2) * innerHeight];
+    };
     Object.defineProperty(window, "__flightSmoke", {
       configurable: true,
       value: () => ({
@@ -484,10 +493,19 @@ async function start() {
           ? {
               id: destination.city.id,
               position: destination.position?.toArray(),
+              // The head of the pin on the screen, in CSS pixels.
+              screen: pinOnScreen(),
             }
           : null,
         // The arrow to the destination: degrees clockwise from up, and kilometres.
         guide: guide.shown,
+        // The visible names of cities: the ids and the places of the cities in CSS pixels.
+        names: cityNames.shown.map(({ id, x, y }) => ({ id, x, y })),
+        // Every light of the scene.
+        lights: scene.getObjectsByProperty("isLight", true).map((object) => {
+          const { type, intensity, color, position } = object as THREE.Light;
+          return [type, intensity, color.getHex(), position.toArray()];
+        }),
         flip: maneuvers.flip,
         maneuver: maneuvers.active,
         smoke: smoke.enabled,
@@ -557,6 +575,8 @@ async function start() {
     camera.lookAt(plane.group.position);
     firstFrame = false;
     renderer.render(scene, camera);
+    // After the drawing, so the names use the camera of this picture.
+    cityNames.update();
     if (import.meta.env.MODE === "smoke") {
       renderedFrames++;
       gameTime += delta;

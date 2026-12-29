@@ -16,6 +16,11 @@ import type { City } from "./cities.ts";
 import type { SurfaceRadius } from "./terrain.ts";
 
 const UP = new Vector3(0, 1, 0);
+/** The head of the pin: its radius, and the height of its middle above the ground. */
+export const PIN_HEAD = {
+  radius: PIN_HEIGHT * 0.35,
+  height: PIN_HEIGHT * 0.65,
+};
 /** Mean radius of the Earth in kilometres. */
 const EARTH_RADIUS = 6371;
 /**
@@ -50,12 +55,12 @@ export function routeTo(
  * the lights, so it looks the same everywhere and no light has to be added for it.
  */
 function createPin(): Group {
-  const headRadius = PIN_HEIGHT * 0.35;
+  const headRadius = PIN_HEAD.radius;
   const cone = new ConeGeometry(headRadius * 0.7, PIN_HEIGHT - headRadius, 16);
   // The cone gets its point down, in the origin.
   cone.rotateX(Math.PI).translate(0, (PIN_HEIGHT - headRadius) / 2, 0);
   const head = new SphereGeometry(headRadius, 20, 12);
-  head.translate(0, PIN_HEIGHT - headRadius, 0);
+  head.translate(0, PIN_HEAD.height, 0);
   // Seen from above, the white middle separates the pin from the red deserts.
   const middle = new SphereGeometry(headRadius * 0.5, 16, 8);
   middle.translate(0, PIN_HEIGHT - headRadius * 0.4, 0);
@@ -88,6 +93,11 @@ export function createDestination(scene: Scene, surfaceRadius: SurfaceRadius) {
     /** The selected city, or undefined. */
     get city(): City | undefined {
       return selected === undefined ? undefined : cities.get(selected);
+    },
+
+    /** What select() can choose from; empty until setCities(). */
+    get cities(): City[] {
+      return [...cities.values()];
     },
 
     /** A copy of the place of the city on the ground, in scene units, or undefined. */

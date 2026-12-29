@@ -154,6 +154,15 @@ test("KAN-56 AC11: the guide, the tilted camera and the cloud edge are documente
     assert.doesNotMatch(read(`docs/${name}.md`), /looks straight down/);
 });
 
+test("KAN-57 AC10: the names of the cities are documented", () => {
+  const destination = read("docs/destination.md");
+  for (const topic of [
+    ...["src/earth/cityNames.ts", "src/cityNameLayer.ts", "Show city names"],
+    ...["placeOnScreen()", "layoutNames()", "horizon", "overlap"],
+  ])
+    assert.ok(destination.includes(topic), topic);
+});
+
 test("KAN-40 AC8: the moving water is documented", () => {
   const ocean = read("docs/ocean.md");
   for (const topic of [
