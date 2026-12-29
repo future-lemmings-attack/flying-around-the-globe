@@ -11,6 +11,7 @@ export default defineConfig({
         "src/controls/deviceDetection.ts",
         "src/controls/virtualJoystick.ts",
         "src/controls/actionButtons.ts",
+        "src/diagnostics/startupReport.ts",
         "src/earth/assets.ts",
         "src/earth/cities.ts",
         "src/earth/destination.ts",

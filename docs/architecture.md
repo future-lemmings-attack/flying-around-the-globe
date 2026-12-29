@@ -5,40 +5,42 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 
 ## Modules
 
-| File                              | Role                                                     | Details                                 |
-| --------------------------------- | -------------------------------------------------------- | --------------------------------------- |
-| `src/main.ts`                     | Startup, globe, camera and the frame loop                | this document                           |
-| `src/flight.ts`                   | Flight state, movement on the sphere, geographic helpers | [Aircraft](aircraft.md)                 |
-| `src/input.ts`                    | Keyboard state and one-shot keys                         | [Aircraft](aircraft.md)                 |
-| `src/controls/deviceDetection.ts` | Chooses joystick or keyboard at startup                  | [Controls](controls.md)                 |
-| `src/controls/virtualJoystick.ts` | Virtual joystick of phones and tablets                   | [Controls](controls.md)                 |
-| `src/controls/actionButtons.ts`   | Upside down, aerobatics and smoke buttons                | [Controls](controls.md)                 |
-| `src/maneuvers.ts`                | Flip, loop and roll; `stepFlight()`                      | [Aircraft](aircraft.md)                 |
-| `src/plane.ts`                    | The plane model                                          | [Aircraft](aircraft.md)                 |
-| `src/livery.ts`                   | Generated textures of the plane                          | [Aircraft](aircraft.md)                 |
-| `src/trail.ts`                    | Wingtip trails                                           | [Aircraft](aircraft.md)                 |
-| `src/smoke.ts`                    | Pink smoke                                               | [Aircraft](aircraft.md)                 |
-| `src/speed.ts`                    | Speed HUD                                                | [Aircraft](aircraft.md)                 |
-| `src/clouds.ts`                   | Cloud groups                                             | [Clouds](clouds.md)                     |
-| `src/cloudShadow.ts`              | Soft shadows of the clouds                               | `docs/shadows.md`                       |
-| `src/shadows.ts`                  | Shared shadow rules and the shadow of the plane          | `docs/shadows.md`                       |
-| `src/compass.ts`                  | Compass HUD                                              | [Compass HUD](compass.md)               |
-| `src/scale.ts`                    | Sizes and distances                                      | [Scale](scale.md)                       |
-| `src/camera.ts`                   | Place and field of view of the camera                    | [Scale](scale.md#camera-and-view)       |
-| `src/qualityScreen.ts`            | Quality screen with the control guide                    | [Graphics quality](graphics-quality.md) |
-| `src/qualityStorage.ts`           | Saved graphics mode                                      | [Graphics quality](graphics-quality.md) |
-| `src/loadingScreen.ts`            | Status of the startup                                    | [Loading screen](loading-screen.md)     |
-| `src/earth/quality.ts`            | Recommendation of the detail level                       | [Graphics quality](graphics-quality.md) |
-| `src/earth/graphicsProbe.ts`      | Measurement of the frame times                           | [Graphics quality](graphics-quality.md) |
-| `src/earth/assets.ts`             | Loader of the Earth package                              | [Earth assets](earth-assets.md)         |
-| `src/earth/createEarth.ts`        | The globe made of the maps                               | [Earth surface](earth-surface.md)       |
-| `src/earth/material.ts`           | Material and shaders of the globe                        | [Earth surface](earth-surface.md)       |
-| `src/earth/ocean.ts`              | Moving waves and foam                                    | [Ocean](ocean.md)                       |
-| `src/earth/terrain.ts`            | Mountains and the height of the ground                   | [Terrain](terrain.md)                   |
-| `src/earth/cities.ts`             | The list of the cities                                   | [Destination](destination.md)           |
-| `src/earth/destination.ts`        | The selected city and its pin                            | [Destination](destination.md)           |
-| `src/destinationGuide.ts`         | Arrow to the destination and the arrival                 | [Destination](destination.md)           |
-| `src/destinationPanel.ts`         | Button and panel of the destination                      | [Destination](destination.md)           |
+| File                                 | Role                                                     | Details                                       |
+| ------------------------------------ | -------------------------------------------------------- | --------------------------------------------- |
+| `src/main.ts`                        | Startup, globe, camera and the frame loop                | this document                                 |
+| `src/flight.ts`                      | Flight state, movement on the sphere, geographic helpers | [Aircraft](aircraft.md)                       |
+| `src/input.ts`                       | Keyboard state and one-shot keys                         | [Aircraft](aircraft.md)                       |
+| `src/controls/deviceDetection.ts`    | Chooses joystick or keyboard at startup                  | [Controls](controls.md)                       |
+| `src/controls/virtualJoystick.ts`    | Virtual joystick of phones and tablets                   | [Controls](controls.md)                       |
+| `src/controls/actionButtons.ts`      | Upside down, aerobatics and smoke buttons                | [Controls](controls.md)                       |
+| `src/maneuvers.ts`                   | Flip, loop and roll; `stepFlight()`                      | [Aircraft](aircraft.md)                       |
+| `src/plane.ts`                       | The plane model                                          | [Aircraft](aircraft.md)                       |
+| `src/livery.ts`                      | Generated textures of the plane                          | [Aircraft](aircraft.md)                       |
+| `src/trail.ts`                       | Wingtip trails                                           | [Aircraft](aircraft.md)                       |
+| `src/smoke.ts`                       | Pink smoke                                               | [Aircraft](aircraft.md)                       |
+| `src/speed.ts`                       | Speed HUD                                                | [Aircraft](aircraft.md)                       |
+| `src/clouds.ts`                      | Cloud groups                                             | [Clouds](clouds.md)                           |
+| `src/cloudShadow.ts`                 | Soft shadows of the clouds                               | `docs/shadows.md`                             |
+| `src/shadows.ts`                     | Shared shadow rules and the shadow of the plane          | `docs/shadows.md`                             |
+| `src/compass.ts`                     | Compass HUD                                              | [Compass HUD](compass.md)                     |
+| `src/scale.ts`                       | Sizes and distances                                      | [Scale](scale.md)                             |
+| `src/camera.ts`                      | Place and field of view of the camera                    | [Scale](scale.md#camera-and-view)             |
+| `src/qualityScreen.ts`               | Quality screen with the control guide                    | [Graphics quality](graphics-quality.md)       |
+| `src/qualityStorage.ts`              | Saved graphics mode                                      | [Graphics quality](graphics-quality.md)       |
+| `src/loadingScreen.ts`               | Status of the startup                                    | [Loading screen](loading-screen.md)           |
+| `src/diagnostics/startupReport.ts`   | Fields and text of the startup report                    | [Startup performance](startup-performance.md) |
+| `src/diagnostics/startupRecorder.ts` | Startup times, only on the dev server                    | [Startup performance](startup-performance.md) |
+| `src/earth/quality.ts`               | Recommendation of the detail level                       | [Graphics quality](graphics-quality.md)       |
+| `src/earth/graphicsProbe.ts`         | Measurement of the frame times                           | [Graphics quality](graphics-quality.md)       |
+| `src/earth/assets.ts`                | Loader of the Earth package                              | [Earth assets](earth-assets.md)               |
+| `src/earth/createEarth.ts`           | The globe made of the maps                               | [Earth surface](earth-surface.md)             |
+| `src/earth/material.ts`              | Material and shaders of the globe                        | [Earth surface](earth-surface.md)             |
+| `src/earth/ocean.ts`                 | Moving waves and foam                                    | [Ocean](ocean.md)                             |
+| `src/earth/terrain.ts`               | Mountains and the height of the ground                   | [Terrain](terrain.md)                         |
+| `src/earth/cities.ts`                | The list of the cities                                   | [Destination](destination.md)                 |
+| `src/earth/destination.ts`           | The selected city and its pin                            | [Destination](destination.md)                 |
+| `src/destinationGuide.ts`            | Arrow to the destination and the arrival                 | [Destination](destination.md)                 |
+| `src/destinationPanel.ts`            | Button and panel of the destination                      | [Destination](destination.md)                 |
 
 Only `src/main.ts` connects the parts. The movement, input and speed modules do not
 touch the scene, so Vitest can test them without a browser.

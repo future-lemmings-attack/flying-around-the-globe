@@ -66,6 +66,16 @@ const loading = createLoadingScreen(requiredElement("#loading"));
 const hasEarthPackage =
   import.meta.env.DEV || import.meta.env.VITE_EARTH_ASSET_SOURCE === "remote";
 
+/**
+ * Measures the startup for the developer, only on the dev server with
+ * VITE_EARTH_DEBUG=true. import.meta.hot does not exist in any build, so the module and
+ * the calls are left out of it. See docs/startup-performance.md.
+ */
+const recorder =
+  import.meta.hot && import.meta.env.VITE_EARTH_DEBUG === "true"
+    ? (await import("./diagnostics/startupRecorder.ts")).createStartupRecorder()
+    : undefined;
+
 /** Aborted by showError(): the start cannot go on, and its downloads have to stop. */
 const failure = new AbortController();
 
@@ -161,9 +171,14 @@ async function selectResolution(
   const probe = new AbortController();
   const stop = () => probe.abort();
   renderer.domElement.addEventListener("webglcontextlost", stop);
+  recorder?.probeStarted();
   const recommendation = measureFrameTimes(renderer, probe.signal).then(
-    (samples) => recommend(samples) ?? fallback,
+    (samples) => {
+      recorder?.probeEnded("completed");
+      return recommend(samples) ?? fallback;
+    },
     (cause) => {
+      recorder?.probeEnded(probe.signal.aborted ? "cancelled" : "failed");
       if (!probe.signal.aborted)
         console.error("The graphics probe failed.", cause);
       return fallback;
@@ -228,6 +243,7 @@ async function loadUntilReady(
 ) {
   while (!hasFailed()) {
     loading.show("load");
+    recorder?.loadStarted();
     try {
       return await loadStartupFiles(loader, resolution);
     } catch (cause) {
@@ -582,6 +598,7 @@ async function start() {
       controlScheme === "keyboard",
     );
   renderer.setAnimationLoop(drawFrame);
+  recorder?.controllable(resolution, renderer);
   // The plane can already be controlled, so these delay nothing.
   if (ocean) {
     loader.markFirstFrame();

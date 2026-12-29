@@ -25,6 +25,8 @@ export default defineConfig({
     command:
       "npm exec vite -- --host 127.0.0.1 --port 4173 --strictPort --mode smoke",
     url: "http://127.0.0.1:4173",
+    // The developer's own .env file must not switch the diagnostics on.
+    env: { VITE_EARTH_DEBUG: "false" },
     reuseExistingServer: false,
     timeout: 120_000,
   },

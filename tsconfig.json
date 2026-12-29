@@ -16,6 +16,7 @@
     "tests",
     "e2e",
     "playwright.config.ts",
+    "playwright.perf.config.ts",
     "vite.config.ts",
     "scripts"
   ]

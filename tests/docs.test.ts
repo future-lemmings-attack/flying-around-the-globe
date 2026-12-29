@@ -181,3 +181,19 @@ test("KAN-41 AC7: the foam and the glint of the lakes are documented", () => {
   assert.doesNotMatch(ocean, /is not downloaded/);
   assert.doesNotMatch(read("docs/earth-assets.md"), /is not requested yet/);
 });
+
+test("KAN-47 AC12: the startup report is documented", () => {
+  const startup = read("docs/startup-performance.md");
+  for (const topic of [
+    ...["VITE_EARTH_DEBUG=true", "npm run dev", "npm run test:perf", "ETag"],
+    ...["`version`", "`resolution`", "`probe`", "`probeMs`", "`attempts`"],
+    ...["`loadToControllableMs`", "`cache`", "`networkBytes`", "`fileBytes`"],
+    ...["`requests`", "`device`", "`view`", "import.meta.hot", "2 MiB"],
+    ...["src/diagnostics/startupReport.ts", "startupRecorder.ts"],
+    "scripts/diagnostics-server.ts",
+  ])
+    assert.ok(startup.includes(topic), topic);
+  assert.doesNotMatch(startup, /[áéíóöőúüű]/i);
+  assert.ok(read("README.md").includes("(docs/startup-performance.md)"));
+  assert.ok(read("docs/workflows.md").includes("startup-performance.yml"));
+});

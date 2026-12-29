@@ -47,6 +47,8 @@ downloaded.
 4. If the page was in the background, the interval that contains this time and the next
    one are left out. The time limit keeps running.
 
+Its length can be printed in the terminal, see [Startup performance](startup-performance.md).
+
 The geometry, the material and the textures are freed after success, timeout,
 cancellation and error alike.
 

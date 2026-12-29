@@ -133,6 +133,8 @@ Only the build step gets these variables:
 | `VITE_EARTH_RESOLUTION`     | `4k`            | empty           |
 | `VITE_EARTH_DEBUG`          | `false`         | empty (off)     |
 
+- **`VITE_EARTH_DEBUG` has no effect on a build:** even `true` leaves the diagnostics out,
+  see [Startup performance](startup-performance.md#before-you-change-it).
 - **Two checks:** `ci.yml` selects the values, and `checkSource()` in
   `scripts/earth-server.ts` checks the event, the ref and the switch again before the
   build. Change both together. See [Asset source](earth-assets.md#asset-source).
