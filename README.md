@@ -39,6 +39,7 @@ drift away and disappear (see [Clouds](docs/clouds.md)).
 
 - [Architecture](docs/architecture.md): startup, the frame loop and the modules
 - [Development scripts](docs/development.md): `start.sh` and the knowledge graph script
+- [Device checks](docs/device-checks.md): the manual checks of the controls on real devices
 - [Controls](docs/controls.md): joystick or keyboard, and how the game chooses
 - [Graphics quality](docs/graphics-quality.md): the probe and the recommended detail level
 - [Earth surface](docs/earth-surface.md): the globe, its maps and shaders

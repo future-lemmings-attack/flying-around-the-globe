@@ -6,6 +6,8 @@ test.use({ viewport: { width: 1280, height: 720 } });
 interface AircraftState {
   frames: number;
   speed: number;
+  bank: number;
+  controls: Record<string, boolean>;
   flip: number;
   maneuver: string | null;
   smoke: boolean;
@@ -109,4 +111,50 @@ test("AC9, AC12, AC17: F, E és G a böngészőben is működik, hiba nélkül",
   await page.keyboard.press("g");
   await expect.poll(async () => (await state(page))?.smoke).toBe(false);
   expect(errors).toEqual([]);
+});
+
+test("KAN-46 AC3: W, S, A, D, F, E and G do what they did before", async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 640, height: 360 });
+  await ready(page);
+  const read = async () => (await state(page))!;
+  const active = async () => {
+    const { controls } = await read();
+    return Object.keys(controls).filter((name) => controls[name]);
+  };
+  const cruise = (await read()).speed;
+
+  // The held keys: each sets its own field, and only while it is down.
+  for (const [key, control, value, reached] of [
+    ["w", "accelerate", "speed", (speed: number) => speed > cruise * 1.1],
+    ["s", "brake", "speed", (speed: number) => speed < cruise * 0.9],
+    ["a", "left", "bank", (bank: number) => bank > 0.2],
+    ["d", "right", "bank", (bank: number) => bank < -0.2],
+  ] as const) {
+    await page.keyboard.down(key);
+    await expect.poll(active, key).toEqual([control]);
+    await expect
+      .poll(async () => reached((await read())[value]), key)
+      .toBe(true);
+    await page.keyboard.up(key);
+    await expect.poll(active, key).toEqual([]);
+  }
+
+  // The keys that act once.
+  for (const flip of [Math.PI, 0]) {
+    await page.keyboard.press("f");
+    await expect.poll(async () => (await read()).flip).toBeCloseTo(flip, 5);
+  }
+  for (const maneuver of ["loop", "roll"]) {
+    await page.keyboard.press("e");
+    await expect.poll(async () => (await read()).maneuver).toBe(maneuver);
+    await expect.poll(async () => (await read()).maneuver).toBeNull();
+  }
+  for (const smoke of [true, false]) {
+    await page.keyboard.press("g");
+    await expect.poll(async () => (await read()).smoke).toBe(smoke);
+  }
+  expect(await active()).toEqual([]);
 });
