@@ -47,6 +47,14 @@ test("KAN-48 AC6: a long stop gives one window, not several", () => {
   assert.equal(run([100, 17_000, 3000]).length, 2);
 });
 
+test("KAN-48 AC6: the active time goes on across the windows", () => {
+  const windows = createFrameWindows();
+  assert.equal(windows.activeMs, 0);
+  for (const time of steady(150, 50)) windows.add(time);
+  // One window has ended at 5000 ms, and the time was not started again.
+  assert.equal(windows.activeMs, 7500);
+});
+
 test("KAN-48 AC7: FPS, average and 95th percentile", () => {
   assert.equal(WINDOW_MS, 5000);
   const [{ fps, averageMs, p95Ms, frames }] = run([
