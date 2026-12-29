@@ -7,6 +7,10 @@ interface DeviceState {
   resolution: string;
   frames: number;
   bank: number;
+  controls: Record<string, boolean>;
+  flip: number;
+  maneuver: string | null;
+  smoke: boolean;
 }
 const state = (page: Page) =>
   page.evaluate(
@@ -144,6 +148,35 @@ test.describe("on a laptop with a touchscreen", () => {
     expect(await scheme(page)).toBe("keyboard");
     await expect(page.locator("#joystick")).toBeHidden();
     await expect(page.locator("#action-buttons")).toBeHidden();
+  });
+
+  test("KAN-46 AC2: resizing and touching show no touch controls", async ({
+    page,
+  }) => {
+    await emulate(page, "laptop");
+    await startGame(page);
+    await flying(page);
+    for (const [width, height] of [
+      [390, 700],
+      [1280, 720],
+    ]) {
+      await page.setViewportSize({ width, height });
+      // The places of the joystick and of the three buttons on a phone.
+      for (const [x, y] of [
+        [75, height - 75],
+        ...[45, 111, 177].map((up) => [width - 45, height - up]),
+      ]) {
+        await page.touchscreen.tap(x, y);
+        await expect(page.locator("#joystick")).toBeHidden();
+        await expect(page.locator("#action-buttons")).toBeHidden();
+      }
+      const { controls, flip, maneuver, smoke } = (await state(page))!;
+      expect(Object.values(controls)).toEqual([false, false, false, false]);
+      expect({ flip, maneuver, smoke }).toEqual({
+        ...{ flip: 0, maneuver: null, smoke: false },
+      });
+      expect(await scheme(page)).toBe("keyboard");
+    }
   });
 });
 
@@ -314,4 +347,81 @@ for (const mode of ["auto", "1k", "2k", "4k"])
         ["earth-quality", mode],
       ]);
     }
+  });
+
+// KAN-46: the same device gets the same controls, whatever graphics mode is saved.
+const windows = devices["Desktop Chrome"].userAgent;
+const profiles = [
+  { name: "phone", expected: "joystick", device: devices["Pixel 7"] },
+  { name: "tablet", expected: "joystick", device: devices["iPad Pro 11"] },
+  {
+    name: "laptop",
+    expected: "keyboard",
+    device: {
+      userAgent: devices["Desktop Safari"].userAgent,
+      viewport: { width: 1280, height: 800 },
+    },
+    platform: "MacIntel",
+  },
+  {
+    name: "touchscreen laptop",
+    expected: "keyboard",
+    device: {
+      userAgent: windows,
+      viewport: { width: 1366, height: 768 },
+      hasTouch: true,
+    },
+    // The emulated touchscreen would hide the mouse, so emulate() sets all signals.
+    signals: "laptop",
+  },
+  {
+    name: "desktop",
+    expected: "keyboard",
+    device: { userAgent: windows, viewport: { width: 1920, height: 1080 } },
+    platform: "Win32",
+  },
+] as const;
+
+for (const profile of profiles)
+  test(`KAN-46 AC1: every start on a ${profile.name} chooses the ${profile.expected}`, async ({
+    browser,
+    baseURL,
+  }) => {
+    // Five starts; the slow rendering of the CI needs more time.
+    test.slow();
+    const { userAgent, viewport } = profile.device;
+    const context = await browser.newContext({
+      ...{ baseURL, userAgent, viewport },
+      isMobile: "isMobile" in profile.device && profile.device.isMobile,
+      hasTouch: "hasTouch" in profile.device && profile.device.hasTouch,
+    });
+    const page = await context.newPage();
+    if ("signals" in profile) await emulate(page, profile.signals);
+    if ("platform" in profile)
+      await page.addInitScript((value) => {
+        Object.defineProperty(navigator, "platform", { get: () => value });
+      }, profile.platform);
+    // The first start: nothing is saved, the player chooses.
+    await startGame(page);
+    await flying(page);
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+    const chosen: Record<string, string | undefined> = {
+      nothing: await scheme(page),
+    };
+    for (const mode of ["auto", "1k", "2k", "4k"]) {
+      await page.evaluate((value) => {
+        localStorage.setItem("earth-quality", value);
+      }, mode);
+      await page.reload();
+      // Nobody presses the start button.
+      await flying(page);
+      await expect(page.locator("#quality")).toBeHidden();
+      chosen[mode] = await scheme(page);
+    }
+    const { expected } = profile;
+    expect(chosen).toEqual({
+      ...{ nothing: expected, auto: expected },
+      ...{ "1k": expected, "2k": expected, "4k": expected },
+    });
+    await context.close();
   });

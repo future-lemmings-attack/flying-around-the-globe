@@ -406,7 +406,8 @@ test(
         },
         {
           cwd: root,
-          args: ["--mode", "smoke"],
+          // The real root is shared with other test files (Vite command lock).
+          args: ["--mode", "smoke", "--bypass-lock"],
           env: { EARTH_LOCAL_DIR: join(project, defaultPackage) },
         },
       );

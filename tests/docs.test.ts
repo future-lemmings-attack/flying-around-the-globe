@@ -294,3 +294,51 @@ test("KAN-48 AC1, AC3, AC4, AC5, AC9: the baseline has every result", () => {
         new RegExp(`\\| ${level} +\\| ${water} +\\| [\\d.]+`),
       );
 });
+
+test("KAN-46 AC6: the device checks have their steps and a row for every case", () => {
+  const text = read("docs/device-checks.md");
+  for (const topic of [
+    ...["npm run dev -- --mode smoke --host", "WSL", "__flightSmoke()"],
+    ...[
+      "navigator.userAgent",
+      "navigator.platform",
+      "navigator.maxTouchPoints",
+    ],
+    ...["(pointer: fine)", "(hover: hover)", "another application"],
+  ])
+    assert.ok(text.includes(topic), topic);
+  const rows = text
+    .split("\n")
+    .filter((line) => line.startsWith("|"))
+    .map((line) =>
+      line
+        .split("|")
+        .map((cell) => cell.trim())
+        .slice(1, -1),
+    );
+  const head = rows.findIndex((cells) => cells[0] === "Date");
+  assert.deepEqual(rows[head], [
+    ...["Date", "Commit", "Device and system", "Browser", "Orientation"],
+    ...["Saved mode", "Result", "Differences"],
+  ]);
+  const records = rows.slice(head + 2);
+  for (const [device, orientation] of [
+    ["phone", "portrait"],
+    ["phone", "landscape"],
+    ["tablet", "portrait"],
+    ["tablet", "landscape"],
+    ["touchscreen laptop", "landscape"],
+  ]) {
+    const record = records.find(
+      (cells) => cells[2].includes(device) && cells[4] === orientation,
+    );
+    assert.ok(record, `${device}, ${orientation}`);
+    assert.match(record[6], /^(not tested|pass|fail)$/);
+    // Nobody may write a result without telling when and on what it was seen.
+    if (record[6] !== "not tested")
+      for (const cell of [0, 1, 3, 5]) assert.notEqual(record[cell], "");
+  }
+  for (const path of ["docs/controls.md", "docs/browser-tests.md"])
+    assert.ok(read(path).includes("(device-checks.md"), path);
+  assert.ok(read("README.md").includes("(docs/device-checks.md)"));
+});
