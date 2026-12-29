@@ -42,15 +42,18 @@ async function pinPlace(page: Page) {
   };
 }
 
-/** Serves the sample list, starts the game and returns the requests of the package. */
-async function fly(page: Page, body = JSON.stringify(cities)) {
+/** Serves the sample list or another answer, starts the game and returns the requests of the package. */
+async function fly(
+  page: Page,
+  answer: { status?: number; body?: string } = { body: JSON.stringify(cities) },
+) {
   const requests: string[] = [];
   page.on("request", (request) => {
     const { pathname } = new URL(request.url());
     if (pathname.startsWith("/earth/")) requests.push(pathname);
   });
   await page.route(`**${listFile}`, (route) =>
-    route.fulfill({ contentType: "application/json", body }),
+    route.fulfill({ contentType: "application/json", ...answer }),
   );
   await startGame(page);
   await expect(openButton(page)).toBeVisible();
@@ -71,13 +74,13 @@ async function choose(page: Page, text: string, name: string | RegExp) {
   await expect(panel(page)).toBeHidden();
 }
 
-test("AC1, AC4: opening the panel loads only the city list, and only once", async ({
+test("AC1, AC4: every start loads the city list, and only once", async ({
   page,
 }) => {
   const requests = await fly(page);
-  await expect.poll(async () => (await state(page)).frames).toBeGreaterThan(3);
-  expect(requests).not.toContain(listFile);
-  const before = [...requests];
+  await expect.poll(() => requests).toContain(listFile);
+  // It must not delay the start, so the files of the globe come first.
+  expect(requests.indexOf(listFile)).toBeGreaterThanOrEqual(5);
 
   await openButton(page).click();
   await expect(choice(page, "Budapest, Hungary")).toBeVisible();
@@ -85,11 +88,8 @@ test("AC1, AC4: opening the panel loads only the city list, and only once", asyn
   await choose(page, "syd", "Sydney, Australia");
   await openButton(page).click();
   await expect(choice(page, "Budapest, Hungary")).toBeVisible();
-  // Neither the light map nor any other file of the package follows.
-  const added = requests.filter((path) => !before.includes(path));
-  expect(added.filter((path) => !/\/(wave|noise)/.test(path))).toEqual([
-    listFile,
-  ]);
+  // Opening the panel sends nothing.
+  expect(requests.filter((path) => path === listFile)).toHaveLength(1);
   expect(requests.filter((path) => /night|lights/.test(path))).toEqual([]);
 });
 
@@ -197,8 +197,7 @@ for (const [problem, wrong] of [
   ["damaged", { status: 200, body: '[{"id":"1"}]' }],
 ] as const)
   test(`AC7: a ${problem} list can be loaded again`, async ({ page }) => {
-    await fly(page);
-    await page.route(`**${listFile}`, (route) => route.fulfill(wrong));
+    await fly(page, wrong);
     await openButton(page).click();
     await expect(panel(page).getByRole("status")).toHaveText(
       "The cities could not be loaded.",

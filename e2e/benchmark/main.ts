@@ -236,7 +236,6 @@ async function measureRetry(level: EarthResolution) {
   button!.click();
   await controllable;
   const retried = await settle(game);
-  game.document.querySelector<HTMLElement>("#destination-open")!.click();
   const expected = 2 * STARTUP_FILES + 5;
   await until("city list", () => earthRequests(game).length >= expected);
   const requests = earthRequests(game).sort(

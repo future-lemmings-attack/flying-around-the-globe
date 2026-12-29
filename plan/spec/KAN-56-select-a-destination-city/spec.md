@@ -29,7 +29,7 @@ A fejlesztő kérésére mindenhol az ajánlott megoldás került be.
 
 - **Kereshető lista egy panelen.** Elvetve: az egyetlen legördülő lista, mert 611 elemmel telefonon
   nehézkes; a térképre kattintás, mert a jegy név szerinti választást kér.
-- **A panel megnyitása a funkció bekapcsolása.** A városlista ekkor töltődik le, egyszer.
+- **A városlista az első képkocka után töltődik le, egyszer.** (Eredetileg a panel megnyitásakor.)
 - **A repülés a panel alatt folytatódik,** de a panelen lenyomott billentyűk nem irányítják a gépet.
 - **A kereső nem különbözteti meg az ékezeteket és a kis- és nagybetűket.** A névvel kezdődő találatok
   vannak elöl.
@@ -73,8 +73,9 @@ A fejlesztő kérésére mindenhol az ajánlott megoldás került be.
 
 AC1–AC4 a jegyből származik, a pontosításokkal együtt.
 
-- **AC1** – Indításkor és repülés közben nincs kérés a `cities/cities.json` fájlra. A panel első
-  megnyitása pontosan egyet indít, a további megnyitások egyet sem.
+- **AC1** – Az első képkocka után pontosan egy kérés indul a `cities/cities.json` fájlra, az indulást nem
+  késlelteti. A panel megnyitása nem indít újat. (Módosítva 2026-12-29-én, mert a városnevek alapból látszanak;
+  eredetileg csak a panel megnyitása töltötte le a listát.)
 - **AC2** – A kiválasztott város gombostűje a `lat` és `lon` szerinti ponton, a domborzat felszínén áll,
   és látszik a képen.
 - **AC3** – Másik város választásakor a kijelölés és a gombostű átkerül, az előző megszűnik. Azonos nevű

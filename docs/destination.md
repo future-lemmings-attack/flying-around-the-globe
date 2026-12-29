@@ -82,8 +82,8 @@ seconds of game time. A new destination replaces the message.
 ## The names of the cities
 
 The name of the destination is written next to the head of its pin. The "Show city names" switch in
-the panel adds the names of the other visible cities. It is off at first and is not saved. The
-panel has already asked for the list when the switch can be reached, so it downloads nothing itself.
+the panel adds the names of the other visible cities. It is on at every start and is not saved.
+The list is downloaded after the first frame, so the switch downloads nothing itself.
 
 The names are HTML elements in `#city-names`, between the picture and the instruments. They never
 touch the scene, so the switch cannot change the light. `main.ts` calls `update()` after drawing a
@@ -108,8 +108,9 @@ there too. Each label is created when its city is first in the picture, and meas
 ## The panel
 
 The button appears after the first frame, and only if the globe is made of the package; the
-builds that draw `earth.png` have no list. Opening the panel for the first time downloads the
-list. Later openings use the same list. After a failure the panel shows a Retry button, and the
+builds that draw `earth.png` have no list. `createDestinationPanel()` downloads the
+list at once, because the names of the cities are on by default. Opening the panel sends no request.
+After a failure the panel shows a Retry button, and the
 next opening tries again too.
 
 The flight goes on under the panel. The panel stops its own `keydown` events, so typing does not

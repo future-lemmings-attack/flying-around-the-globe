@@ -82,7 +82,7 @@ current step, except during step 4:
    `renderer.setAnimationLoop()`.
 10. If the globe is made of the maps, it downloads the waves and the noise of the foam during
     the flight, see [Ocean](ocean.md). If the build has the package, it also downloads the
-    [rivers](rivers.md#the-switch). A failure only leaves out that effect.
+    [rivers](rivers.md#the-switch) and the [cities](destination.md#the-panel). A failure only leaves out that effect.
 
 ## Frame loop
 

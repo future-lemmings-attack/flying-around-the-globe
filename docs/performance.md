@@ -64,7 +64,8 @@ and again:
    first Earth request to the visible HUD.
 2. **Flight:** each level with and without the moving water. After 3 seconds of warm-up it
    measures 10 seconds. Every flight starts at the Mozambique Channel (22° S, 44° E) towards
-   the north, so land, shores and ocean are visible. The rivers are on, as in the game.
+   the north, so land, shores and ocean are visible. The rivers and the names of the cities
+   are on, as in the game.
 3. **Retry:** the textures and geometries after a failed attempt and a retry, next to those of a
    straight start, and the time of every Earth request.
 4. **Probe:** the [graphics probe](graphics-quality.md#the-probe) of the game five times.

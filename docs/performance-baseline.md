@@ -5,7 +5,7 @@ section with the date and the version when you repeat it; do not overwrite the o
 
 Measured on 2026-12-29, KAN-48, Earth package v1.3.0, diagnostics off.
 
-The game had no rivers yet. Since KAN-50 they are on by default, so new results contain them. See
+The game had no rivers yet. Since KAN-50 they are on by default, and so are the names of the cities, so new results contain both. See
 [Rivers](#rivers) for their cost and [Requests](#requests) for their request.
 
 ## Devices
@@ -202,8 +202,8 @@ That is 14 requests: 13 in the busiest second and 14 in the busiest 10 and 60 se
 four combinations and on the phone. A start without a failure sends 8, or 9 with the cities. A warm cache sends
 the same number, because the browser asks about every file. The game never retries by itself.
 
-**Since KAN-50** every start also requests `rivers/global.geojson` once, after the first frame. This
-adds one to each number: 15 in the worst case, and 9, or 10 with the cities, without a failure. These
+**Since KAN-50** every start also requests `rivers/global.geojson` and the list of the cities once,
+after the first frame. This makes 15 requests in the worst case, and always 10 without a failure. These
 numbers are counted from the code, not measured again with the real package.
 
 The messages of the diagnostics are not among them. They exist only on the dev server and never
@@ -217,7 +217,7 @@ reach the deployed site.
 - Several players can share an address, for example in a school. We assume ten players who
   start in the same minute, each with a failure and a retry: 10 × 15 = 150.
 - This is exactly the limit, so there is no reserve. Before the rivers it was 140. One player alone
-  reaches it after about 16 normal starts in a minute.
+  reaches it after 15 normal starts in a minute.
 - **Why 60 seconds:** the requests of a start arrive at once, so a window of 10 seconds would
   need almost the same limit, and would allow six times as many requests in a minute. The
   [rate limiting of Workers](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)

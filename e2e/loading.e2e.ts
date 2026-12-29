@@ -46,12 +46,13 @@ const startFiles = (resolution: string) => [
   "/earth/v1.3.0/terrain.bin",
 ];
 
-/** The files that are requested once, after the first playable frame (KAN-40, KAN-41, KAN-50). */
+/** The files that are requested once, after the first playable frame (KAN-40, KAN-41, KAN-50, KAN-57). */
 const flightFiles = [
   "wave-a.png",
   "wave-b.png",
   "noise.png",
   "rivers/global.geojson",
+  "cities/cities.json",
 ].map((name) => `/earth/v1.3.0/${name}`);
 
 /**

@@ -10,9 +10,9 @@ function element<T extends HTMLElement>(selector: string): T {
 }
 
 /**
- * Shows the button of the destination and handles its panel. The cities are downloaded when
- * the panel is opened for the first time, and again only after a failure. The flight goes on
- * under the panel.
+ * Shows the button of the destination and handles its panel. The cities are downloaded at
+ * once, because their names are on by default, and again only after a failure. Call it after the
+ * first frame, so the download does not delay the start. The flight goes on under the panel.
  * Input: the destination to change; the download of the cities, which may reject; and
  * whether the search gets the focus. On a phone it would open the keyboard of the screen.
  * The listeners stay for the lifetime of the page.
@@ -121,4 +121,5 @@ export function createDestinationPanel(
   // The arrow and the arrival clear the destination too, even while the panel is open.
   destination.onChange(markSelected);
   openButton.hidden = false;
+  void loadCities();
 }

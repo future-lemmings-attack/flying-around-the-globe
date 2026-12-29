@@ -33,7 +33,7 @@ function element<T extends HTMLElement>(selector: string): T {
 
 /**
  * Writes the name of the destination next to its pin, and the names of the other visible cities
- * while the switch is on. The switch is off at first.
+ * while the switch is on. It is on at every start.
  * Input: the destination, which also has the list of the cities; the camera of the game; and
  * the height of the ground.
  * Returns the controller. The listener of the switch stays for the lifetime of the page.
@@ -46,7 +46,7 @@ export function createCityNameLayer(
   const layer = element("#city-names");
   const toggle = element<HTMLInputElement>("#city-names-toggle");
   // The browser may restore the switch when the page is reloaded.
-  toggle.checked = false;
+  toggle.checked = true;
   /** The dots of the cities on the ground, calculated when they are needed first. */
   const grounds = new Map<string, Vector3>();
   /** The labels by the id of the city. That of the destination is larger, so it has its own. */

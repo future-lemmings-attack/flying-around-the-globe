@@ -95,6 +95,8 @@ test.describe("KAN-47 with VITE_EARTH_DEBUG=true", () => {
       expect(text).toContain(part);
 
     // The page has the same elements as without the switch, and no second report comes.
+    // The list of the cities comes after the start, so both pages wait for it.
+    await expect(page.locator("#destination-list li")).toHaveCount(1);
     const withReport = await elements(page);
     await page.waitForTimeout(1500);
     expect(printed(server)).toBe(before + 1);
@@ -102,6 +104,7 @@ test.describe("KAN-47 with VITE_EARTH_DEBUG=true", () => {
     await page.goto(baseURL!);
     await startAfterProbe(page, "1K");
     await expect(speed(page)).toBeVisible();
+    await expect(page.locator("#destination-list li")).toHaveCount(1);
     expect(withReport).toEqual(await elements(page));
   });
 
