@@ -216,6 +216,11 @@ load has no effect.
 the player needs the list, see [Destination](destination.md). It can be called again after a
 failure, and does not need `markFirstFrame()`.
 
+### Rivers
+
+`loadRivers(options)` loads `rivers/global.geojson` and returns the checked [rivers](rivers.md). It
+follows the same rules as `loadCities()`: call it only when the layer is switched on.
+
 ### Water layers
 
 `loadWater(options)` loads `wave-a.png` and `wave-b.png` as `waveA` and `waveB`, both or

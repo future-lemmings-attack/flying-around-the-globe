@@ -44,6 +44,7 @@ drift away and disappear (see [Clouds](docs/clouds.md)).
 - [Earth surface](docs/earth-surface.md): the globe, its maps and shaders
 - [Ocean](docs/ocean.md): the moving waves, the glint and the foam
 - [Terrain](docs/terrain.md): the mountains, their shading and the height of the ground
+- [Rivers](docs/rivers.md): the lines of the rivers on the terrain, not drawn yet
 - [Destination](docs/destination.md): the choice of a city, its pin, the arrow to it and the names of the cities
 - [Loading screen](docs/loading-screen.md): the status until the first playable frame
 - [Startup performance](docs/startup-performance.md): startup times in the terminal

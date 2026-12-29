@@ -39,6 +39,7 @@ import { createDestination, PIN_HEAD } from "./earth/destination.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { createOcean } from "./earth/ocean.ts";
 import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
+import { createRiverLayer } from "./earth/rivers.ts";
 import {
   raiseTerrain,
   smoothSurface,
@@ -626,6 +627,14 @@ async function start() {
       () => loader.loadCities({ signal: failure.signal }),
       controlScheme === "keyboard",
     );
+  // The rivers are not drawn yet (KAN-50), so only the developer can switch them on.
+  if (import.meta.env.DEV)
+    Object.assign(window, {
+      __rivers: createRiverLayer(
+        () => loader.loadRivers({ signal: failure.signal }),
+        surfaceRadius,
+      ),
+    });
   // The benchmark page reads the numbers of the renderer from here.
   if (benchmarking) Object.assign(window, { __earthRenderer: renderer });
   renderer.setAnimationLoop(drawFrame);
