@@ -168,7 +168,7 @@ test("KAN-49 AC8: the rivers are documented", () => {
   for (const topic of [
     ...["src/earth/rivers.ts", "rivers/global.geojson", "loadRivers()"],
     ...["parseRivers()", "projectRivers()", "createRiverLayer()"],
-    ...["setEnabled(", "surfaceRadius", "window.__rivers", "KAN-50"],
+    ...["setEnabled(", "surfaceRadius"],
     ...["tests/fixtures/danube.geojson", "SHA-256", "Natural Earth"],
   ])
     assert.ok(rivers.includes(topic), topic);
@@ -176,6 +176,30 @@ test("KAN-49 AC8: the rivers are documented", () => {
   assert.ok(read("README.md").includes("(docs/rivers.md)"));
   assert.ok(read("docs/architecture.md").includes("src/earth/rivers.ts"));
   assert.ok(read("docs/earth-assets.md").includes("loadRivers(options)"));
+});
+
+test("KAN-50 AC9: the drawing of the rivers is documented", () => {
+  const rivers = read("docs/rivers.md");
+  for (const topic of [
+    ...["src/earth/riverMesh.ts", "river.vert.glsl", "river.frag.glsl"],
+    ...["createRiverMesh()", "RIVER_WIDTH", "RIVER_DEPTH_LEAD", "MIN_PIXELS"],
+    ...["src/riverSwitch.ts", "Show rivers", "horizon", "suite=rivers"],
+  ])
+    assert.ok(rivers.includes(topic), topic);
+  assert.doesNotMatch(
+    ["rivers", "architecture", "browser-tests"]
+      .map((name) => read(`docs/${name}.md`))
+      .concat(read("README.md"))
+      .join("\n"),
+    /not drawn yet|window\.__rivers/,
+  );
+  for (const name of ["RIVER_WIDTH", "RIVER_DEPTH_LEAD"])
+    assert.ok(read("docs/scale.md").includes(`\`${name}\``), name);
+  assert.ok(read("docs/performance.md").includes("suite=rivers"));
+  assert.match(
+    read("docs/performance-baseline.md"),
+    /## Rivers\n[\s\S]*\| off +\|[\s\S]*\| on +\|/,
+  );
 });
 
 test("KAN-40 AC8: the moving water is documented", () => {

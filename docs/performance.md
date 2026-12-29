@@ -64,7 +64,7 @@ and again:
    first Earth request to the visible HUD.
 2. **Flight:** each level with and without the moving water. After 3 seconds of warm-up it
    measures 10 seconds. Every flight starts at the Mozambique Channel (22° S, 44° E) towards
-   the north, so land, shores and ocean are visible.
+   the north, so land, shores and ocean are visible. The rivers are on, as in the game.
 3. **Retry:** the textures and geometries after a failed attempt and a retry, next to those of a
    straight start, and the time of every Earth request.
 4. **Probe:** the [graphics probe](graphics-quality.md#the-probe) of the game five times.
@@ -73,12 +73,26 @@ and again:
 | ---------------- | ----------------------------------------------------------- | ------- |
 | `view=phone`     | The game gets a frame of 390 × 844 pixels                   | window  |
 | `suite=overhead` | Only cold starts and flights in 2K with water, see below    | all     |
+| `suite=rivers`   | Only flights in 2K with water, without and with the rivers  | all     |
 | `repeats`        | Starts of each kind; in the overhead suite also the flights | 3       |
 | `warmup`         | Seconds before the measurement of a flight                  | 3       |
 | `seconds`        | Length of a measured flight                                 | 10      |
 | `probes`         | Number of probes                                            | 5       |
 
 For example: `http://localhost:5173/e2e/benchmark/?view=phone&repeats=5`.
+
+### Comparing the rivers
+
+`?suite=rivers&repeats=6` flies the same route again and again, alternately without and with the
+[rivers](rivers.md), so a warmer computer slows both down. The
+rivers are on by default, so the page switches them off for the flights without them. The route starts at 36° N, 19° E to the
+north, passes the Danube at Budapest and then crosses Central and Northern Europe. The last table
+compares the medians of the flights. One draw call more and more triangles show that the rivers
+were really drawn. The page gives the start to the game in its address (`from=36,19`); the game
+reads it only with `npm run benchmark`.
+
+If both rows are at the limit of the display, the result only says that the rivers fit into the
+time of a frame. Use a larger window to see their cost.
 
 ### Comparable results
 

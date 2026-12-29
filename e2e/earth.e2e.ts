@@ -421,6 +421,9 @@ test.describe("the build without the Earth package", () => {
     // No names of cities either (KAN-57 AC9).
     await expect(page.locator("#city-names > *")).toHaveCount(0);
     await expect(page.locator("#city-names-toggle")).toBeHidden();
+    // No rivers either (KAN-50).
+    await expect(page.locator("#rivers-toggle")).toBeHidden();
+    expect(requests.join()).not.toContain("rivers");
     // The camera is tilted here too: space shows in the upper corner (KAN-56 AC10).
     const image = (await page.screenshot()).toString("base64");
     const corner = await page.evaluate(async (data) => {

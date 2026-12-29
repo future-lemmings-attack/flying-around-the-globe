@@ -1,8 +1,9 @@
 // The rivers: the check of their data, their lines on the terrain, and the layer that is
-// downloaded only when it is switched on. The lines are not drawn yet. See docs/rivers.md.
-import { MathUtils, Vector3 } from "three";
+// downloaded only when it is switched on. The drawing is in riverMesh.ts. See docs/rivers.md.
+import { Group, MathUtils, Vector3 } from "three";
 import { latLonToVector } from "../flight.ts";
 import { isWithin } from "./cities.ts";
+import { createRiverMesh } from "./riverMesh.ts";
 import type { SurfaceRadius } from "./terrain.ts";
 
 /**
@@ -104,13 +105,15 @@ export function projectRivers(
 /**
  * Creates the layer of the rivers. It is off, and it requests nothing until it is switched on.
  * Input: the download of the rivers, which may reject, and the surface of raiseTerrain().
- * Returns the switch and the lines.
+ * Returns the switch, the lines, and the group with their mesh, which belongs in the scene.
  */
 export function createRiverLayer(
   load: () => Promise<River[]>,
   surfaceRadius: SurfaceRadius,
 ) {
   let enabled = false;
+  const group = new Group();
+  group.visible = false;
   /** Kept after switching off, so the file is downloaded only once. */
   let lines: RiverLine[] = [];
   /** The running or finished download; undefined before the first one and after a failure. */
@@ -119,7 +122,9 @@ export function createRiverLayer(
   /** Downloads and projects the rivers. Never rejects: the flight goes on without them. */
   const prepare = async () => {
     try {
-      lines = projectRivers(await load(), surfaceRadius);
+      const projected = projectRivers(await load(), surfaceRadius);
+      group.add(createRiverMesh(projected));
+      lines = projected;
     } catch (cause) {
       console.warn("The rivers are missing.", cause);
       loading = undefined;
@@ -127,6 +132,9 @@ export function createRiverLayer(
   };
 
   return {
+    /** Contains the mesh after the download; visible while the layer is on. */
+    group,
+
     /** The lines on the ground; empty while the layer is off or its data is not ready. */
     get lines(): readonly RiverLine[] {
       return enabled ? lines : [];
@@ -140,6 +148,7 @@ export function createRiverLayer(
      */
     async setEnabled(on: boolean) {
       enabled = on;
+      group.visible = on;
       if (on) await (loading ??= prepare());
     },
   };

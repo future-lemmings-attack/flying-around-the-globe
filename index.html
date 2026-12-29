@@ -181,10 +181,18 @@
         <button id="destination-clear" type="button" hidden>
           Clear destination
         </button>
-        <label>
-          <input type="checkbox" id="city-names-toggle" />
-          Show city names
-        </label>
+        <div id="layer-toggles">
+          <label>
+            <input type="checkbox" id="city-names-toggle" />
+            Show city names
+          </label>
+          <!-- Folyók (KAN-50): a src/riverSwitch.ts kezeli. -->
+          <label>
+            <input type="checkbox" id="rivers-toggle" />
+            Show rivers
+          </label>
+        </div>
+        <p id="rivers-status" role="status"></p>
         <ul id="destination-list"></ul>
       </section>
     </div>

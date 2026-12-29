@@ -113,6 +113,9 @@ next opening tries again too.
 The flight goes on under the panel. The panel stops its own `keydown` events, so typing does not
 steer, but lets `keyup` through: a key held while the panel opens would otherwise get stuck.
 
+The "Show rivers" switch is here too, because small screens have no space for another button. It is
+independent of the destination, see [Rivers](rivers.md#the-switch).
+
 The search gets the focus only with the `keyboard` control scheme. On a phone the focus would
 open the keyboard of the screen over the results. Up to a width of 480 pixels the button is
 under the "Change quality" button, because they do not fit in one row. The arrow is between the two

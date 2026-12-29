@@ -12,32 +12,34 @@ Three.js. The modules import what they need; `src/main.ts` passes `RADIUS` and
 
 Values are in scene units, with `RADIUS = 10`.
 
-| Constant              | Value       | Value / `RADIUS` | Used in                    | Meaning                                       |
-| --------------------- | ----------- | ---------------- | -------------------------- | --------------------------------------------- |
-| `RADIUS`              | 10          | 1                | `src/main.ts`              | radius of the globe                           |
-| `TERRAIN_HEIGHT`      | 0.3         | 0.03             | `src/earth/terrain.ts`     | largest possible height of the mountains      |
-| `TERRAIN_SMOOTHING`   | 0.4         | 0.04             | `src/earth/terrain.ts`     | ground whose average height the plane follows |
-| `PLANE_SCALE`         | 0.4         | 0.04             | `src/plane.ts`             | size of one model unit of the plane           |
-| `LOOP_RADIUS`         | 0.3         | 0.03             | `src/maneuvers.ts`         | radius of the loop                            |
-| `ALTITUDE`            | 0.52        | 0.052            | `src/main.ts`              | clouds above the surface                      |
-| `FLIGHT_ALTITUDE`     | 0.52        | 0.052            | `src/main.ts`              | plane above the smoothed terrain              |
-| `SHADOW_ALTITUDE`     | 0.08        | 0.008            | `src/shadows.ts`           | shadows above the surface                     |
-| `CAMERA_ALTITUDE`     | 4.8         | 0.48             | `src/camera.ts`            | camera above the surface without the tilt     |
-| `CAMERA_TILT`         | 25°         | –                | `src/camera.ts`            | angle of the camera behind the vertical       |
-| `DISSIPATE_ANGLE`     | 0.03 rad    | –                | `src/main.ts`              | contact angle passed to `dissipateClouds`     |
-| `CLOUD_PUSH_SPEED`    | 0.3 / s     | 0.03             | `src/flight.ts`            | initial speed of a cloud that was hit         |
-| `CLOUD_WIDTH`         | 0.495–0.99  | 0.0495–0.099     | `src/clouds.ts`            | range of cloud widths                         |
-| `CLOUD_HEIGHT`        | 0.405–1.035 | 0.0405–0.1035    | `src/clouds.ts`            | range of cloud heights                        |
-| `CLOUD_GROUP_SPREAD`  | 0.5         | 0.05             | `src/clouds.ts`            | base spread of a cloud group                  |
-| `CLOUD_MIN_DISTANCE`  | 0.05625     | 0.005625         | `src/clouds.ts`            | smallest gap between clouds of a group        |
-| `TRAIL_START_WIDTH`   | 0.006       | 0.0006           | `src/trail.ts`             | half width of a new trail                     |
-| `TRAIL_END_WIDTH`     | 0.021       | 0.0021           | `src/trail.ts`             | half width of the end of a trail              |
-| `PUFF_START_SIZE`     | 0.2         | 0.02             | `src/smoke.ts`             | size of a new smoke puff                      |
-| `PUFF_END_SIZE`       | 0.6         | 0.06             | `src/smoke.ts`             | size of a puff at the end of its life         |
-| `PUFF_SPACING`        | 0.06        | 0.006            | `src/smoke.ts`             | distance between puffs                        |
-| `PUFF_CONTACT_RADIUS` | 0.18        | 0.018            | `src/smoke.ts`             | distance at which the plane hits a puff       |
-| `PIN_HEIGHT`          | 0.3         | 0.03             | `src/earth/destination.ts` | height of the pin of the destination          |
-| `PUFF_DISPERSE_SPEED` | 0.5 / s     | 0.05             | `src/smoke.ts`             | speed of a puff that was hit                  |
+| Constant              | Value       | Value / `RADIUS` | Used in                    | Meaning                                                |
+| --------------------- | ----------- | ---------------- | -------------------------- | ------------------------------------------------------ |
+| `RADIUS`              | 10          | 1                | `src/main.ts`              | radius of the globe                                    |
+| `TERRAIN_HEIGHT`      | 0.3         | 0.03             | `src/earth/terrain.ts`     | largest possible height of the mountains               |
+| `TERRAIN_SMOOTHING`   | 0.4         | 0.04             | `src/earth/terrain.ts`     | ground whose average height the plane follows          |
+| `PLANE_SCALE`         | 0.4         | 0.04             | `src/plane.ts`             | size of one model unit of the plane                    |
+| `LOOP_RADIUS`         | 0.3         | 0.03             | `src/maneuvers.ts`         | radius of the loop                                     |
+| `ALTITUDE`            | 0.52        | 0.052            | `src/main.ts`              | clouds above the surface                               |
+| `FLIGHT_ALTITUDE`     | 0.52        | 0.052            | `src/main.ts`              | plane above the smoothed terrain                       |
+| `SHADOW_ALTITUDE`     | 0.08        | 0.008            | `src/shadows.ts`           | shadows above the surface                              |
+| `CAMERA_ALTITUDE`     | 4.8         | 0.48             | `src/camera.ts`            | camera above the surface without the tilt              |
+| `CAMERA_TILT`         | 25°         | –                | `src/camera.ts`            | angle of the camera behind the vertical                |
+| `DISSIPATE_ANGLE`     | 0.03 rad    | –                | `src/main.ts`              | contact angle passed to `dissipateClouds`              |
+| `CLOUD_PUSH_SPEED`    | 0.3 / s     | 0.03             | `src/flight.ts`            | initial speed of a cloud that was hit                  |
+| `CLOUD_WIDTH`         | 0.495–0.99  | 0.0495–0.099     | `src/clouds.ts`            | range of cloud widths                                  |
+| `CLOUD_HEIGHT`        | 0.405–1.035 | 0.0405–0.1035    | `src/clouds.ts`            | range of cloud heights                                 |
+| `CLOUD_GROUP_SPREAD`  | 0.5         | 0.05             | `src/clouds.ts`            | base spread of a cloud group                           |
+| `CLOUD_MIN_DISTANCE`  | 0.05625     | 0.005625         | `src/clouds.ts`            | smallest gap between clouds of a group                 |
+| `TRAIL_START_WIDTH`   | 0.006       | 0.0006           | `src/trail.ts`             | half width of a new trail                              |
+| `TRAIL_END_WIDTH`     | 0.021       | 0.0021           | `src/trail.ts`             | half width of the end of a trail                       |
+| `PUFF_START_SIZE`     | 0.2         | 0.02             | `src/smoke.ts`             | size of a new smoke puff                               |
+| `PUFF_END_SIZE`       | 0.6         | 0.06             | `src/smoke.ts`             | size of a puff at the end of its life                  |
+| `PUFF_SPACING`        | 0.06        | 0.006            | `src/smoke.ts`             | distance between puffs                                 |
+| `PUFF_CONTACT_RADIUS` | 0.18        | 0.018            | `src/smoke.ts`             | distance at which the plane hits a puff                |
+| `RIVER_WIDTH`         | 0.03        | 0.003            | `src/earth/riverMesh.ts`   | width of a river with the data 1                       |
+| `RIVER_DEPTH_LEAD`    | 0.06        | 0.006            | `src/earth/riverMesh.ts`   | how far the depth of the rivers is ahead of the ground |
+| `PIN_HEIGHT`          | 0.3         | 0.03             | `src/earth/destination.ts` | height of the pin of the destination                   |
+| `PUFF_DISPERSE_SPEED` | 0.5 / s     | 0.05             | `src/smoke.ts`             | speed of a puff that was hit                           |
 
 The model is 1.01 units wide and 0.96 units long. With `PLANE_SCALE` the wingspan
 is 0.404 (about 1:25 of `RADIUS`) and the length is 0.384 (about 1:26).

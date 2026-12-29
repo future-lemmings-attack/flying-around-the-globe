@@ -5,6 +5,9 @@ section with the date and the version when you repeat it; do not overwrite the o
 
 Measured on 2026-12-29, KAN-48, Earth package v1.3.0, diagnostics off.
 
+The game had no rivers yet. Since KAN-50 they are on by default, so new results contain them. See
+[Rivers](#rivers) for their cost and [Requests](#requests) for their request.
+
 ## Devices
 
 | Name   | Graphics                        | Computer and display                                                   | Browser    |
@@ -76,6 +79,42 @@ Phone, one uninterrupted run. Chrome drew at most 60 FPS there, which is 16.7 ms
   the time of the last cleaning by the browser and on the earlier runs of the page, not on the
   level, so it cannot be used to compare levels. The phone always reported 256.5 MiB, because Chrome
   gives only a rounded value without a special flag. The memory of the graphics card is not available.
+
+## Rivers
+
+Measured on 2026-12-29, KAN-50, Earth package v1.3.0, diagnostics off, with
+[`suite=rivers`](performance.md#comparing-the-rivers): 2K with water, the same route past Budapest,
+alternately without and with the rivers. The window was 1280 × 720 pixels at pixel ratio 1, in
+headless Chrome 161 in WSL on the computer above. The values are medians of the flights.
+
+Intel UHD Graphics, at most 60 FPS, which is 16.7 ms:
+
+| Rivers | Flights | Average ms | P95 ms | Draw calls | Triangles |
+| ------ | ------- | ---------- | ------ | ---------- | --------- |
+| off    | 5       | 16.7       | 16.8   | 190        | 293,622   |
+| on     | 5       | 16.7       | 16.7   | 191        | 369,570   |
+
+GeForce RTX 3050 Ti Laptop, with the same limit:
+
+| Rivers | Flights | Average ms | P95 ms | Draw calls | Triangles |
+| ------ | ------- | ---------- | ------ | ---------- | --------- |
+| off    | 5       | 16.7       | 16.8   | 190        | 293,622   |
+| on     | 5       | 16.7       | 16.7   | 191        | 369,570   |
+
+No graphics card, the processor draws (llvmpipe):
+
+| Rivers | Flights | Average ms | P95 ms | Draw calls | Triangles |
+| ------ | ------- | ---------- | ------ | ---------- | --------- |
+| off    | 6       | 187.0      | 200.1  | 230        | 293,430   |
+| on     | 6       | 205.8      | 216.7  | 231        | 369,378   |
+
+- **Both cards stayed at the limit of 60 FPS,** so the rivers fit into the time of a frame there. The
+  limit hides their exact cost.
+- **Drawn by the processor** the rivers took 18.8 ms, 10% more. This is the only pair without a limit.
+  It does not tell the cost on a graphics card.
+- **Larger pictures and runs without the limit did not finish** in this headless browser. Repeat the
+  suite in a normal browser window, like the other flights, and on the phone to get the real cost.
+- These rows cannot be compared with the other flights: the route, the window and the browser differ.
 
 ## Startup
 
@@ -163,6 +202,10 @@ That is 14 requests: 13 in the busiest second and 14 in the busiest 10 and 60 se
 four combinations and on the phone. A start without a failure sends 8, or 9 with the cities. A warm cache sends
 the same number, because the browser asks about every file. The game never retries by itself.
 
+**Since KAN-50** every start also requests `rivers/global.geojson` once, after the first frame. This
+adds one to each number: 15 in the worst case, and 9, or 10 with the cities, without a failure. These
+numbers are counted from the code, not measured again with the real package.
+
 The messages of the diagnostics are not among them. They exist only on the dev server and never
 reach the deployed site.
 
@@ -170,11 +213,11 @@ reach the deployed site.
 
 **Proposal for KAN-58: 150 requests in 60 seconds for one IP address**, only for `/earth/*`.
 
-- One player needs at most 14 requests in the measured worst case.
+- One player needs at most 15 requests in the worst case: the 14 measured ones and the rivers.
 - Several players can share an address, for example in a school. We assume ten players who
-  start in the same minute, each with a failure and a retry: 10 × 14 = 140.
-- 150 is the next round number. One player alone reaches it after about 18 normal starts in a
-  minute.
+  start in the same minute, each with a failure and a retry: 10 × 15 = 150.
+- This is exactly the limit, so there is no reserve. Before the rivers it was 140. One player alone
+  reaches it after about 16 normal starts in a minute.
 - **Why 60 seconds:** the requests of a start arrive at once, so a window of 10 seconds would
   need almost the same limit, and would allow six times as many requests in a minute. The
   [rate limiting of Workers](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)

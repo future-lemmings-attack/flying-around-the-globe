@@ -21,6 +21,11 @@ const LEVELS: EarthResolution[] = ["1k", "2k", "4k"];
 const STARTUP_FILES = 5;
 /** Longest waiting time for a state of the game, in milliseconds. */
 const PATIENCE = 60_000;
+/**
+ * Start of the flights that compare the rivers. After the usual warm-up the plane passes the
+ * Danube at Budapest and then many other rivers.
+ */
+const RIVER_START = "36,19";
 /** The key of qualityStorage.ts. */
 const QUALITY_KEY = "earth-quality";
 
@@ -163,12 +168,35 @@ const waterSettled = (game: GameWindow) =>
       ).length >= 3,
   );
 
-/** Measures the flight after the warm-up. Every flight has the same route. */
-async function measureFlight(level: EarthResolution, water: boolean) {
+/** Waits for the file of the rivers, which the game loads after its first frame. */
+async function riversLoaded(game: GameWindow) {
+  await until("rivers", () =>
+    earthRequests(game).some(
+      ({ name, responseEnd }) =>
+        name.endsWith("/rivers/global.geojson") && responseEnd > 0,
+    ),
+  );
+}
+
+/**
+ * Measures the flight after the warm-up. Every flight of a suite has the same route.
+ * Input: the level, whether the water moves, and in the river suite whether the rivers are on.
+ * The other suites measure the game as it starts, with the rivers.
+ */
+async function measureFlight(
+  level: EarthResolution,
+  water: boolean,
+  rivers?: boolean,
+) {
   const { game, controllable } = await openGame(level, {
     water: water ? "on" : "off",
+    ...(rivers === undefined ? {} : { from: RIVER_START }),
   });
   await controllable;
+  // Both flights of a pair load the file, so only the drawing differs.
+  await riversLoaded(game);
+  if (rivers === false)
+    game.document.querySelector<HTMLElement>("#rivers-toggle")!.click();
   await Promise.all([sleep(warmupMs), waterSettled(game)]);
   const times = await collectFrames(game, flightMs);
   const total = times.reduce((sum, time) => sum + time, 0);
@@ -176,7 +204,7 @@ async function measureFlight(level: EarthResolution, water: boolean) {
     memory?: { usedJSHeapSize: number };
   };
   return {
-    ...{ level, water },
+    ...{ level, water, rivers },
     fps: (times.length * 1000) / total,
     averageMs: total / times.length,
     p95Ms: percentile95(times),
@@ -190,8 +218,9 @@ async function measureFlight(level: EarthResolution, water: boolean) {
  * of the second one, with the city list.
  */
 async function measureRetry(level: EarthResolution) {
-  /** Counts the resources when the water has started too. */
+  /** Counts the resources when the water and the rivers have started too. */
   const settle = async (game: GameWindow): Promise<Resources> => {
+    await riversLoaded(game);
     await Promise.all([sleep(warmupMs), waterSettled(game)]);
     return countResources(game.__earthRenderer!);
   };
@@ -208,7 +237,7 @@ async function measureRetry(level: EarthResolution) {
   await controllable;
   const retried = await settle(game);
   game.document.querySelector<HTMLElement>("#destination-open")!.click();
-  const expected = 2 * STARTUP_FILES + 4;
+  const expected = 2 * STARTUP_FILES + 5;
   await until("city list", () => earthRequests(game).length >= expected);
   const requests = earthRequests(game).sort(
     (a, b) => a.startTime - b.startTime,
@@ -222,8 +251,11 @@ async function measureRetry(level: EarthResolution) {
   };
 }
 
-/** Repeats the probe of the game with a renderer like that of the game. */
-async function measureProbes() {
+/**
+ * Repeats the probe of the game with a renderer like that of the game.
+ * Input: the number of the repetitions. Returns the probes, the device and the view.
+ */
+async function measureProbes(count: number) {
   closeGame();
   const renderer = new WebGLRenderer({
     antialias: true,
@@ -239,7 +271,7 @@ async function measureProbes() {
   };
   const { x, y } = renderer.getSize(new Vector2());
   const probes: BenchmarkResult["probes"] = [];
-  for (let i = 0; i < probeCount; i++) {
+  for (let i = 0; i < count; i++) {
     const start = performance.now();
     const samples = await measureFrameTimes(
       renderer,
@@ -281,9 +313,29 @@ async function measureProbes() {
   };
 }
 
+/**
+ * Flies the same route in 2K again and again, alternately without and with the rivers, so
+ * that a change of the temperature affects both. Returns only the flights and the device.
+ */
+async function compareRivers(): Promise<BenchmarkResult> {
+  const flights: BenchmarkResult["flights"] = [];
+  for (let i = 0; i < repeats; i++)
+    for (const rivers of [false, true]) {
+      progress.textContent = `Rivers ${rivers ? "on" : "off"}, ${i + 1} of ${repeats}`;
+      flights.push(await measureFlight("2k", true, rivers));
+    }
+  return {
+    ...(await measureProbes(0)),
+    diagnostics: import.meta.env.VITE_EARTH_DEBUG === "true",
+    ...{ interrupted, starts: [], requests: [], flights },
+  };
+}
+
 /** Runs the chosen suite. Returns everything that was measured. */
 async function run(): Promise<BenchmarkResult> {
-  const overhead = parameters.get("suite") === "overhead";
+  const suite = parameters.get("suite");
+  if (suite === "rivers") return compareRivers();
+  const overhead = suite === "overhead";
   const levels = overhead ? (["2k"] as const) : LEVELS;
   const starts: BenchmarkResult["starts"] = [];
   const flights: BenchmarkResult["flights"] = [];
@@ -307,7 +359,7 @@ async function run(): Promise<BenchmarkResult> {
   const retry = overhead ? { requests: [] } : await measureRetry("2k");
   progress.textContent = "Probe";
   return {
-    ...(await measureProbes()),
+    ...(await measureProbes(probeCount)),
     ...retry,
     diagnostics: import.meta.env.VITE_EARTH_DEBUG === "true",
     ...{ interrupted, starts, flights },

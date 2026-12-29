@@ -416,7 +416,7 @@ test("the smoke sample is a valid package", () => {
       env: { EARTH_LOCAL_DIR: sample },
     });
     assertPasses(result);
-    assert.match(result.stdout, /^Verified 16 files$/m);
+    assert.match(result.stdout, /^Verified 17 files$/m);
   });
 });
 

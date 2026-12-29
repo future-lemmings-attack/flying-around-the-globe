@@ -78,6 +78,26 @@ test("KAN-48 AC2, AC4, AC5: the tables contain every result", () => {
   );
 });
 
+test("KAN-50 AC4: the flights with and without the rivers are compared", () => {
+  assert.doesNotMatch(formatBenchmark(result), /Rivers \|/);
+  const flight = { ...result.flights[0], averageMs: 10, p95Ms: 12 };
+  const text = formatBenchmark({
+    ...result,
+    flights: [
+      { ...flight, rivers: false },
+      { ...flight, rivers: true, averageMs: 11, triangles: 2000 },
+      { ...flight, rivers: false, averageMs: 10.4, p95Ms: 13 },
+      { ...flight, rivers: true, averageMs: 12, p95Ms: 14, triangles: 2000 },
+    ],
+  });
+  for (const row of [
+    "| Rivers | Flights | Average ms | P95 ms | Draw calls | Triangles |",
+    "| off | 2 | 10.2 | 12.5 | 40 | 1000 |",
+    "| on | 2 | 11.5 | 13.0 | 40 | 2000 |",
+  ])
+    assert.ok(text.includes(row), `${row} in\n${text}`);
+});
+
 test("KAN-48: control characters and table borders of a page are removed", () => {
   const text = formatBenchmark({
     ...result,

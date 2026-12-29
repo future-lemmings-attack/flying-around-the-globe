@@ -583,25 +583,33 @@ canvas {
   outline: 3px solid white;
   outline-offset: -1px;
 }
-/* A városnevek kapcsolója: az egész sor érinthető. */
-#destination label:has(#city-names-toggle) {
+/* A rétegek kapcsolói: egymás mellett, ha elférnek; mindegyiknek az egész sora érinthető. */
+#layer-toggles {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+}
+#layer-toggles label {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.4rem;
   min-height: 44px;
   cursor: pointer;
 }
-#city-names-toggle {
+#layer-toggles input {
   width: 1.2rem;
   height: 1.2rem;
   margin: 0;
   accent-color: #5df06e;
 }
-#destination-status {
+#destination-status,
+#rivers-status {
   margin: 0;
 }
-#destination-status:empty {
+#destination-status:empty,
+#rivers-status:empty {
   display: none;
 }
 #destination-list {
