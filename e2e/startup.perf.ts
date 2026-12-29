@@ -1,7 +1,13 @@
-// The startup measurement of "npm run test:perf": every level with an empty and with a
-// warm cache. It prints the reports. See docs/startup-performance.md.
+// The measurements of "npm run test:perf": the startup of every level with an empty and
+// with a warm cache, and 15 seconds of flight. It prints the reports. See
+// docs/startup-performance.md and docs/performance.md.
 import { expect, test } from "@playwright/test";
 import { readLock, readManifest } from "../scripts/earth-package.ts";
+import {
+  FLIGHT_EVENT,
+  formatFlightReport,
+  type FlightReport,
+} from "../src/diagnostics/flightReport.ts";
 import {
   formatReport,
   type StartupReport,
@@ -58,3 +64,20 @@ for (const level of ["1k", "2k", "4k"] as const)
     expect(warm.networkBytes!).toBeLessThan(listed);
     expect(listed).toBeLessThanOrEqual(TARGETS[level] ?? Infinity);
   });
+
+test("KAN-48 AC6: 15 seconds of flight in 2k", async ({ page }) => {
+  const reports: FlightReport[] = [];
+  page.on("websocket", (socket) =>
+    socket.on("framesent", ({ payload }) => {
+      const text = String(payload);
+      if (text.includes(FLIGHT_EVENT)) reports.push(JSON.parse(text).data);
+    }),
+  );
+  await page.addInitScript(() => localStorage.setItem("earth-quality", "2k"));
+  await page.goto("/");
+  await expect.poll(() => reports.length).toBe(3);
+  for (const report of reports) {
+    console.log(`\n${formatFlightReport(report)}`);
+    expect(report.samples).toBeLessThanOrEqual(report.capacity);
+  }
+});

@@ -32,3 +32,30 @@ export async function startAfterProbe(page: Page, level: string, wait = 0) {
     .check();
   await page.getByRole("button", { name: "Start flight" }).click();
 }
+
+/**
+ * Collects what the diagnostics would send.
+ * Input: the page, before it is opened.
+ * Returns the number of sockets, the messages of the diagnostics, and the requests for
+ * their modules or with another method than GET.
+ */
+export function watchTraffic(page: Page) {
+  const traffic = {
+    sockets: 0,
+    messages: [] as string[],
+    diagnostics: [] as string[],
+  };
+  page.on("websocket", (socket) => {
+    traffic.sockets++;
+    socket.on("framesent", ({ payload }) => {
+      if (String(payload).includes("earth:"))
+        traffic.messages.push(String(payload));
+    });
+  });
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() !== "GET" || /diagnostics|startupRe/.test(pathname))
+      traffic.diagnostics.push(`${request.method()} ${pathname}`);
+  });
+  return traffic;
+}

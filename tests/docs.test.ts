@@ -206,3 +206,37 @@ test("KAN-47 AC12: the startup report is documented", () => {
   assert.ok(read("README.md").includes("(docs/startup-performance.md)"));
   assert.ok(read("docs/workflows.md").includes("startup-performance.yml"));
 });
+
+test("KAN-48 AC12: the flight report and the benchmark are documented", () => {
+  const guide = read("docs/performance.md");
+  for (const topic of [
+    ...["VITE_EARTH_DEBUG=true", "npm run benchmark", "`fps`", "`averageMs`"],
+    ...["`p95Ms`", "`samples`", "`capacity`", "`drawCalls`", "`triangles`"],
+    ...["`textures`", "`geometries`", "`memory`", "MiB", "ms", "phone"],
+    ...["suite=overhead", "view=phone", "src/diagnostics/flightReport.ts"],
+    ...["scripts/benchmark-server.ts", "e2e/benchmark/"],
+  ])
+    assert.ok(guide.includes(topic), topic);
+  const readme = read("README.md");
+  for (const name of ["performance", "performance-baseline"]) {
+    assert.doesNotMatch(read(`docs/${name}.md`), /[áéíóöőúüű]/i);
+    assert.ok(readme.includes(`(docs/${name}.md)`), name);
+  }
+});
+
+test("KAN-48 AC1, AC3, AC4, AC5, AC9: the baseline has every result", () => {
+  const baseline = read("docs/performance-baseline.md");
+  for (const heading of [
+    ...["## Devices", "## Flight", "## Startup", "## Retry", "## Probe"],
+    ...["## Thresholds", "## Requests", "## Request limit"],
+    "## Overhead of the diagnostics",
+  ])
+    assert.ok(baseline.includes(`${heading}\n`), heading);
+  const flight = baseline.split("## Flight\n")[1].split("\n## ")[0];
+  for (const level of ["1K", "2K", "4K"])
+    for (const water of ["on", "off"])
+      assert.match(
+        flight,
+        new RegExp(`\\| ${level} +\\| ${water} +\\| [\\d.]+`),
+      );
+});

@@ -163,8 +163,10 @@ player can still pick 1K.
 
 ## Before you change it
 
-- **The limits are provisional.** They are constants at the top of
-  `src/earth/quality.ts`, waiting for the KAN-48 measurements. After changing one, update
+- **The limits are measured only on fast devices.** They are constants at the top of
+  `src/earth/quality.ts`. The KAN-48 measurements on a computer and a phone support them, but the
+  limits of 1K are not proven on a slow device, see
+  [Performance baseline](performance-baseline.md#thresholds). After changing one, update
   the tables above and `tests/quality.test.ts`.
 - **Do not use `MeshStandardMaterial` in the probe.** Three.js creates an internal
   texture for it, which stays in the renderer after the material is freed.

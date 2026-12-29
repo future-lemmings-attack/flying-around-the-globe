@@ -10,6 +10,7 @@ import {
   pageReports,
   startAfterProbe,
   waitForReport,
+  watchTraffic,
 } from "./startupReport.ts";
 
 const viewport = { width: 640, height: 480 };
@@ -46,28 +47,12 @@ const elements = (page: Page) =>
     ),
   );
 
-/** Collects what the diagnostics would send: modules, other requests and messages. */
-function watchTraffic(page: Page) {
-  const traffic = { sockets: 0, diagnostics: [] as string[] };
-  page.on("websocket", (socket) => {
-    traffic.sockets++;
-    socket.on("framesent", ({ payload }) => {
-      if (String(payload).includes("earth:"))
-        traffic.diagnostics.push(String(payload));
-    });
-  });
-  page.on("request", (request) => {
-    const { pathname } = new URL(request.url());
-    if (request.method() !== "GET" || /diagnostics|startupRe/.test(pathname))
-      traffic.diagnostics.push(`${request.method()} ${pathname}`);
-  });
-  return traffic;
-}
-
 test.describe("KAN-47 with VITE_EARTH_DEBUG=true", () => {
   let server: ViteServer;
   test.beforeAll(async () => {
-    server = await startVite(["--mode", "smoke"], "true");
+    server = await startVite(["--mode", "smoke"], {
+      VITE_EARTH_DEBUG: "true",
+    });
   });
   test.afterAll(() => server?.stop());
 
@@ -198,7 +183,9 @@ for (const value of ["", "false", "TRUE"])
   test(`KAN-47 AC9: VITE_EARTH_DEBUG=${JSON.stringify(value)} measures and sends nothing`, async ({
     page,
   }) => {
-    const server = await startVite(["--mode", "smoke"], value);
+    const server = await startVite(["--mode", "smoke"], {
+      VITE_EARTH_DEBUG: value,
+    });
     try {
       const traffic = watchTraffic(page);
       await saveMode(page, "auto");
@@ -207,6 +194,7 @@ for (const value of ["", "false", "TRUE"])
       await expect(speed(page)).toBeVisible();
       await page.waitForTimeout(1500);
       expect(await marks(page)).toEqual({});
+      expect(traffic.messages).toEqual([]);
       expect(traffic.diagnostics).toEqual([]);
       expect(printed(server)).toBe(0);
     } finally {
@@ -227,13 +215,15 @@ test("KAN-47 AC10: the build with VITE_EARTH_DEBUG=true sends nothing", async ({
       [viteBin, "build", "--outDir", dist, "--emptyOutDir", "--bypass-lock"],
       { cwd: root, env },
     );
-    server = await startVite(["preview", "--outDir", dist], "true");
+    server = await startVite(["preview", "--outDir", dist], {
+      VITE_EARTH_DEBUG: "true",
+    });
     const traffic = watchTraffic(page);
     await saveMode(page, "auto");
     await page.goto(server.url);
     await expect(speed(page)).toBeVisible();
     await page.waitForTimeout(1500);
-    expect(traffic).toEqual({ sockets: 0, diagnostics: [] });
+    expect(traffic).toEqual({ sockets: 0, messages: [], diagnostics: [] });
     expect(await marks(page)).toEqual({});
     expect(printed(server)).toBe(0);
   } finally {

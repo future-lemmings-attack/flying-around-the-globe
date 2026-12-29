@@ -42,7 +42,9 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 | `e2e/ocean.e2e.ts`            | The moving water, the glint and the late loading of the waves, see [Ocean](ocean.md)             |
 | `e2e/foam.e2e.ts`             | The foam at the shores, the glint of the lakes and the late noise, see [Ocean](ocean.md)         |
 | `e2e/startup-report.e2e.ts`   | The startup report and its switch, see [Startup performance](startup-performance.md)             |
-| `e2e/startup.perf.ts`         | Only with `npm run test:perf`: the startup of every level                                        |
+| `e2e/flight-report.e2e.ts`    | The report during the flight and the benchmark page, see [Performance](performance.md)           |
+| `e2e/benchmark/`              | The page of `npm run benchmark`, not a test                                                      |
+| `e2e/startup.perf.ts`         | Only with `npm run test:perf`: the startup of every level and a flight                           |
 | `e2e/startupReport.ts`        | Shared helpers: the end of the probe and the report of the page                                  |
 | `e2e/debugServer.ts`          | Shared helper: a separate Vite server with a value of `VITE_EARTH_DEBUG`                         |
 | `e2e/measuredPackage.ts`      | Shared helper: the real or the sample package for the measurement                                |
@@ -53,7 +55,7 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 
 ## Smoke mode
 
-The server runs with `VITE_EARTH_DEBUG=false`, whatever your `.env` files contain, and with
+The server runs with `VITE_EARTH_DEBUG=false` and `VITE_EARTH_BENCHMARK=false`, whatever your `.env` files contain, and with
 `--mode smoke`, which changes two things:
 
 - `/earth/` serves the sample package instead of the developer's own copy.
