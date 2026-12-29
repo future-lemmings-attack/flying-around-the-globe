@@ -335,6 +335,10 @@ test("AC1: the panel opens during the flight", async ({ page }) => {
 test("AC2: a long slowdown does not change a manual level", async ({
   page,
 }) => {
+  // It draws 300 frames, which takes minutes in CI.
+  test.slow();
+  // Only the number of the frames counts, and a small picture is drawn faster.
+  await page.setViewportSize({ width: 320, height: 240 });
   await page.clock.install();
   await page.addInitScript(() => {
     const slow = window as unknown as { __slow?: boolean };
@@ -534,7 +538,7 @@ index 5a6f7d0..3686895 100644
 +      // The panel closes when the new maps are visible (KAN-51 AC5).
 +      await expect(panel).toBeHidden();
 diff --git a/e2e/loading.e2e.ts b/e2e/loading.e2e.ts
-index cf71a1b..662133d 100644
+index cf71a1b..cf0f691 100644
 --- a/e2e/loading.e2e.ts
 +++ b/e2e/loading.e2e.ts
 @@ -1051,0 +1052,7 @@ const changeButton = (page: Page) =>
@@ -545,13 +549,11 @@ index cf71a1b..662133d 100644
 +    .getByRole("button", { name: "Restart with the quality screen" })
 +    .click();
 +};
-@@ -1235 +1242,2 @@ for (const broken of ["access", "getItem", "setItem", "removeItem"])
--      expect(await readyLevel(page)).toBe("1k");
-+      // The panel with the way back works only after the first frame.
-+      expect(await startedLevel(page)).toBe("1k");
-@@ -1238 +1246 @@ for (const broken of ["access", "getItem", "setItem", "removeItem"])
--      await changeButton(page).click();
-+      await restart(page);
+@@ -1234,0 +1242 @@ for (const broken of ["access", "getItem", "setItem", "removeItem"])
++      // The clock stands, so nothing is drawn; that would take minutes in CI.
+@@ -1237 +1245 @@ for (const broken of ["access", "getItem", "setItem", "removeItem"])
+-      // The way back does not need the storage.
++      // The way back does not need the storage. Before the first frame it has no panel.
 @@ -1249 +1257 @@ test("KAN-34 AC5: the button in the flight changes the saved mode", async ({
 -  await changeButton(page).click();
 +  await restart(page);

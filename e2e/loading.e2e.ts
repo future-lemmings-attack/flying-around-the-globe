@@ -1239,11 +1239,11 @@ for (const broken of ["access", "getItem", "setItem", "removeItem"])
       await remember(page).setChecked(!checked);
       await remember(page).setChecked(checked);
       await startButton(page).click();
-      // The panel with the way back works only after the first frame.
-      expect(await startedLevel(page)).toBe("1k");
+      // The clock stands, so nothing is drawn; that would take minutes in CI.
+      expect(await readyLevel(page)).toBe("1k");
       await expect(page.getByRole("alert")).toBeHidden();
-      // The way back does not need the storage.
-      await restart(page);
+      // The way back does not need the storage. Before the first frame it has no panel.
+      await changeButton(page).click();
       await expect(startButton(page)).toBeVisible();
     }
     expect(errors).toEqual([]);

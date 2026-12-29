@@ -129,6 +129,10 @@ test("AC1: the panel opens during the flight", async ({ page }) => {
 test("AC2: a long slowdown does not change a manual level", async ({
   page,
 }) => {
+  // It draws 300 frames, which takes minutes in CI.
+  test.slow();
+  // Only the number of the frames counts, and a small picture is drawn faster.
+  await page.setViewportSize({ width: 320, height: 240 });
   await page.clock.install();
   await page.addInitScript(() => {
     const slow = window as unknown as { __slow?: boolean };
