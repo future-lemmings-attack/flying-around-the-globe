@@ -4,7 +4,8 @@ Before the flight the game measures the device and recommends a detail level for
 Earth: 1K, 2K or 4K. The player accepts it or picks another level, and sees the data size
 of the choice and the guide of the detected [controls](controls.md). No picture of the
 Earth is requested before the start button is pressed. A returning player can skip this
-screen, see [The saved mode](#the-saved-mode).
+screen, see [The saved mode](#the-saved-mode). The level can also be changed
+[during the flight](#changing-during-the-flight).
 
 The chosen level decides which files the [loading screen](loading-screen.md) waits for.
 The globe is drawn from the maps of this level, see [Earth surface](earth-surface.md). The
@@ -18,8 +19,10 @@ builds without the Earth package always draw `earth.png`, so there the level has
 | `src/earth/graphicsProbe.ts` | Draws the test scene and collects the frame times                                                           |
 | `src/qualityScreen.ts`       | The screen: options, sizes, control guide and start button                                                  |
 | `src/qualityStorage.ts`      | Reads, saves and removes the saved mode                                                                     |
+| `src/earth/qualitySwitch.ts` | `createQualitySwitch()`: replaces the four maps during the flight                                           |
+| `src/qualityPanel.ts`        | `createQualityPanel()`: the panel of the flight                                                             |
 | `src/main.ts`                | `selectResolution()` reads the browser signals, decides whether the screen is needed and connects the parts |
-| `index.html`                 | The `#quality` form, the `#measuring` status and the `#change-quality` button                               |
+| `index.html`                 | The `#quality` form, the `#measuring` status, the `#change-quality` button and the `#quality-panel`         |
 
 | Function                                                                       | Result                                                                           |
 | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
@@ -30,6 +33,7 @@ builds without the Earth package always draw `earth.png`, so there the level has
 | `parseQualityMode(value)`                                                      | The mode if the saved text is valid, otherwise `undefined`                       |
 | `readQualityMode()`, `saveQualityMode(mode)`, `clearQualityMode()`             | The saved mode; they never throw                                                 |
 | `formatSize(bytes)`                                                            | The size as text in MiB, with two decimals                                       |
+| `mapBytes(level)`                                                              | The size of the four maps of a level in bytes                                    |
 | `chooseResolution(form, maxTextureSize, controlScheme, recommendation, saved)` | The level that is valid when the player presses the start button                 |
 
 ## The probe
@@ -141,13 +145,51 @@ At the next start the first matching row decides:
   `MAX_TEXTURE_SIZE` can refuse it.
 - **Removing:** clearing the checkbox removes the saved mode at once. Starting without the
   checkbox removes it too, even a wrong value.
-- **Changing:** the "Change quality" button is visible during the flight, and from the
-  beginning if the screen was skipped. It adds `#choose-quality` to the address and reloads
-  the page, so the flight starts again. The screen removes the mark from the address, and
-  the next reload follows the saved mode again.
+- **Changing during the flight:** if a mode is saved, a successful change saves the new level instead
+  of it, also instead of `auto`. If nothing is saved, nothing is written.
+- **The way back to the screen:** `restartWithChooser()` adds `#choose-quality` to the address and
+  reloads the page, so the flight starts again. The screen removes the mark from the address, and
+  the next reload follows the saved mode again. "Restart with the quality screen" in the panel calls
+  it, and so does "Change quality" until the panel takes over.
 - **Blocked storage:** even reading the `localStorage` property can throw.
   `src/qualityStorage.ts` turns every error into a console warning, so the game starts, but
   nothing is remembered. The mark is in the address for the same reason.
+
+## Changing during the flight
+
+"Change quality" is visible during the flight, and from the beginning if the screen was skipped.
+Until the first frame, and always in the builds without the Earth package, it reloads the page with
+the quality screen. After the first frame it opens the panel `#quality-panel`, and the flight goes on.
+
+`createQualityPanel(quality, maxTextureSize, restart)` connects the panel. It shows the three
+levels with the size of their four maps (`mapBytes()`, without the shared terrain), marks the
+visible one, and disables the unsupported ones. It returns a function that closes the panel;
+`start()` uses it so that this panel and the [destination](destination.md#the-panel) are not open together.
+
+`createQualitySwitch()` replaces the maps. `change(level, onProgress)` works like this:
+
+1. `loadMaps()` downloads the four new maps, see [Earth assets](earth-assets.md#loading-and-progress).
+   The old globe stays visible.
+2. The new maps are copied to the graphics card, one in a frame, so the flight does not stop for all
+   of them together.
+3. `setMaps()` changes the four uniforms in one step, so no frame mixes two levels. The terrain, the
+   waves and the foam are not touched.
+4. The old maps are disposed, with their pictures in the memory.
+
+| Case                                   | Result                                                                      |
+| -------------------------------------- | --------------------------------------------------------------------------- |
+| a map cannot be downloaded or uploaded | `change()` rejects; the new set is disposed and the old globe stays visible |
+| another level is chosen meanwhile      | the first `change()` stops and returns `"cancelled"`                        |
+| the visible level is chosen            | the running change stops, nothing is downloaded                             |
+| the game stops (`showError()`)         | the running change stops                                                    |
+
+- **The message:** after a failure the panel opens even if the player closed it, and tells which level
+  could not be loaded and which one is visible. After a 429 it tells how long to wait. Nothing is
+  retried by itself.
+- **The memory:** until step 4 both sets are in the memory. This is the price of keeping the old
+  globe after a failure.
+- **No automatic change:** nothing measures the flight, so a slow device keeps its level. A saved
+  `auto` is measured only at the start.
 
 ## Errors
 
@@ -178,5 +220,6 @@ player can still pick 1K.
 - **Keep the names of the options and of the button.** `e2e/startGame.ts` finds them by
   their text, and most browser tests start the game with it.
 
-The tests are in `tests/quality.test.ts`, `tests/qualityStorage.test.ts` and `e2e/loading.e2e.ts`; see
+The tests are in `tests/quality.test.ts`, `tests/qualityStorage.test.ts`,
+`tests/quality-switch.test.ts`, `e2e/loading.e2e.ts` and `e2e/quality-switch.e2e.ts`; see
 [Browser tests](browser-tests.md#controlling-the-time).

@@ -236,6 +236,67 @@ canvas {
   outline: 3px solid white;
   outline-offset: 3px;
 }
+/* Felbontás váltása repülés közben (KAN-51): a panel a gomb alatt nyílik. */
+#quality-panel {
+  position: fixed;
+  top: 4.5rem;
+  right: 1rem;
+  display: grid;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: min(20rem, 100vw - 2rem);
+  max-height: calc(100dvh - 5.5rem);
+  padding: 0.75rem;
+  overflow-y: auto;
+  border: 1px solid white;
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 92%);
+  color: white;
+  font:
+    16px system-ui,
+    sans-serif;
+}
+#quality-panel[hidden] {
+  display: none;
+}
+#quality-panel div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+#quality-panel button {
+  min-height: 44px;
+  padding: 0.4rem;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+#quality-panel button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+#quality-panel [aria-current="true"] {
+  background: rgb(255 255 255 / 20%);
+  font-weight: 700;
+}
+#quality-panel small {
+  display: block;
+  font-weight: 400;
+}
+#quality-panel :focus-visible {
+  outline: 3px solid white;
+  outline-offset: -1px;
+}
+#quality-panel p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#quality-panel p:empty {
+  display: none;
+}
 /* Sebességmutató HUD (KAN-26): bal oldalt, függőlegesen középen. */
 #speed {
   position: fixed;
@@ -637,6 +698,11 @@ canvas {
 @media (max-width: 480px) {
   #destination-open {
     top: 4.5rem;
+  }
+  /* A Destination gomb is szabadon marad. */
+  #quality-panel {
+    top: 8rem;
+    max-height: calc(100dvh - 9rem);
   }
   #guide,
   #arrival {

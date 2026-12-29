@@ -295,10 +295,22 @@
     <div id="measuring" role="status" lang="en" hidden>
       Measuring graphics performance…
     </div>
-    <!-- Újra megnyitja a minőségválasztót (KAN-34). -->
+    <!-- Repülés közben a panelt nyitja meg (KAN-51), előtte a minőségválasztót (KAN-34). -->
     <button id="change-quality" type="button" lang="en" hidden>
       Change quality
     </button>
+    <!-- Felbontás váltása repülés közben (KAN-51): a src/qualityPanel.ts kezeli. -->
+    <section id="quality-panel" lang="en" aria-label="Quality" hidden>
+      <div>
+        <button type="button" data-level="1k">1K</button>
+        <button type="button" data-level="2k">2K</button>
+        <button type="button" data-level="4k">4K</button>
+      </div>
+      <p id="quality-panel-status" role="status"></p>
+      <button id="quality-restart" type="button">
+        Restart with the quality screen
+      </button>
+    </section>
     <div id="error" role="alert" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

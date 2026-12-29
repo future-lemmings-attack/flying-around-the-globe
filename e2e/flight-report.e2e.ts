@@ -129,7 +129,10 @@ test.describe("KAN-48 in benchmark mode", () => {
 
     for (const level of ["4K", "1K"]) {
       await page.getByRole("button", { name: "Change quality" }).click();
-      await choose(page, level);
+      const panel = page.locator("#quality-panel");
+      await panel.getByRole("button", { name: level }).click();
+      // The panel closes when the new maps are visible (KAN-51 AC5).
+      await expect(panel).toBeHidden();
       expect(await resources(page), level).toEqual(straight);
     }
 

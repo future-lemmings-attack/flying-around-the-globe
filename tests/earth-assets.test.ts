@@ -628,6 +628,41 @@ test("KAN-31 AC4: every prepared file is counted once, in completion order", asy
   );
 });
 
+test("KAN-51 AC4, AC7: the maps of a level load without the terrain, all or none", async () => {
+  const { createEarthLoader, EarthAssetError } = await loaderModule();
+  const maps = startupFiles("2k").filter((file) => file !== "terrain.bin");
+  const browser = fakeBrowser();
+  const loader = createEarthLoader({ source: "local" });
+  const totals: number[] = [];
+  const loading = loader.loadMaps("2k", {
+    onProgress: ({ total }) => totals.push(total),
+  });
+  assert.deepEqual(browser.files(), [...maps].sort());
+  browser.respondAll();
+  const { land, ocean, surface, lakes, dispose } = await loading;
+  assert.deepEqual(totals, [4, 4, 4, 4]);
+  for (const [name, map] of Object.entries({ land, ocean, surface, lakes })) {
+    assert.match((map.image as unknown as FakeBitmap).file, RegExp(name));
+    assert.equal(
+      map.colorSpace,
+      /land|ocean/.test(name) ? SRGBColorSpace : NoColorSpace,
+    );
+  }
+  dispose();
+  assert.ok(browser.bitmaps.every(({ closed }) => closed === 1));
+
+  // The last map fails after the others are ready.
+  const second = fakeBrowser();
+  const failure = rejection(loader.loadMaps("4k"));
+  for (const { file, respond } of second.requests)
+    if (file !== "4k/lakes.png") respond();
+  await settle();
+  second.find("4k/lakes.png").respond(404, "missing");
+  assert.ok((await failure) instanceof EarthAssetError);
+  assert.equal(second.bitmaps.length, 3);
+  assert.ok(second.bitmaps.every(({ closed }) => closed === 1));
+});
+
 test("KAN-31 AC5: cancelling stops the requests and frees every resource", async () => {
   const { createEarthLoader } = await loaderModule();
   const dispose = vi.spyOn(Texture.prototype, "dispose");

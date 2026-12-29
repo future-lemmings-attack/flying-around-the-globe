@@ -8,20 +8,21 @@ surface does not react to the lights of the scene.
 
 ## Files
 
-| File                                | Role                                                           |
-| ----------------------------------- | -------------------------------------------------------------- |
-| `src/earth/createEarth.ts`          | `createEarth()`: the sphere, still without mountains           |
-| `src/earth/material.ts`             | `createEarthMaterial()`, `LAKE_COLOR`: textures and uniforms   |
-| `src/earth/shaders/earth.vert.glsl` | Passes on the texture coordinates and the slope                |
-| `src/earth/shaders/earth.frag.glsl` | Mixes the maps and shades the slopes                           |
-| `src/main.ts`                       | `start()` creates the globe; `createPictureEarth()` see below  |
-| `e2e/earth.e2e.ts`                  | Colours, real places, the date line and the build without maps |
-| `e2e/fixtures/earth-masks/`         | Two real maps for the tests                                    |
+| File                                | Role                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| `src/earth/createEarth.ts`          | `createEarth()`: the sphere, still without mountains                                       |
+| `src/earth/material.ts`             | `createEarthMaterial()`, `prepareMaps()`, `setMaps()`, `LAKE_COLOR`: textures and uniforms |
+| `src/earth/shaders/earth.vert.glsl` | Passes on the texture coordinates and the slope                                            |
+| `src/earth/shaders/earth.frag.glsl` | Mixes the maps and shades the slopes                                                       |
+| `src/main.ts`                       | `start()` creates the globe; `createPictureEarth()` see below                              |
+| `e2e/earth.e2e.ts`                  | Colours, real places, the date line and the build without maps                             |
+| `e2e/fixtures/earth-masks/`         | Two real maps for the tests                                                                |
 
 `createEarth(maps, anisotropy)` gets the textures `land`, `ocean`, `surface` and `lakes`,
 and returns a smooth mesh with the radius `RADIUS`. It changes the wrapping and the anisotropy of
 the textures, so call it before they are drawn. The maps must not be disposed while the
-globe is visible.
+globe is visible. `setMaps()` replaces them together with those of another level, after
+`prepareMaps()`, see [Graphics quality](graphics-quality.md#changing-during-the-flight).
 
 The shaders are imported as text with Vite's `?raw`.
 

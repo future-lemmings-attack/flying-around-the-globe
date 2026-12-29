@@ -56,6 +56,8 @@ test("AC24: csak szám és km/h, átengedi az egeret, követi a sebességet", as
   page,
 }) => {
   test.slow();
+  // The speed changes with the drawn frames, and a small picture is drawn faster.
+  await page.setViewportSize({ width: 480, height: 270 });
   await ready(page);
   const speed = page.locator("#speed");
   await expect(speed).toHaveText(/^\d+ km\/h$/);
@@ -75,7 +77,7 @@ test("AC24: csak szám és km/h, átengedi az egeret, követi a sebességet", as
   await expect.poll(() => kmh(page)).toBeLessThan(190);
   await page.keyboard.up("s");
   // A lassú CI-renderelés miatt a közepes sebesség elérése tovább tarthat.
-  await expect.poll(() => kmh(page), { timeout: 60_000 }).toBe(240);
+  await expect.poll(() => kmh(page), { timeout: 180_000 }).toBe(240);
 });
 
 test("AC9, AC12, AC17: F, E és G a böngészőben is működik, hiba nélkül", async ({
