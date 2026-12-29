@@ -11,3 +11,4 @@ package-lock.json
 specs
 CLAUDE.md
 e2e/fixtures/earth
+tests/fixtures/danube.geojson

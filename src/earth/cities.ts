@@ -15,7 +15,7 @@ export interface City {
 }
 
 /** Tells whether a value is a finite number between -limit and limit. */
-const isWithin = (value: unknown, limit: number) =>
+export const isWithin = (value: unknown, limit: number) =>
   typeof value === "number" && Math.abs(value) <= limit;
 
 /**

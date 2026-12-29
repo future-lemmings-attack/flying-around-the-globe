@@ -39,6 +39,7 @@ import { createDestination, PIN_HEAD } from "./earth/destination.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { createOcean } from "./earth/ocean.ts";
 import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
+import { createRiverLayer } from "./earth/rivers.ts";
 import {
   raiseTerrain,
   smoothSurface,
@@ -617,6 +618,14 @@ async function start() {
       () => loader.loadCities({ signal: failure.signal }),
       controlScheme === "keyboard",
     );
+  // The rivers are not drawn yet (KAN-50), so only the developer can switch them on.
+  if (import.meta.env.DEV)
+    Object.assign(window, {
+      __rivers: createRiverLayer(
+        () => loader.loadRivers({ signal: failure.signal }),
+        surfaceRadius,
+      ),
+    });
   renderer.setAnimationLoop(drawFrame);
   recorder?.controllable(resolution, renderer);
   // The plane can already be controlled, so these delay nothing.

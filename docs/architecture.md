@@ -37,6 +37,7 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/earth/material.ts`              | Material and shaders of the globe                        | [Earth surface](earth-surface.md)             |
 | `src/earth/ocean.ts`                 | Moving waves and foam                                    | [Ocean](ocean.md)                             |
 | `src/earth/terrain.ts`               | Mountains and the height of the ground                   | [Terrain](terrain.md)                         |
+| `src/earth/rivers.ts`                | Lines of the rivers on the terrain, not drawn yet        | [Rivers](rivers.md)                           |
 | `src/earth/cities.ts`                | The list of the cities                                   | [Destination](destination.md)                 |
 | `src/earth/destination.ts`           | The selected city and its pin                            | [Destination](destination.md)                 |
 | `src/earth/cityNames.ts`             | Visible names of cities and their layout                 | [Destination](destination.md)                 |
@@ -130,3 +131,6 @@ this happens before `showError()` can work, so the message is only in the consol
 
 With `--mode smoke`, `start()` also publishes `window.__flightSmoke()` for the
 [browser tests](browser-tests.md). A normal build does not contain it.
+
+On every dev server, also outside of the smoke mode, it publishes the layer of the
+[rivers](rivers.md#the-layer) as `window.__rivers`.

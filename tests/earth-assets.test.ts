@@ -832,6 +832,35 @@ test("KAN-56 AC1, AC7: the city list is one separate, checked request", async ()
   assert.equal(browser.requests.length, 4);
 });
 
+test("KAN-49: the rivers are one separate, checked request", async () => {
+  const { createEarthLoader, EarthAssetError } = await loaderModule();
+  const browser = fakeBrowser();
+  const loader = createEarthLoader({ source: "local" });
+  const answer = async (status: number, body: string) => {
+    const loading = loader.loadRivers();
+    assert.equal(
+      browser.requests.at(-1)!.url,
+      `${prefix}rivers/global.geojson`,
+    );
+    browser.requests.at(-1)!.respond(status, body);
+    return loading;
+  };
+  const sample = readFileSync(join(root, "tests/fixtures/danube.geojson"));
+  const rivers = await answer(200, sample.toString());
+  assert.equal(rivers.length, 14);
+  assert.equal(rivers[0].name, "Danube");
+  for (const [status, body] of [
+    [404, "missing"],
+    [200, "<!doctype html>"],
+    [200, '{"features":[{}]}'],
+  ] as const) {
+    const error = await rejection(answer(status, body));
+    assert.ok(error instanceof EarthAssetError);
+    assert.equal(error.file, "rivers/global.geojson");
+  }
+  assert.equal(browser.requests.length, 4);
+});
+
 test("KAN-31 AC10: only a same-origin path is accepted as the base address", async () => {
   const { createEarthLoader } = await loaderModule();
   const browser = fakeBrowser();

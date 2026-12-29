@@ -163,6 +163,21 @@ test("KAN-57 AC10: the names of the cities are documented", () => {
     assert.ok(destination.includes(topic), topic);
 });
 
+test("KAN-49 AC8: the rivers are documented", () => {
+  const rivers = read("docs/rivers.md");
+  for (const topic of [
+    ...["src/earth/rivers.ts", "rivers/global.geojson", "loadRivers()"],
+    ...["parseRivers()", "projectRivers()", "createRiverLayer()"],
+    ...["setEnabled(", "surfaceRadius", "window.__rivers", "KAN-50"],
+    ...["tests/fixtures/danube.geojson", "SHA-256", "Natural Earth"],
+  ])
+    assert.ok(rivers.includes(topic), topic);
+  assert.doesNotMatch(rivers, /[áéíóöőúüű]/i);
+  assert.ok(read("README.md").includes("(docs/rivers.md)"));
+  assert.ok(read("docs/architecture.md").includes("src/earth/rivers.ts"));
+  assert.ok(read("docs/earth-assets.md").includes("loadRivers(options)"));
+});
+
 test("KAN-40 AC8: the moving water is documented", () => {
   const ocean = read("docs/ocean.md");
   for (const topic of [

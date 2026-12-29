@@ -3,6 +3,7 @@
 // Usage, errors and cleanup are described in docs/earth-assets.md.
 import { NoColorSpace, SRGBColorSpace, Texture, type ColorSpace } from "three";
 import { parseCities, type City } from "./cities.ts";
+import { parseRivers, type River } from "./rivers.ts";
 import { version } from "../../earth-assets.lock.json";
 
 /** Number of height samples in terrain.bin: 513 columns and 257 rows. */
@@ -44,11 +45,13 @@ export interface EarthLoaderSettings {
   appBase?: string;
 }
 
-/** A prepared file: a texture, the height samples of the terrain, or the cities. */
-type Layer = Texture | Uint16Array | City[];
+/** A prepared file: a texture, the height samples of the terrain, the cities or the rivers. */
+type Layer = Texture | Uint16Array | City[] | River[];
 
 /** The path of the optional city list in the package. */
 const CITIES_FILE = "cities/cities.json";
+/** The path of the optional rivers in the package, one file for the whole world. */
+const RIVERS_FILE = "rivers/global.geojson";
 
 /**
  * A file, the colour space of its texture, and whether the browser applies the colour
@@ -189,7 +192,7 @@ async function decodeTexture(
 
 /**
  * Frees the memory of a layer.
- * Input: the layer; the terrain and the cities need no cleanup.
+ * Input: the layer; the terrain, the cities and the rivers need no cleanup.
  * Returns nothing.
  */
 function freeLayer(layer: Layer) {
@@ -265,6 +268,8 @@ async function loadFiles(
         layer = decodeTerrain(await body.arrayBuffer());
       else if (file === CITIES_FILE)
         layer = parseCities(JSON.parse(await body.text()));
+      else if (file === RIVERS_FILE)
+        layer = parseRivers(JSON.parse(await body.text()));
       else layer = await decodeTexture(body, colorSpace, conversion);
     } catch (cause) {
       // After the first failure this has no effect: the first reason is kept.
@@ -354,6 +359,21 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
         options,
       );
       return layers[0] as City[];
+    },
+
+    /**
+     * Loads the optional rivers of the whole world. Call it only when the layer is switched
+     * on; call it again to retry.
+     * Input: the progress callback and the cancel signal.
+     * Returns the checked rivers. A wrong file is refused like a missing one.
+     */
+    async loadRivers(options: EarthLoadOptions = {}) {
+      const { layers } = await loadFiles(
+        folder,
+        [[RIVERS_FILE, NoColorSpace]],
+        options,
+      );
+      return layers[0] as River[];
     },
 
     /** Allows loadWater() and loadNoise(). Call it after the first playable frame is drawn. */
