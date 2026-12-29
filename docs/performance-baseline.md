@@ -145,8 +145,8 @@ download. On a slow network the size of the level decides.
 
 After a failed attempt and a retry in 2K, the graphics card held 14 textures and 251
 geometries, exactly as after a straight start. All four combinations and the phone gave the same numbers, so a
-failed attempt leaves nothing behind. A change of the quality reloads the page;
-`e2e/flight-report.e2e.ts` checks that 1K, 4K and then 1K again hold the same numbers.
+failed attempt leaves nothing behind. `e2e/flight-report.e2e.ts` checks that changing
+from 1K to 4K and back during the flight holds the same numbers.
 
 ## Probe
 

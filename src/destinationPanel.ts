@@ -15,13 +15,14 @@ function element<T extends HTMLElement>(selector: string): T {
  * first frame, so the download does not delay the start. The flight goes on under the panel.
  * Input: the destination to change; the download of the cities, which may reject; and
  * whether the search gets the focus. On a phone it would open the keyboard of the screen.
- * The listeners stay for the lifetime of the page.
+ * Returns the function that closes the panel without moving the focus. The listeners stay
+ * for the lifetime of the page.
  */
 export function createDestinationPanel(
   destination: Destination,
   load: () => Promise<City[]>,
   focusSearch: boolean,
-): void {
+): () => void {
   const openButton = element<HTMLButtonElement>("#destination-open");
   const panel = element("#destination");
   const search = element<HTMLInputElement>("#destination-search");
@@ -34,10 +35,15 @@ export function createDestinationPanel(
   let labels = new Map<string, string>();
   let loading = false;
 
-  /** Opens or closes the panel. Closing gives the focus back to the button. */
-  const show = (open: boolean) => {
+  /** Hides the panel or makes it visible. */
+  const setOpen = (open: boolean) => {
     panel.hidden = !open;
     openButton.setAttribute("aria-expanded", String(open));
+  };
+
+  /** Opens or closes the panel. Closing gives the focus back to the button. */
+  const show = (open: boolean) => {
+    setOpen(open);
     if (!open) openButton.focus();
     else if (focusSearch) search.focus();
   };
@@ -122,4 +128,5 @@ export function createDestinationPanel(
   destination.onChange(markSelected);
   openButton.hidden = false;
   void loadCities();
+  return () => setOpen(false);
 }

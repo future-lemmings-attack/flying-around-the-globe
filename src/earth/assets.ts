@@ -63,6 +63,14 @@ type LayerFile = [
   conversion?: ColorSpaceConversion,
 ];
 
+/** Returns the files of the four maps of a level, in the order land, ocean, surface, lakes. */
+const mapFiles = (resolution: EarthResolution): LayerFile[] => [
+  [`${resolution}/land.webp`, SRGBColorSpace],
+  [`${resolution}/ocean.webp`, SRGBColorSpace],
+  [`${resolution}/surface.png`, NoColorSpace],
+  [`${resolution}/lakes.png`, NoColorSpace],
+];
+
 /** Tells which file could not be loaded, and the HTTP status if there was one. */
 export class EarthAssetError extends Error {
   readonly file: string;
@@ -315,13 +323,7 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
     async load(resolution: EarthResolution, options: EarthLoadOptions = {}) {
       const { layers, dispose } = await loadFiles(
         folder,
-        [
-          [`${resolution}/land.webp`, SRGBColorSpace],
-          [`${resolution}/ocean.webp`, SRGBColorSpace],
-          [`${resolution}/surface.png`, NoColorSpace],
-          [`${resolution}/lakes.png`, NoColorSpace],
-          ["terrain.bin", NoColorSpace],
-        ],
+        [...mapFiles(resolution), ["terrain.bin", NoColorSpace]],
         options,
       );
       const [land, ocean, surface, lakes, terrain] = layers as [
@@ -329,6 +331,25 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
         Uint16Array,
       ];
       return { land, ocean, surface, lakes, terrain, dispose };
+    },
+
+    /**
+     * Loads only the four maps of a level, for a change during the flight. The terrain is
+     * the same on every level.
+     * Input: the detail level, the progress callback and the cancel signal.
+     * Returns the four textures and dispose(), which frees them.
+     */
+    async loadMaps(
+      resolution: EarthResolution,
+      options: EarthLoadOptions = {},
+    ) {
+      const { layers, dispose } = await loadFiles(
+        folder,
+        mapFiles(resolution),
+        options,
+      );
+      const [land, ocean, surface, lakes] = layers as Texture[];
+      return { land, ocean, surface, lakes, dispose };
     },
 
     /**

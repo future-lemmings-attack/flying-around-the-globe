@@ -1,0 +1,116 @@
+// The panel that changes the detail level during the flight. The screen before the flight is
+// in qualityScreen.ts. See docs/graphics-quality.md.
+import { EarthAssetError, type EarthResolution } from "./earth/assets.ts";
+import { formatSize, mapBytes, supportedResolutions } from "./earth/quality.ts";
+import type { createQualitySwitch } from "./earth/qualitySwitch.ts";
+import { readQualityMode, saveQualityMode } from "./qualityStorage.ts";
+
+/** Returns an element of index.html; throws if it is missing. */
+function element<T extends HTMLElement>(selector: string): T {
+  const found = document.querySelector<T>(selector);
+  if (!found) throw new Error(`Missing element: ${selector}`);
+  return found;
+}
+
+/**
+ * Connects the panel with the "Change quality" button. The flight goes on under the panel,
+ * and the keys of the plane work too, because nothing can be typed here.
+ * Input: the switch of the maps; MAX_TEXTURE_SIZE in pixels; and the function that reloads
+ * the page with the quality screen.
+ * Returns the function that closes the panel without moving the focus. The listeners stay
+ * for the lifetime of the page.
+ */
+export function createQualityPanel(
+  quality: ReturnType<typeof createQualitySwitch>,
+  maxTextureSize: number,
+  restart: () => void,
+): () => void {
+  const openButton = element<HTMLButtonElement>("#change-quality");
+  const panel = element("#quality-panel");
+  const status = element("#quality-panel-status");
+  const buttons = [
+    ...panel.querySelectorAll<HTMLButtonElement>("[data-level]"),
+  ];
+  const levelOf = (button: HTMLButtonElement) =>
+    button.dataset.level as EarthResolution;
+
+  /** Opens or closes the panel. */
+  const show = (open: boolean) => {
+    panel.hidden = !open;
+    openButton.setAttribute("aria-expanded", String(open));
+  };
+  /** Closes the panel; the focus may not stay in it. */
+  const close = () => {
+    const focused = panel.contains(document.activeElement);
+    show(false);
+    if (focused) openButton.focus();
+  };
+  /** Marks the visible level. */
+  const markCurrent = () => {
+    for (const button of buttons)
+      button.setAttribute(
+        "aria-current",
+        String(levelOf(button) === quality.resolution),
+      );
+  };
+
+  /**
+   * Changes the level and tells about it. Never rejects.
+   * Input: the chosen level.
+   */
+  const change = async (level: EarthResolution) => {
+    const name = level.toUpperCase();
+    const showFiles = (completed: number) => {
+      status.textContent = `Loading ${name}… ${completed} of 4 files ready`;
+    };
+    // The visible level only stops a running change.
+    if (level === quality.resolution) status.textContent = "";
+    else showFiles(0);
+    try {
+      const result = await quality.change(level, ({ completed }) =>
+        showFiles(completed),
+      );
+      // A stopped change must not touch the text of the next one.
+      if (result === "cancelled") return;
+      status.textContent = "";
+      // Only a player who asked for it gets the same level at the next start.
+      if (readQualityMode()) saveQualityMode(level);
+      markCurrent();
+      close();
+    } catch (cause) {
+      console.error("The quality could not be changed.", cause);
+      const wait =
+        cause instanceof EarthAssetError && cause.retryAfter
+          ? ` Try again in ${cause.retryAfter} seconds.`
+          : "";
+      status.textContent = `${name} could not be loaded. The flight goes on in ${quality.resolution.toUpperCase()}.${wait}`;
+      // The player may have closed the panel during the download.
+      show(true);
+    }
+  };
+
+  const supported = supportedResolutions(maxTextureSize);
+  for (const button of buttons) {
+    const level = levelOf(button);
+    button.disabled = !supported.includes(level);
+    const detail = document.createElement("small");
+    detail.textContent = button.disabled
+      ? "not supported"
+      : formatSize(mapBytes(level));
+    button.append(" ", detail);
+    button.addEventListener("click", () => void change(level));
+  }
+  markCurrent();
+  element("#quality-restart").addEventListener("click", restart);
+  openButton.setAttribute("aria-controls", panel.id);
+  openButton.setAttribute("aria-expanded", "false");
+  openButton.addEventListener("click", () => show(Boolean(panel.hidden)));
+  for (const target of [openButton, panel])
+    target.addEventListener("keydown", ({ key }) => {
+      if (key === "Escape" && !panel.hidden) {
+        close();
+        openButton.focus();
+      }
+    });
+  return close;
+}

@@ -69,6 +69,37 @@ export interface EarthMaps {
 }
 
 /**
+ * Sets up the maps of a level for the globe.
+ * Input: the maps, which must not have been drawn yet, and the anisotropy, at most what the
+ * renderer supports.
+ */
+export function prepareMaps(
+  { land, ocean, surface, lakes }: EarthMaps,
+  anisotropy: number,
+): void {
+  for (const map of [land, ocean, surface, lakes]) {
+    // The two edges of the maps meet at the date line; without this a seam is visible.
+    map.wrapS = RepeatWrapping;
+    map.anisotropy = anisotropy;
+  }
+}
+
+/**
+ * Replaces the four maps together. The water keeps its state.
+ * Input: the material of createEarthMaterial() and the maps after prepareMaps(). The old
+ * maps are not freed here.
+ */
+export function setMaps(
+  { uniforms }: ShaderMaterial,
+  { land, ocean, surface, lakes }: EarthMaps,
+): void {
+  uniforms.landMap.value = land;
+  uniforms.oceanMap.value = ocean;
+  uniforms.surfaceMap.value = surface;
+  uniforms.lakesMap.value = lakes;
+}
+
+/**
  * Creates the material. It does not react to the lights of the scene: it shades the slopes
  * itself, from the side opposite to the shadows, in the same way everywhere on the Earth.
  * Input: the maps, whose wrapping and anisotropy are changed, so they must not have been
@@ -77,14 +108,11 @@ export interface EarthMaps {
  * createOcean() of ocean.ts starts them.
  */
 export function createEarthMaterial(
-  { land, ocean, surface, lakes }: EarthMaps,
+  maps: EarthMaps,
   anisotropy: number,
 ): ShaderMaterial {
-  for (const map of [land, ocean, surface, lakes]) {
-    // The two edges of the maps meet at the date line; without this a seam is visible.
-    map.wrapS = RepeatWrapping;
-    map.anisotropy = anisotropy;
-  }
+  prepareMaps(maps, anisotropy);
+  const { land, ocean, surface, lakes } = maps;
   const azimuth = MathUtils.degToRad(SHADOW_CONFIG.azimuthDegrees);
   const zenith = MathUtils.degToRad(SHADOW_CONFIG.zenithDegrees);
   const flatWater = createFlatWater();

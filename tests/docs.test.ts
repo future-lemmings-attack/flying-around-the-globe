@@ -202,6 +202,21 @@ test("KAN-50 AC9: the drawing of the rivers is documented", () => {
   );
 });
 
+test("KAN-51 AC11: the change of the quality during the flight is documented", () => {
+  const quality = read("docs/graphics-quality.md");
+  for (const topic of [
+    ...["src/qualityPanel.ts", "src/earth/qualitySwitch.ts", "loadMaps()"],
+    ...["createQualitySwitch()", "Restart with the quality screen", "disposed"],
+    ...["one step", "stays visible", "e2e/quality-switch.e2e.ts"],
+  ])
+    assert.ok(quality.includes(topic), topic);
+  assert.ok(read("docs/earth-assets.md").includes("loadMaps(resolution"));
+  assert.ok(read("docs/earth-surface.md").includes("setMaps()"));
+  const architecture = read("docs/architecture.md");
+  for (const file of ["src/qualityPanel.ts", "src/earth/qualitySwitch.ts"])
+    assert.ok(architecture.includes(file), file);
+});
+
 test("KAN-40 AC8: the moving water is documented", () => {
   const ocean = read("docs/ocean.md");
   for (const topic of [

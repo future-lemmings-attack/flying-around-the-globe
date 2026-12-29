@@ -198,6 +198,14 @@ test("KAN-34 AC3: only the four exact modes are valid", async () => {
     assert.equal(parseQualityMode(value), undefined, String(value));
 });
 
+test("KAN-51 AC1: the size of a change leaves out the terrain", async () => {
+  const { mapBytes } = await quality();
+  assert.deepEqual(
+    (["1k", "2k", "4k"] as const).map((level) => mapBytes(level)),
+    [398_360, 1_255_582, 4_036_767],
+  );
+});
+
 test("KAN-34 AC9: the documents cover the saved mode", () => {
   const read = (path: string) =>
     readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

@@ -22,36 +22,37 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 
 ## Files
 
-| File                          | Covers                                                                                           |
-| ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| `e2e/smoke.e2e.ts`            | Startup, WebGL, flight keys, no browser errors                                                   |
-| `e2e/aircraft.e2e.ts`         | Plane, maneuvers and smoke                                                                       |
-| `e2e/compass.e2e.ts`          | Compass HUD                                                                                      |
-| `e2e/cloud-shape.e2e.ts`      | A drifting cloud fades out and disappears                                                        |
-| `e2e/scale.e2e.ts`            | Proportions of the scene                                                                         |
-| `e2e/loading.e2e.ts`          | [Quality screen](graphics-quality.md), saved mode, probe and [loading screen](loading-screen.md) |
-| `e2e/device-detection.e2e.ts` | Joystick or keyboard and the control guide on each device, see [Controls](controls.md)           |
-| `e2e/mobile-controls.e2e.ts`  | Virtual joystick and action buttons with several fingers, see [Controls](controls.md)            |
-| `e2e/startGame.ts`            | Shared helper that opens the game and starts the flight                                          |
-| `e2e/earth-assets.e2e.ts`     | Decoding of the Earth maps                                                                       |
-| `e2e/earth.e2e.ts`            | The globe of the maps and the build without them, see [Earth surface](earth-surface.md)          |
-| `e2e/terrain.e2e.ts`          | Shading, shadows on the terrain and its loading, see [Terrain](terrain.md)                       |
-| `e2e/city-names.e2e.ts`       | The names of the cities in the picture, see [Destination](destination.md)                        |
-| `e2e/guide.e2e.ts`            | The arrow to the destination and the arrival, see [Destination](destination.md)                  |
-| `e2e/destination.e2e.ts`      | The choice of the destination city, see [Destination](destination.md)                            |
-| `e2e/ocean.e2e.ts`            | The moving water, the glint and the late loading of the waves, see [Ocean](ocean.md)             |
-| `e2e/foam.e2e.ts`             | The foam at the shores, the glint of the lakes and the late noise, see [Ocean](ocean.md)         |
-| `e2e/startup-report.e2e.ts`   | The startup report and its switch, see [Startup performance](startup-performance.md)             |
-| `e2e/flight-report.e2e.ts`    | The report during the flight and the benchmark page, see [Performance](performance.md)           |
-| `e2e/benchmark/`              | The page of `npm run benchmark`, not a test                                                      |
-| `e2e/startup.perf.ts`         | Only with `npm run test:perf`: the startup of every level and a flight                           |
-| `e2e/startupReport.ts`        | Shared helpers: the end of the probe and the report of the page                                  |
-| `e2e/debugServer.ts`          | Shared helper: a separate Vite server with a value of `VITE_EARTH_DEBUG`                         |
-| `e2e/measuredPackage.ts`      | Shared helper: the real or the sample package for the measurement                                |
-| `e2e/magenta.ts`              | Shared helpers: a magenta picture and its share on the screen                                    |
-| `e2e/water.ts`                | Shared helpers: pictures of the water on an empty page and the state of the flight               |
-| `e2e/fixtures/earth-masks/`   | Two real maps, see [Earth surface](earth-surface.md#the-test-masks)                              |
-| `e2e/fixtures/earth/`         | Small sample package, see [Earth assets](earth-assets.md)                                        |
+| File                          | Covers                                                                                             |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| `e2e/smoke.e2e.ts`            | Startup, WebGL, flight keys, no browser errors                                                     |
+| `e2e/aircraft.e2e.ts`         | Plane, maneuvers and smoke                                                                         |
+| `e2e/compass.e2e.ts`          | Compass HUD                                                                                        |
+| `e2e/cloud-shape.e2e.ts`      | A drifting cloud fades out and disappears                                                          |
+| `e2e/scale.e2e.ts`            | Proportions of the scene                                                                           |
+| `e2e/loading.e2e.ts`          | [Quality screen](graphics-quality.md), saved mode, probe and [loading screen](loading-screen.md)   |
+| `e2e/quality-switch.e2e.ts`   | The change of the detail level [during the flight](graphics-quality.md#changing-during-the-flight) |
+| `e2e/device-detection.e2e.ts` | Joystick or keyboard and the control guide on each device, see [Controls](controls.md)             |
+| `e2e/mobile-controls.e2e.ts`  | Virtual joystick and action buttons with several fingers, see [Controls](controls.md)              |
+| `e2e/startGame.ts`            | Shared helper that opens the game and starts the flight                                            |
+| `e2e/earth-assets.e2e.ts`     | Decoding of the Earth maps                                                                         |
+| `e2e/earth.e2e.ts`            | The globe of the maps and the build without them, see [Earth surface](earth-surface.md)            |
+| `e2e/terrain.e2e.ts`          | Shading, shadows on the terrain and its loading, see [Terrain](terrain.md)                         |
+| `e2e/city-names.e2e.ts`       | The names of the cities in the picture, see [Destination](destination.md)                          |
+| `e2e/guide.e2e.ts`            | The arrow to the destination and the arrival, see [Destination](destination.md)                    |
+| `e2e/destination.e2e.ts`      | The choice of the destination city, see [Destination](destination.md)                              |
+| `e2e/ocean.e2e.ts`            | The moving water, the glint and the late loading of the waves, see [Ocean](ocean.md)               |
+| `e2e/foam.e2e.ts`             | The foam at the shores, the glint of the lakes and the late noise, see [Ocean](ocean.md)           |
+| `e2e/startup-report.e2e.ts`   | The startup report and its switch, see [Startup performance](startup-performance.md)               |
+| `e2e/flight-report.e2e.ts`    | The report during the flight and the benchmark page, see [Performance](performance.md)             |
+| `e2e/benchmark/`              | The page of `npm run benchmark`, not a test                                                        |
+| `e2e/startup.perf.ts`         | Only with `npm run test:perf`: the startup of every level and a flight                             |
+| `e2e/startupReport.ts`        | Shared helpers: the end of the probe and the report of the page                                    |
+| `e2e/debugServer.ts`          | Shared helper: a separate Vite server with a value of `VITE_EARTH_DEBUG`                           |
+| `e2e/measuredPackage.ts`      | Shared helper: the real or the sample package for the measurement                                  |
+| `e2e/magenta.ts`              | Shared helpers: a magenta picture and its share on the screen                                      |
+| `e2e/water.ts`                | Shared helpers: pictures of the water on an empty page and the state of the flight                 |
+| `e2e/fixtures/earth-masks/`   | Two real maps, see [Earth surface](earth-surface.md#the-test-masks)                                |
+| `e2e/fixtures/earth/`         | Small sample package, see [Earth assets](earth-assets.md)                                          |
 
 ## Smoke mode
 
@@ -59,8 +60,8 @@ The server runs with `VITE_EARTH_DEBUG=false` and `VITE_EARTH_BENCHMARK=false`, 
 `--mode smoke`, which changes two things:
 
 - `/earth/` serves the sample package instead of the developer's own copy.
-- `window.__flightSmoke()` returns the current state of the game: the chosen detail level
-  (`resolution`), what the globe is drawn from (`globe`: the level or `earth.png`), the detected control scheme (`controlScheme`), the pressed controls,
+- `window.__flightSmoke()` returns the current state of the game: the detail level of the start
+  (`resolution`), what the globe is drawn from now (`globe`: the level or `earth.png`), the detected control scheme (`controlScheme`), the pressed controls,
   bank, number of rendered frames, simulated seconds (`gameTime`), speed, flip, maneuver, smoke, the [destination](destination.md) (`destination`: its id, place and place on the screen, or `null`), the arrow to it (`guide`: angle and kilometres, or `null`), the visible names of cities (`names`), the number of the visible parts of [rivers](rivers.md) (`rivers`), the lights of the scene (`lights`), and the altitudes of the
   plane and the camera, the height of the ground under the plane (`surfaceHeight`) and of its shadow (`shadowAltitude`), the distance of the plane from the middle of the picture (`planeOffset`), the angle (`cameraTilt`) and the field of view of the camera (`cameraFov`). It is a snapshot; changing it does not affect the game.
 

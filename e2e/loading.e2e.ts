@@ -1049,6 +1049,13 @@ const remember = (page: Page) =>
   page.getByRole("checkbox", { name: "Remember my choice" });
 const changeButton = (page: Page) =>
   page.getByRole("button", { name: "Change quality" });
+/** Opens the quality screen again from the panel of the flight (KAN-51). */
+const restart = async (page: Page) => {
+  await changeButton(page).click();
+  await page
+    .getByRole("button", { name: "Restart with the quality screen" })
+    .click();
+};
 const option = (page: Page, mode: string) =>
   mode === "auto" ? auto(page) : level(page, mode.toUpperCase() as "1K");
 /** Returns everything that the game stored. */
@@ -1232,10 +1239,11 @@ for (const broken of ["access", "getItem", "setItem", "removeItem"])
       await remember(page).setChecked(!checked);
       await remember(page).setChecked(checked);
       await startButton(page).click();
-      expect(await readyLevel(page)).toBe("1k");
+      // The panel with the way back works only after the first frame.
+      expect(await startedLevel(page)).toBe("1k");
       await expect(page.getByRole("alert")).toBeHidden();
       // The way back does not need the storage.
-      await changeButton(page).click();
+      await restart(page);
       await expect(startButton(page)).toBeVisible();
     }
     expect(errors).toEqual([]);
@@ -1246,7 +1254,7 @@ test("KAN-34 AC5: the button in the flight changes the saved mode", async ({
 }) => {
   await openSaved(page, "1k");
   expect(await startedLevel(page)).toBe("1k");
-  await changeButton(page).click();
+  await restart(page);
   await expect(startButton(page)).toBeVisible();
   await expect(changeButton(page)).toBeHidden();
   await expect(level(page, "1K")).toBeChecked();
@@ -1302,7 +1310,8 @@ test("KAN-34 AC6: clearing the checkbox removes the saved mode at once", async (
   page,
 }) => {
   await openSaved(page, "2k");
-  await changeButton(page).click();
+  expect(await startedLevel(page)).toBe("2k");
+  await restart(page);
   await expect(remember(page)).toBeChecked();
   await remember(page).uncheck();
   expect(await stored(page)).toEqual({});
@@ -1335,10 +1344,17 @@ test("KAN-34 AC8: the keyboard is enough to save and to change", async ({
   await page.keyboard.press("Tab");
   await expect(startButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
-  expect(await readyLevel(page)).toBe("1k");
+  expect(await startedLevel(page)).toBe("1k");
   expect(await stored(page)).toEqual({ "earth-quality": "1k" });
-  await page.keyboard.press("Tab");
-  await expect(changeButton(page)).toBeFocused();
+  await expect(page.locator("#destination-open")).toBeVisible();
+  await changeButton(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#quality-panel")).toBeVisible();
+  // The three levels, then the way back to this screen.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Restart with the quality screen" }),
+  ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(startButton(page)).toBeVisible();
 });
@@ -1374,6 +1390,9 @@ for (const [width, height] of [
         expect(apart, selector).toBe(true);
       }
       await changeButton(page).tap();
+      await page
+        .getByRole("button", { name: "Restart with the quality screen" })
+        .tap();
       await expect(startButton(page)).toBeVisible();
       await expect(changeButton(page)).toBeHidden();
     });

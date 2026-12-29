@@ -39,6 +39,7 @@ import { createDestination, PIN_HEAD } from "./earth/destination.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { createOcean } from "./earth/ocean.ts";
 import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
+import { createQualitySwitch } from "./earth/qualitySwitch.ts";
 import { createRiverLayer } from "./earth/rivers.ts";
 import {
   raiseTerrain,
@@ -47,6 +48,7 @@ import {
 } from "./earth/terrain.ts";
 import { createRiverSwitch } from "./riverSwitch.ts";
 import { createLoadingScreen } from "./loadingScreen.ts";
+import { createQualityPanel } from "./qualityPanel.ts";
 import { chooseResolution } from "./qualityScreen.ts";
 import { readQualityMode } from "./qualityStorage.ts";
 import { createAircraftShadow } from "./shadows.ts";
@@ -107,18 +109,13 @@ interface OptionalSignals {
 const CHOOSE_QUALITY = "#choose-quality";
 
 /**
- * Prepares the button that opens the quality screen again. It reloads the page, so
- * nothing of the running game has to be stopped. The request is in the address, because
- * the storage may be blocked and the saved mode must not change yet.
- * Returns the button, still hidden.
+ * Opens the quality screen again. It reloads the page, so nothing of the running game has
+ * to be stopped. The request is in the address, because the storage may be blocked and the
+ * saved mode must not change yet.
  */
-function prepareChangeButton(): HTMLElement {
-  const button = requiredElement("#change-quality");
-  button.addEventListener("click", () => {
-    history.replaceState(null, "", CHOOSE_QUALITY);
-    location.reload();
-  });
-  return button;
+function restartWithChooser() {
+  history.replaceState(null, "", CHOOSE_QUALITY);
+  location.reload();
 }
 
 /**
@@ -174,7 +171,9 @@ async function selectResolution(
     !takeChooseRequest() &&
     saved !== undefined &&
     (saved === "auto" || supportedResolutions(maxTextureSize).includes(saved));
-  const changeButton = prepareChangeButton();
+  const changeButton = requiredElement("#change-quality");
+  // During the flight it opens a panel instead, see start().
+  changeButton.addEventListener("click", restartWithChooser);
   changeButton.hidden = !skipChooser;
   if (skipChooser && saved !== "auto") return saved;
 
@@ -407,16 +406,29 @@ async function start() {
 
   loading.show("surface");
   const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
-  // The maps stay in the memory, because the globe draws them until the end.
+  // The maps stay in the memory while the globe draws them; the quality switch frees them.
   let earth: THREE.Mesh;
   // earth.png has no map of the water, so only the other globe has waves.
   let ocean: ReturnType<typeof createOcean> | undefined;
+  // It has no other levels either.
+  let quality: ReturnType<typeof createQualitySwitch> | undefined;
   if ("picture" in loaded) {
     earth = createPictureEarth(loaded.picture, anisotropy);
     loaded.dispose();
   } else {
     earth = createEarth(loaded, anisotropy);
-    ocean = createOcean(earth.material as THREE.ShaderMaterial);
+    const material = earth.material as THREE.ShaderMaterial;
+    ocean = createOcean(material);
+    quality = createQualitySwitch({
+      ...{ material, maps: loaded, resolution, anisotropy },
+      load: loader.loadMaps,
+      // One map in a frame, so the flight does not stop for the four of them together.
+      upload: async (map) => {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        renderer.initTexture(map);
+      },
+      signal: failure.signal,
+    });
   }
 
   loading.show("terrain");
@@ -494,10 +506,10 @@ async function start() {
     Object.defineProperty(window, "__flightSmoke", {
       configurable: true,
       value: () => ({
-        // The detail level chosen on the quality screen.
+        // The detail level of the start.
         resolution,
-        // What the globe is drawn from: the level of the maps, or "earth.png".
-        globe: "picture" in loaded ? "earth.png" : resolution,
+        // What the globe is drawn from now: the level of the maps, or "earth.png".
+        globe: quality?.resolution ?? "earth.png",
         // "joystick" or "keyboard", detected at startup.
         controlScheme,
         controls: { ...controls },
@@ -634,13 +646,26 @@ async function start() {
     );
     createActionButtons(requiredElement("#action-buttons"), actions);
   }
-  // Only the package has the list of the cities and the rivers.
-  if (!("picture" in loaded)) {
+  // Only the package has other levels, the list of the cities and the rivers.
+  if (quality) {
     createRiverSwitch(rivers);
-    createDestinationPanel(
+    const closeDestination = createDestinationPanel(
       destination,
       () => loader.loadCities({ signal: failure.signal }),
       controlScheme === "keyboard",
+    );
+    const changeButton = requiredElement("#change-quality");
+    changeButton.removeEventListener("click", restartWithChooser);
+    const closeQuality = createQualityPanel(
+      quality,
+      renderer.capabilities.maxTextureSize,
+      restartWithChooser,
+    );
+    // The two panels would cover each other on a small screen.
+    changeButton.addEventListener("click", closeDestination);
+    requiredElement("#destination-open").addEventListener(
+      "click",
+      closeQuality,
     );
   }
   // The benchmark page reads the numbers of the renderer from here.
