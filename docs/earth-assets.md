@@ -104,6 +104,7 @@ The plugin answers every request under `/earth/`. Everything else, including
 | ------------------------------------------------------------------- | --------------------------------- |
 | `GET` for `manifest.json` or a listed file, with the lock's version | 200 and the file                  |
 | `HEAD` for the same                                                 | 200 and the same headers, no body |
+| the same with the current `ETag` in `If-None-Match`                 | 304, no body                      |
 | another version, an unlisted or missing file, a malformed URL       | 404, plain text                   |
 | another method                                                      | 405                               |
 | the package or the lock is missing or invalid                       | 500, plain text                   |
@@ -114,6 +115,9 @@ The plugin answers every request under `/earth/`. Everything else, including
   page; no restart is needed.
 - **Changed package:** once the manifest has been accepted, it is not read again.
   Restart the server after changing the lock or switching to another package.
+- **Unchanged file:** the answer has an `ETag`, the hash of the content. The browser asks
+  before every use (`Cache-Control: no-cache`), and gets 304 without content if its copy is
+  still the same. A replaced file is therefore visible at once.
 - **No hash check:** the server compares only the manifest with the lock. Use
   `npm run check:earth` to find damaged files.
 - **Direct URLs:** Vite's dev server would also serve the package folder as ordinary

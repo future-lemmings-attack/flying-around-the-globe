@@ -1,6 +1,7 @@
 // Vite plugin that serves the local Earth asset package at /earth/<version>/ in
 // the dev server and in the local preview. It never makes a network request.
 // The rules of the package itself are in scripts/earth-package.ts.
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, resolve } from "node:path";
@@ -186,6 +187,20 @@ function createHandler(load: () => Package, prefix: string, logger: Logger) {
     const path = (request.url ?? "").split("?")[0];
     if (!path.startsWith(prefix)) return next();
 
+    /** Sends an unchanged file as 304 without content, a changed one completely. */
+    const sendFile = (type: string, content: Buffer) => {
+      const hash = createHash("sha256").update(content).digest("base64url");
+      const etag = `"${hash}"`;
+      response.setHeader("ETag", etag);
+      const known = (request.headers["if-none-match"] ?? "")
+        .split(",")
+        .map((tag) => tag.trim().replace(/^W\//, ""));
+      if (!known.includes(etag)) return send(200, type, content);
+      response.statusCode = 304;
+      response.setHeader("Cache-Control", "no-cache");
+      response.end();
+    };
+
     /** Sends the answer; Node.js leaves out the body of a HEAD response. */
     const send = (status: number, type: string, body: string | Buffer) => {
       response.statusCode = status;
@@ -207,7 +222,7 @@ function createHandler(load: () => Package, prefix: string, logger: Logger) {
     }
     const file = readListedFile(loaded, path.slice(prefix.length));
     if (!file) return send(404, plainText, "Earth asset not found\n");
-    send(200, file.type, file.content);
+    sendFile(file.type, file.content);
   };
 }
 

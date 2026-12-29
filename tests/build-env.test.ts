@@ -40,6 +40,8 @@ beforeAll(() => {
   delete env.VITE_EARTH_ASSET_SOURCE;
   // A mappában nincs manifest, így a build csomag nélkül fut.
   env.EARTH_LOCAL_DIR = local;
+  // Left on by mistake; no diagnostics may get into the build (KAN-47).
+  env.VITE_EARTH_DEBUG = "true";
   env.PATH = `${join(local, "bin")}${delimiter}${env.PATH}`;
   execFileSync(
     "npm",
@@ -90,3 +92,43 @@ test("AC9: the build needs no package or Python and leaks neither path nor files
       assert.equal(content.includes(text), false, `${file}: ${text}`);
   }
 });
+
+test("KAN-47 AC10: VITE_EARTH_DEBUG=true puts no diagnostics into any build", () => {
+  const development = mkdtempSync(join(tmpdir(), "build-development-"));
+  try {
+    execFileSync(
+      process.execPath,
+      [
+        ...[join(root, "node_modules/vite/bin/vite.js"), "build"],
+        ...["--outDir", development, "--emptyOutDir"],
+      ],
+      {
+        cwd: root,
+        env: {
+          ...process.env,
+          VITE_EARTH_DEBUG: "true",
+          VITE_EARTH_ASSET_SOURCE: "local",
+          NODE_ENV: "development",
+        },
+        stdio: "pipe",
+      },
+    );
+    for (const folder of [output, development]) {
+      const files = readdirSync(folder, {
+        recursive: true,
+        withFileTypes: true,
+      }).filter((entry) => entry.isFile());
+      assert.ok(files.some(({ name }) => name.endsWith(".js")));
+      for (const { parentPath, name } of files) {
+        assert.doesNotMatch(name, /startupRe|diagnostics/);
+        assert.doesNotMatch(
+          readFileSync(join(parentPath, name), "latin1"),
+          /earth:(startup|probe|load|controllable)|startupRecorder|VITE_EARTH_DEBUG|loadToControllable|probeStarted/,
+          name,
+        );
+      }
+    }
+  } finally {
+    rmSync(development, { recursive: true, force: true });
+  }
+}, 60_000);

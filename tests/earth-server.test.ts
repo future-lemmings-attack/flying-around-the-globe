@@ -46,7 +46,7 @@ type Reply = {
   body: Buffer;
 };
 type Server = {
-  get: (path: string, method?: string) => Promise<Reply>;
+  get: (path: string, method?: string, headers?: Env) => Promise<Reply>;
   output: () => string;
 };
 
@@ -120,7 +120,12 @@ function freePort(): Promise<number> {
 }
 
 /** Sends the path unchanged; fetch() would resolve ".." before sending. */
-function send(port: number, path: string, method = "GET"): Promise<Reply> {
+function send(
+  port: number,
+  path: string,
+  method = "GET",
+  headers: Env = {},
+): Promise<Reply> {
   return new Promise((resolve, reject) => {
     const call = request(
       {
@@ -128,7 +133,7 @@ function send(port: number, path: string, method = "GET"): Promise<Reply> {
         port,
         path,
         method,
-        headers: { accept: "text/html,*/*" },
+        headers: { accept: "text/html,*/*", ...headers },
       },
       (response) => {
         const chunks: Buffer[] = [];
@@ -188,7 +193,7 @@ async function withServer(
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     await run({
-      get: (path, method) => send(port, path, method),
+      get: (path, method, headers) => send(port, path, method, headers),
       output: () => output,
     });
     assert.equal(readFileSync(log, "utf8"), "", "external connection");
@@ -754,6 +759,39 @@ test(
 
       const allowed = runVite(project, ["build"], release);
       assert.equal(allowed.status, 0, allowed.stderr);
+    });
+  },
+  timeout,
+);
+
+test(
+  "KAN-47 AC11: an unchanged file is answered with 304, a changed one with 200",
+  async () => {
+    await withProject(async (project) => {
+      const path = `${base}/noise.png`;
+      const file = join(project, defaultPackage, "noise.png");
+      for (const command of commands) {
+        writeFileSync(file, "first");
+        await withServer(project, command, async ({ get }) => {
+          const first = await get(path);
+          assert.equal(first.status, 200);
+          assert.equal(first.headers["cache-control"], "no-cache");
+          const etag = String(first.headers.etag);
+          assert.match(etag, /^"[^"]+"$/);
+          for (const known of [etag, `W/${etag}`, `"other", ${etag}`]) {
+            const same = await get(path, "GET", { "if-none-match": known });
+            assert.equal(same.status, 304, known);
+            assert.equal(same.body.length, 0);
+            assert.equal(same.headers.etag, etag);
+            assert.equal(same.headers["cache-control"], "no-cache");
+          }
+          writeFileSync(file, "second");
+          const changed = await get(path, "GET", { "if-none-match": etag });
+          assert.equal(changed.status, 200);
+          assert.equal(changed.body.toString(), "second");
+          assert.notEqual(changed.headers.etag, etag);
+        });
+      }
     });
   },
   timeout,

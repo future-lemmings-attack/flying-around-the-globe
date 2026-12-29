@@ -3,12 +3,13 @@
 The main workflow and the deployment are described in [Continuous Integration](ci.md).
 This document covers the others in `.github/workflows/`.
 
-| File               | Runs on                              | Purpose                                  |
-| ------------------ | ------------------------------------ | ---------------------------------------- |
-| `pr-title.yml`     | Pull request to `develop`            | The title follows Conventional Commits   |
-| `protect-main.yml` | Pull request to `main`               | Only `develop` can be merged into `main` |
-| `release.yml`      | Push of a tag that starts with `v`   | Publishes a GitHub release               |
-| `codeql.yml`       | Push to `main`; Mondays at 03:17 UTC | Security checks                          |
+| File                      | Runs on                              | Purpose                                  |
+| ------------------------- | ------------------------------------ | ---------------------------------------- |
+| `pr-title.yml`            | Pull request to `develop`            | The title follows Conventional Commits   |
+| `protect-main.yml`        | Pull request to `main`               | Only `develop` can be merged into `main` |
+| `release.yml`             | Push of a tag that starts with `v`   | Publishes a GitHub release               |
+| `codeql.yml`              | Push to `main`; Mondays at 03:17 UTC | Security checks                          |
+| `startup-performance.yml` | Started by hand                      | Measures the startup                     |
 
 A failed check blocks merging only if the ruleset of the target branch in the GitHub
 settings requires it.
@@ -54,3 +55,9 @@ always has the `local` Earth source.
 
 Fix a vulnerable dependency in a pull request to `develop`. [Dependabot](ci.md#dependabot)
 often opens one.
+
+## Startup measurement: `startup-performance.yml`
+
+Start it on the **Actions** tab with **Run workflow**; GitHub offers this only when the file
+is on the default branch. It runs `npm run test:perf` with the sample package. The reports are in
+the log of the last step, see [Startup performance](startup-performance.md).

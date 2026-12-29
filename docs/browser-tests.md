@@ -41,6 +41,11 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 | `e2e/destination.e2e.ts`      | The choice of the destination city, see [Destination](destination.md)                            |
 | `e2e/ocean.e2e.ts`            | The moving water, the glint and the late loading of the waves, see [Ocean](ocean.md)             |
 | `e2e/foam.e2e.ts`             | The foam at the shores, the glint of the lakes and the late noise, see [Ocean](ocean.md)         |
+| `e2e/startup-report.e2e.ts`   | The startup report and its switch, see [Startup performance](startup-performance.md)             |
+| `e2e/startup.perf.ts`         | Only with `npm run test:perf`: the startup of every level                                        |
+| `e2e/startupReport.ts`        | Shared helpers: the end of the probe and the report of the page                                  |
+| `e2e/debugServer.ts`          | Shared helper: a separate Vite server with a value of `VITE_EARTH_DEBUG`                         |
+| `e2e/measuredPackage.ts`      | Shared helper: the real or the sample package for the measurement                                |
 | `e2e/magenta.ts`              | Shared helpers: a magenta picture and its share on the screen                                    |
 | `e2e/water.ts`                | Shared helpers: pictures of the water on an empty page and the state of the flight               |
 | `e2e/fixtures/earth-masks/`   | Two real maps, see [Earth surface](earth-surface.md#the-test-masks)                              |
@@ -48,7 +53,8 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 
 ## Smoke mode
 
-The server runs with `--mode smoke`, which changes two things:
+The server runs with `VITE_EARTH_DEBUG=false`, whatever your `.env` files contain, and with
+`--mode smoke`, which changes two things:
 
 - `/earth/` serves the sample package instead of the developer's own copy.
 - `window.__flightSmoke()` returns the current state of the game: the chosen detail level
