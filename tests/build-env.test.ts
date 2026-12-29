@@ -102,6 +102,8 @@ test("KAN-47 AC10, KAN-48 AC11: the switches put no diagnostics into any build",
       [
         ...[join(root, "node_modules/vite/bin/vite.js"), "build"],
         ...["--outDir", development, "--emptyOutDir"],
+        // Other test files build the same project in parallel (Vite 8.4.6 lock).
+        "--bypass-lock",
       ],
       {
         cwd: root,
