@@ -50,6 +50,18 @@ export const EARTH_SIZES: {
   bytes: { "1k": 662_042, "2k": 1_519_264, "4k": 4_300_449 },
 };
 
+/** Size of terrain.bin in bytes, which every level shares. */
+const TERRAIN_BYTES = 263_682;
+
+/**
+ * Tells how much a change of the level downloads during the flight.
+ * Input: the new level.
+ * Returns the size of its four maps in bytes.
+ */
+export function mapBytes(level: EarthResolution): number {
+  return EARTH_SIZES.bytes[level] - TERRAIN_BYTES;
+}
+
 /** What the player can select: the recommended level or a fixed one. */
 export type QualityMode = "auto" | EarthResolution;
 

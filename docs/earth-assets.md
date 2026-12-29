@@ -189,6 +189,10 @@ afterwards, so a retry is simply another `load()` call on the same loader. Reque
 
 `onProgress` is called once per file, after it is decoded, in the order of completion.
 
+`loadMaps(resolution, options)` loads only the four maps, with the same rules and four events of
+`onProgress`. The game uses it to change the level
+[during the flight](graphics-quality.md#changing-during-the-flight).
+
 `loadPicture(options)` loads `earth.png` from the application folder with the same rules.
 It returns `picture`, a texture whose first row is the south, and `dispose()`. It applies
 the colour profile of the file, unlike the maps. Only the builds without the package use it.
