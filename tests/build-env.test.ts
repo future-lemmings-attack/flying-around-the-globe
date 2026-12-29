@@ -42,6 +42,7 @@ beforeAll(() => {
   env.EARTH_LOCAL_DIR = local;
   // Left on by mistake; no diagnostics may get into the build (KAN-47).
   env.VITE_EARTH_DEBUG = "true";
+  env.VITE_EARTH_BENCHMARK = "true";
   env.PATH = `${join(local, "bin")}${delimiter}${env.PATH}`;
   execFileSync(
     "npm",
@@ -93,7 +94,7 @@ test("AC9: the build needs no package or Python and leaks neither path nor files
   }
 });
 
-test("KAN-47 AC10: VITE_EARTH_DEBUG=true puts no diagnostics into any build", () => {
+test("KAN-47 AC10, KAN-48 AC11: the switches put no diagnostics into any build", () => {
   const development = mkdtempSync(join(tmpdir(), "build-development-"));
   try {
     execFileSync(
@@ -107,6 +108,7 @@ test("KAN-47 AC10: VITE_EARTH_DEBUG=true puts no diagnostics into any build", ()
         env: {
           ...process.env,
           VITE_EARTH_DEBUG: "true",
+          VITE_EARTH_BENCHMARK: "true",
           VITE_EARTH_ASSET_SOURCE: "local",
           NODE_ENV: "development",
         },
@@ -120,10 +122,10 @@ test("KAN-47 AC10: VITE_EARTH_DEBUG=true puts no diagnostics into any build", ()
       }).filter((entry) => entry.isFile());
       assert.ok(files.some(({ name }) => name.endsWith(".js")));
       for (const { parentPath, name } of files) {
-        assert.doesNotMatch(name, /startupRe|diagnostics/);
+        assert.doesNotMatch(name, /startupRe|flightRe|diagnostics|benchmark/);
         assert.doesNotMatch(
           readFileSync(join(parentPath, name), "latin1"),
-          /earth:(startup|probe|load|controllable)|startupRecorder|VITE_EARTH_DEBUG|loadToControllable|probeStarted/,
+          /earth:(startup|flight|benchmark|probe|load|controllable)|startupRecorder|VITE_EARTH_(DEBUG|BENCHMARK)|__earthRenderer|usedJSHeapSize|loadToControllable|probeStarted/,
           name,
         );
       }

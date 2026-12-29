@@ -8,7 +8,8 @@ Earth took. There are two ways:
 | `VITE_EARTH_DEBUG=true npm run dev` | One report in this terminal after every successful start in your browser |
 | `npm run test:perf`                 | Six reports: 1K, 2K and 4K, each with an empty and with a warm cache     |
 
-The game itself shows nothing of it, and nothing leaves the computer.
+The game itself shows nothing of it, and nothing leaves the computer. The same switch also
+turns on the report during the flight, see [Performance](performance.md).
 
 ## The switch
 
@@ -90,7 +91,7 @@ normal browser tests do not run it.
 | `src/diagnostics/startupReport.ts`   | Fields, `summarizeRequests()` and `formatReport()`, without DOM    |
 | `src/diagnostics/startupRecorder.ts` | `createStartupRecorder()`: Performance marks, device, sending      |
 | `src/main.ts`                        | `recorder`: loads the module and marks the borders of the sections |
-| `scripts/diagnostics-server.ts`      | `startupReports()`: Vite plugin that prints the reports            |
+| `scripts/diagnostics-server.ts`      | `diagnosticReports()`: Vite plugin that prints the reports         |
 | `e2e/startup.perf.ts`                | The measurement of every level                                     |
 | `e2e/startup-report.e2e.ts`          | Tests of the report and of the switch                              |
 

@@ -78,6 +78,13 @@ const recorder =
     ? (await import("./diagnostics/startupRecorder.ts")).createStartupRecorder()
     : undefined;
 
+/**
+ * Whether the benchmark page runs the game, only with "npm run benchmark". Like the
+ * recorder, it does not exist in any build. See docs/performance.md.
+ */
+const benchmarking =
+  import.meta.hot && import.meta.env.VITE_EARTH_BENCHMARK === "true";
+
 /** Aborted by showError(): the start cannot go on, and its downloads have to stop. */
 const failure = new AbortController();
 
@@ -421,9 +428,11 @@ async function start() {
   scene.add(earth);
 
   loading.show("takeoff");
+  // The benchmark starts at the Mozambique Channel, where land, shore and ocean are visible.
+  const [latitude, longitude] = benchmarking ? [-22, 44] : [-30, 26];
   const position = latLonToVector(
-    THREE.MathUtils.degToRad(-30),
-    THREE.MathUtils.degToRad(26),
+    THREE.MathUtils.degToRad(latitude),
+    THREE.MathUtils.degToRad(longitude),
   );
   const heading = new THREE.Vector3(0, 1, 0);
   const flight = createFlight(position, heading);
@@ -626,6 +635,8 @@ async function start() {
         surfaceRadius,
       ),
     });
+  // The benchmark page reads the numbers of the renderer from here.
+  if (benchmarking) Object.assign(window, { __earthRenderer: renderer });
   renderer.setAnimationLoop(drawFrame);
   recorder?.controllable(resolution, renderer);
   // The plane can already be controlled, so these delay nothing.

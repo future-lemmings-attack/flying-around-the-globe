@@ -1,0 +1,335 @@
+// The benchmark page of "npm run benchmark". It opens the real game in a frame again and
+// again, and measures it from outside, so the measurement is the same with and without the
+// diagnostics. The results appear in the terminal. Details: docs/performance.md.
+import { Vector2, WebGLRenderer } from "three";
+import { version } from "../../earth-assets.lock.json";
+import { percentile95 } from "../../src/diagnostics/flightReport.ts";
+import { summarizeRequests } from "../../src/diagnostics/startupReport.ts";
+import type { EarthResolution } from "../../src/earth/assets.ts";
+import { measureFrameTimes } from "../../src/earth/graphicsProbe.ts";
+import { recommendResolution } from "../../src/earth/quality.ts";
+import { countResources } from "./resources.ts";
+import {
+  BENCHMARK_EVENT,
+  median,
+  type BenchmarkResult,
+  type Resources,
+} from "./results.ts";
+
+const LEVELS: EarthResolution[] = ["1k", "2k", "4k"];
+/** The five files of a start. */
+const STARTUP_FILES = 5;
+/** Longest waiting time for a state of the game, in milliseconds. */
+const PATIENCE = 60_000;
+/** The key of qualityStorage.ts. */
+const QUALITY_KEY = "earth-quality";
+
+const parameters = new URLSearchParams(location.search);
+/** Reads a number from the address. Input: its name and the usual value. */
+const setting = (name: string, usual: number) =>
+  Number(parameters.get(name) ?? usual);
+const repeats = setting("repeats", 3);
+const warmupMs = setting("warmup", 3) * 1000;
+const flightMs = setting("seconds", 10) * 1000;
+const probeCount = setting("probes", 5);
+
+const progress = document.querySelector("#progress") as HTMLElement;
+/** A frame like a phone held upright, or the whole window. */
+const size =
+  parameters.get("view") === "phone"
+    ? { width: 390, height: 844 }
+    : { width: innerWidth, height: innerHeight };
+
+let interrupted = document.hidden;
+document.addEventListener("visibilitychange", () => (interrupted = true));
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Waits until the function returns a value. Input: what it waits for, for the error. */
+async function until<Value>(name: string, read: () => Value | undefined) {
+  const deadline = performance.now() + PATIENCE;
+  for (;;) {
+    const value = read();
+    if (value !== undefined && value !== false) return value;
+    if (performance.now() > deadline) throw new Error(`no ${name}`);
+    await sleep(5);
+  }
+}
+
+type GameWindow = Window &
+  typeof globalThis & { __earthRenderer?: WebGLRenderer };
+
+/** The Earth requests of the game in the frame, with their paths in the package. */
+const earthRequests = (game: GameWindow) =>
+  (
+    game.performance.getEntriesByType("resource") as PerformanceResourceTiming[]
+  ).filter(({ name }) => name.includes(`/earth/${version}/`));
+
+let frame: HTMLIFrameElement | undefined;
+
+/** Closes the game, so that its graphics memory is free for the next one. */
+function closeGame() {
+  frame?.remove();
+  frame = undefined;
+}
+
+/**
+ * Opens the game with a saved level, so it starts without a question.
+ * Input: the level and the parameters for scripts/benchmark-server.ts.
+ * Returns the window of the game, and the promise of the time when its HUD appears.
+ */
+async function openGame(
+  level: EarthResolution,
+  options: Record<string, string>,
+) {
+  closeGame();
+  localStorage.setItem(QUALITY_KEY, level);
+  frame = document.createElement("iframe");
+  frame.width = String(size.width);
+  frame.height = String(size.height);
+  // No click or key of the user may reach the game, because it would change the route.
+  frame.inert = true;
+  frame.src = `/?${new URLSearchParams(options)}`;
+  document.body.prepend(frame);
+  await new Promise((resolve) => frame!.addEventListener("load", resolve));
+  const game = frame.contentWindow as GameWindow;
+  const hud = await until("game", () =>
+    game.document.querySelector<HTMLElement>("#hud"),
+  );
+  const controllable = new Promise<number>((resolve, reject) => {
+    const check = () => {
+      if (!hud!.hidden) resolve(game.performance.now());
+    };
+    // The callback runs right after the task that shows the HUD.
+    new MutationObserver(check).observe(hud!, { attributeFilter: ["hidden"] });
+    check();
+    // The error says where the game stopped.
+    setTimeout(() => {
+      const text = game.document.body?.innerText.replace(/\s+/g, " ").trim();
+      reject(new Error(`${level} did not start, the game shows: ${text}`));
+    }, PATIENCE);
+  });
+  return { game, controllable };
+}
+
+/** Measures one start. Input: the level and the wanted state of the cache. */
+async function measureStart(level: EarthResolution, cache: "cold" | "warm") {
+  const { game, controllable } = await openGame(level, { cache });
+  const end = await controllable;
+  const requests = earthRequests(game);
+  const start = Math.min(...requests.map(({ startTime }) => startTime));
+  return {
+    level,
+    cache: summarizeRequests(requests, version, level, start).cache,
+    loadMs: end - start,
+  };
+}
+
+/** Collects the frame times of the game. Input: its window and the length in ms. */
+const collectFrames = (game: GameWindow, length: number) =>
+  new Promise<number[]>((resolve) => {
+    const times: number[] = [];
+    let first: number | undefined;
+    let previous = 0;
+    const next = (time: number) => {
+      if (first === undefined) first = time;
+      else times.push(time - previous);
+      previous = time;
+      if (time - first >= length) resolve(times);
+      else game.requestAnimationFrame(next);
+    };
+    game.requestAnimationFrame(next);
+  });
+
+/** Reads the numbers of the renderer. Input: the window of the game. */
+function readRenderer(game: GameWindow) {
+  const { render, memory } = game.__earthRenderer!.info;
+  return {
+    drawCalls: render.calls,
+    triangles: render.triangles,
+    textures: memory.textures,
+    geometries: memory.geometries,
+  };
+}
+
+/** Waits until the late requests for the water have ended, well or badly. */
+const waterSettled = (game: GameWindow) =>
+  until(
+    "water",
+    () =>
+      earthRequests(game).filter(
+        ({ name, responseEnd }) =>
+          /(wave-a|wave-b|noise)\.png$/.test(name) && responseEnd > 0,
+      ).length >= 3,
+  );
+
+/** Measures the flight after the warm-up. Every flight has the same route. */
+async function measureFlight(level: EarthResolution, water: boolean) {
+  const { game, controllable } = await openGame(level, {
+    water: water ? "on" : "off",
+  });
+  await controllable;
+  await Promise.all([sleep(warmupMs), waterSettled(game)]);
+  const times = await collectFrames(game, flightMs);
+  const total = times.reduce((sum, time) => sum + time, 0);
+  const { memory } = game.performance as unknown as {
+    memory?: { usedJSHeapSize: number };
+  };
+  return {
+    ...{ level, water },
+    fps: (times.length * 1000) / total,
+    averageMs: total / times.length,
+    p95Ms: percentile95(times),
+    heapBytes: memory?.usedJSHeapSize ?? null,
+    ...readRenderer(game),
+  };
+}
+
+/**
+ * Compares a straight start with a start whose first attempt fails, and lists the requests
+ * of the second one, with the city list.
+ */
+async function measureRetry(level: EarthResolution) {
+  /** Counts the resources when the water has started too. */
+  const settle = async (game: GameWindow): Promise<Resources> => {
+    await Promise.all([sleep(warmupMs), waterSettled(game)]);
+    return countResources(game.__earthRenderer!);
+  };
+  const first = await openGame(level, {});
+  await first.controllable;
+  const straight = await settle(first.game);
+
+  const { game, controllable } = await openGame(level, {
+    fail: String(performance.now()),
+  });
+  const button = game.document.querySelector<HTMLElement>("#loading-retry");
+  await until("retry button", () => (button!.hidden ? undefined : true));
+  button!.click();
+  await controllable;
+  const retried = await settle(game);
+  game.document.querySelector<HTMLElement>("#destination-open")!.click();
+  const expected = 2 * STARTUP_FILES + 4;
+  await until("city list", () => earthRequests(game).length >= expected);
+  const requests = earthRequests(game).sort(
+    (a, b) => a.startTime - b.startTime,
+  );
+  return {
+    retry: { level, straight, retried },
+    requests: requests.map(({ name, startTime }) => ({
+      file: name.split(`/earth/${version}/`)[1],
+      atMs: startTime - requests[0].startTime,
+    })),
+  };
+}
+
+/** Repeats the probe of the game with a renderer like that of the game. */
+async function measureProbes() {
+  closeGame();
+  const renderer = new WebGLRenderer({
+    antialias: true,
+    powerPreference: "low-power",
+    stencil: true,
+  });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(size.width, size.height);
+  document.body.prepend(renderer.domElement);
+  const { deviceMemory, connection } = navigator as {
+    deviceMemory?: number;
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+  const { x, y } = renderer.getSize(new Vector2());
+  const probes: BenchmarkResult["probes"] = [];
+  for (let i = 0; i < probeCount; i++) {
+    const start = performance.now();
+    const samples = await measureFrameTimes(
+      renderer,
+      new AbortController().signal,
+    );
+    probes.push({
+      samples: samples.length,
+      medianMs: samples.length ? median(samples) : 0,
+      p95Ms: samples.length ? percentile95(samples) : 0,
+      durationMs: performance.now() - start,
+      level:
+        recommendResolution(samples, {
+          maxTextureSize: renderer.capabilities.maxTextureSize,
+          shorterSide: Math.min(x, y),
+          cores: navigator.hardwareConcurrency,
+          memory: deviceMemory,
+          saveData: connection?.saveData,
+          effectiveType: connection?.effectiveType,
+        }) ?? "none",
+    });
+  }
+  const gl = renderer.getContext();
+  const details = gl.getExtension("WEBGL_debug_renderer_info");
+  const graphics = String(
+    gl.getParameter(details?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
+  );
+  const pixelRatio = renderer.getPixelRatio();
+  renderer.domElement.remove();
+  renderer.dispose();
+  return {
+    probes,
+    view: { ...size, pixelRatio },
+    device: {
+      browser: navigator.userAgent,
+      graphics,
+      cores: navigator.hardwareConcurrency,
+      memory: deviceMemory,
+    },
+  };
+}
+
+/** Runs the chosen suite. Returns everything that was measured. */
+async function run(): Promise<BenchmarkResult> {
+  const overhead = parameters.get("suite") === "overhead";
+  const levels = overhead ? (["2k"] as const) : LEVELS;
+  const starts: BenchmarkResult["starts"] = [];
+  const flights: BenchmarkResult["flights"] = [];
+
+  for (const level of levels)
+    for (const cache of overhead
+      ? (["cold"] as const)
+      : (["cold", "warm"] as const))
+      for (let i = 0; i < repeats; i++) {
+        progress.textContent = `Start ${level}, ${cache}, ${i + 1} of ${repeats}`;
+        starts.push(await measureStart(level, cache));
+      }
+  for (const level of levels)
+    for (const water of overhead
+      ? Array.from({ length: repeats }, () => true)
+      : [true, false]) {
+      progress.textContent = `Flight ${level}, water ${water ? "on" : "off"}`;
+      flights.push(await measureFlight(level, water));
+    }
+  progress.textContent = "Retry";
+  const retry = overhead ? { requests: [] } : await measureRetry("2k");
+  progress.textContent = "Probe";
+  return {
+    ...(await measureProbes()),
+    ...retry,
+    diagnostics: import.meta.env.VITE_EARTH_DEBUG === "true",
+    ...{ interrupted, starts, flights },
+  };
+}
+
+if (import.meta.env.VITE_EARTH_BENCHMARK !== "true")
+  progress.textContent = "Start the server with: npm run benchmark";
+else {
+  const saved = localStorage.getItem(QUALITY_KEY);
+  let result: BenchmarkResult | { error: string };
+  try {
+    result = await run();
+  } catch (cause) {
+    // A page in the background gets no frames, so the game cannot start there.
+    const hint = interrupted ? " (the page was in the background)" : "";
+    result = { error: `${cause}${hint}` };
+  }
+  closeGame();
+  // The developer's own choice is as before.
+  if (saved === null) localStorage.removeItem(QUALITY_KEY);
+  else localStorage.setItem(QUALITY_KEY, saved);
+  import.meta.hot?.send(BENCHMARK_EVENT, result);
+  progress.textContent = "Finished. The results are in the terminal.";
+}

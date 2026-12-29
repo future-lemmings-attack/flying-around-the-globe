@@ -7,6 +7,7 @@ Run `npm run test:coverage` with Node.js 24 to measure the modules listed under 
 - `src/controls/deviceDetection.ts`
 - `src/controls/virtualJoystick.ts`
 - `src/controls/actionButtons.ts`
+- `src/diagnostics/flightReport.ts`
 - `src/diagnostics/startupReport.ts`
 - `src/earth/assets.ts`
 - `src/earth/cities.ts`
