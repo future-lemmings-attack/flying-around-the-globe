@@ -13,6 +13,7 @@ export default defineConfig({
         "src/controls/actionButtons.ts",
         "src/earth/assets.ts",
         "src/earth/cities.ts",
+        "src/earth/cityNames.ts",
         "src/earth/destination.ts",
         "src/earth/ocean.ts",
         "src/earth/quality.ts",

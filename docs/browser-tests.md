@@ -36,6 +36,7 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 | `e2e/earth-assets.e2e.ts`     | Decoding of the Earth maps                                                                       |
 | `e2e/earth.e2e.ts`            | The globe of the maps and the build without them, see [Earth surface](earth-surface.md)          |
 | `e2e/terrain.e2e.ts`          | Shading, shadows on the terrain and its loading, see [Terrain](terrain.md)                       |
+| `e2e/city-names.e2e.ts`       | The names of the cities in the picture, see [Destination](destination.md)                        |
 | `e2e/guide.e2e.ts`            | The arrow to the destination and the arrival, see [Destination](destination.md)                  |
 | `e2e/destination.e2e.ts`      | The choice of the destination city, see [Destination](destination.md)                            |
 | `e2e/ocean.e2e.ts`            | The moving water, the glint and the late loading of the waves, see [Ocean](ocean.md)             |
@@ -52,7 +53,7 @@ The server runs with `--mode smoke`, which changes two things:
 - `/earth/` serves the sample package instead of the developer's own copy.
 - `window.__flightSmoke()` returns the current state of the game: the chosen detail level
   (`resolution`), what the globe is drawn from (`globe`: the level or `earth.png`), the detected control scheme (`controlScheme`), the pressed controls,
-  bank, number of rendered frames, simulated seconds (`gameTime`), speed, flip, maneuver, smoke, the [destination](destination.md) (`destination`: its id and place, or `null`), the arrow to it (`guide`: angle and kilometres, or `null`), and the altitudes of the
+  bank, number of rendered frames, simulated seconds (`gameTime`), speed, flip, maneuver, smoke, the [destination](destination.md) (`destination`: its id, place and place on the screen, or `null`), the arrow to it (`guide`: angle and kilometres, or `null`), the visible names of cities (`names`), the lights of the scene (`lights`), and the altitudes of the
   plane and the camera, the height of the ground under the plane (`surfaceHeight`) and of its shadow (`shadowAltitude`), the distance of the plane from the middle of the picture (`planeOffset`), the angle (`cameraTilt`) and the field of view of the camera (`cameraFov`). It is a snapshot; changing it does not affect the game.
 
 ## Slow rendering

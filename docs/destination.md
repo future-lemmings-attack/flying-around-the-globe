@@ -12,11 +12,15 @@ steer the plane and is not saved. It ends when the plane arrives or when the pla
 | `src/earth/destination.ts` | `createDestination()`: the selected city and its pin; `routeTo()`: the way there |
 | `src/destinationPanel.ts`  | `createDestinationPanel()`: the button, the search and the results               |
 | `src/destinationGuide.ts`  | `createDestinationGuide()`: the arrow, the distance and the arrival              |
+| `src/earth/cityNames.ts`   | `placeOnScreen()`, `layoutNames()`: which names are visible and where            |
+| `src/cityNameLayer.ts`     | `createCityNameLayer()`: the names over the picture and their switch             |
 | `src/earth/assets.ts`      | `loadCities()` downloads the list                                                |
 | `index.html`               | `#destination-open`, `#destination`, `#guide` and `#arrival`, inside `#hud`      |
 | `tests/cities.test.ts`     | The list, the search and the place of the pin                                    |
 | `tests/guide.test.ts`      | The direction, the distance and the arrival                                      |
 | `e2e/guide.e2e.ts`         | The arrow, the arrival and the layout in the game                                |
+| `tests/city-names.test.ts` | The horizon, the overlap and the order of the names                              |
+| `e2e/city-names.e2e.ts`    | The names, the switch and the lights in the game                                 |
 | `e2e/destination.e2e.ts`   | The download, the panel, the pin and the layout on phones                        |
 
 ## The list
@@ -42,6 +46,7 @@ the country, and adds the coordinates where that is not enough.
   Error and keeps the destination.
 - `onChange(listener)`: calls the listener after every `select()`. The panel and the arrow use
   `onChange()` to follow the destination, so either of them can clear it.
+- `cities`: what can be selected; empty until `setCities()`.
 - `city`: the selected city, or `undefined`.
 - `position`: a copy of its place on the [terrain](terrain.md) in scene units, or `undefined`.
 - `pin`: the object in the scene. Its height is `PIN_HEIGHT`, see [Scale](scale.md).
@@ -71,6 +76,32 @@ seconds of game time. A new destination replaces the message.
 - **The turning circle is larger than the arrival distance.** Its radius is about 400 km at cruising
   speed. With a constant full turn the plane can circle around a city right beside it; fly straight
   for a moment or slow down first.
+
+## The names of the cities
+
+The name of the destination is written next to the head of its pin. The "Show city names" switch in
+the panel adds the names of the other visible cities. It is off at first and is not saved. The
+panel has already asked for the list when the switch can be reached, so it downloads nothing itself.
+
+The names are HTML elements in `#city-names`, between the picture and the instruments. They never
+touch the scene, so the switch cannot change the light. `main.ts` calls `update()` after drawing a
+frame: only then do the matrices of the camera belong to the picture.
+
+`placeOnScreen()` returns no place for a point outside of the picture or beyond the horizon. A point
+is visible if its angle from the camera, at the centre of the globe, is at most the angle from the
+camera to its horizon plus the same angle for the point. The head of the pin is above the ground, so
+its name appears a little earlier than that of a city without a pin. Mountains between the camera and
+a city are not checked.
+
+`layoutNames()` leaves out the names that would overlap. The order of priority is:
+
+1. the destination, which is also moved into the picture at the edge of the screen;
+2. the names of the previous frame, so that they do not flicker;
+3. the order of the list. The package has no population, so a large city has no advantage.
+
+A name is on the right of its city, or on the left if there is no space. Only the destination may
+cover the plane. The instruments cover the names; the arrow shows the name of the destination
+there too. Each label is created when its city is first in the picture, and measured only once.
 
 ## The panel
 
