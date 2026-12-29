@@ -1377,6 +1377,8 @@ for (const [width, height] of [
       await startButton(page).tap();
       // The instruments are visible only from the first frame.
       expect(await startedLevel(page)).toBe("1k");
+      // Stops the frames: drawing them in CI slows the rest of the test past its limit.
+      await setPace(page, 0);
       await expect(page.locator("#compass")).toBeVisible();
       await expect(changeButton(page)).toBeInViewport({ ratio: 1 });
       const button = (await changeButton(page).boundingBox())!;
