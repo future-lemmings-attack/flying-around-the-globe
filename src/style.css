@@ -318,7 +318,7 @@ canvas {
   position: fixed;
   left: 5.5vmin;
   bottom: 5.5vmin;
-  width: clamp(112px, 34vmin, 160px);
+  width: var(--joystick-size);
   aspect-ratio: 1;
   border: 2px solid rgb(255 255 255 / 70%);
   border-radius: 50%;
@@ -358,6 +358,7 @@ canvas {
 #hud {
   --button-size: clamp(48px, 15vmin, 64px);
   --button-gap: 8px;
+  --joystick-size: clamp(112px, 34vmin, 160px);
 }
 #action-buttons {
   position: fixed;
@@ -644,5 +645,43 @@ canvas {
   #destination {
     top: 8rem;
     max-height: calc(100dvh - 9rem);
+  }
+}
+/* Alacsony fekvő ablak látható funkciógomboknál (KAN-45), például telefonon a böngésző
+   sávjai mellett. A jobb oszlopban csak az iránytű és a gombok maradnak, a többi elem
+   átkerül mellőlük; a gombok nem lesznek kisebbek. */
+@media (min-width: 560px) and (max-height: 319.98px) {
+  /* A „Destination” gomb mellé. */
+  #hud:has(#action-buttons:not([hidden])) ~ #change-quality {
+    right: auto;
+    left: 10.25rem;
+  }
+  /* Alulra, a joystick mellé. */
+  #hud:has(#action-buttons:not([hidden])) #speed {
+    top: auto;
+    bottom: 5.5vmin;
+    left: calc(5.5vmin + var(--joystick-size) + 0.5rem);
+    transform: none;
+  }
+  /* A gomboszlop mellé; balra legfeljebb a gép jobb széléig és a „Change quality”
+     gombig ér. */
+  #hud:has(#action-buttons:not([hidden])) :is(#guide, #arrival) {
+    --column: calc(5.5vmin + var(--button-size) + var(--button-gap));
+    right: var(--column);
+    left: auto;
+    max-width: min(
+      50vw - 15vmin - var(--column),
+      100vw - 21.5rem - var(--column)
+    );
+    transform: none;
+  }
+  /* A lista a kereső és a kapcsolók alatt nem férne el, ezért az egész panel görög. */
+  #hud:has(#action-buttons:not([hidden])) #destination {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #hud:has(#action-buttons:not([hidden])) #destination-list {
+    flex: none;
+    overflow-y: visible;
   }
 }

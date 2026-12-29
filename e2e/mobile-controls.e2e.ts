@@ -119,6 +119,20 @@ async function holdEarth(page: Page) {
   return () => release();
 }
 
+/** Makes the browser report a mouse, which the emulated touchscreen would hide. */
+const reportMouse = (page: Page) =>
+  page.addInitScript(() => {
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const list = original(query);
+      if (/pointer|hover/.test(query))
+        Object.defineProperty(list, "matches", {
+          value: /fine|hover: hover/.test(query),
+        });
+      return list;
+    };
+  });
+
 test("AC1: dragging left in the bottom left corner turns the plane", async ({
   page,
 }) => {
@@ -289,20 +303,7 @@ test.describe("on a laptop with a touchscreen", () => {
     viewport: { width: 390, height: 600 },
   });
 
-  test.beforeEach(async ({ page }) => {
-    // The emulated touchscreen would hide the mouse of the laptop.
-    await page.addInitScript(() => {
-      const original = window.matchMedia.bind(window);
-      window.matchMedia = (query) => {
-        const list = original(query);
-        if (/pointer|hover/.test(query))
-          Object.defineProperty(list, "matches", {
-            value: /fine|hover: hover/.test(query),
-          });
-        return list;
-      };
-    });
-  });
+  test.beforeEach(({ page }) => reportMouse(page));
 
   test("AC7: there is no joystick with the keyboard controls", async ({
     page,
@@ -691,5 +692,241 @@ test("KAN-44 AC8: the guide explains the drawings of the buttons", async ({
       return Math.min(w, h);
     });
     expect(size).toBeGreaterThan(0);
+  }
+});
+
+// --- KAN-45: from the start to the flight, and the instruments on low screens ---
+
+/** The places of the joystick and of the three buttons on the 320×568 screen. */
+const FUTURE_PLACES = [
+  [74, 494],
+  [278, 414],
+  [278, 470],
+  [278, 526],
+] as const;
+
+/** Holds the Earth back and opens the quality screen. Returns the release function. */
+async function openHeld(page: Page) {
+  const release = await holdEarth(page);
+  await page.goto("/");
+  await expect(page.locator("#quality")).toBeVisible();
+  return release;
+}
+/** Starts the flight with 1K and waits for the loading screen. */
+async function startLoading(page: Page) {
+  await page.getByRole("radio", { name: /– 1K/ }).check();
+  await page.getByRole("button", { name: "Start flight" }).click();
+  await expect(page.locator("#loading")).toBeVisible();
+}
+
+test("KAN-45 AC1: nothing controls the plane before the first frame", async ({
+  page,
+}) => {
+  const release = await openHeld(page);
+  const touch = await touchscreen(page);
+  const tryEverything = async () => {
+    await expect(joystick(page)).toBeHidden();
+    await expect(page.locator("#action-buttons")).toBeHidden();
+    for (const key of ["a", "w", "f", "e", "g"]) await page.keyboard.press(key);
+    for (const [x, y] of FUTURE_PLACES) {
+      await touch.press(1, x, y);
+      // Unlike lifting, this cannot click on the quality screen.
+      await touch.cancel();
+    }
+  };
+  await tryEverything();
+  await startLoading(page);
+  await tryEverything();
+  // An odd number of presses, because two of them would cancel each other.
+  for (const key of ["f", "g"]) await page.keyboard.press(key);
+  // This finger is still down when the joystick appears under it.
+  const [[x, y]] = FUTURE_PLACES;
+  await touch.press(1, x, y);
+  release();
+  await expect(joystick(page)).toBeVisible();
+  await touch.move(1, x - 40, y);
+  await expect.poll(async () => (await state(page))!.frames).toBeGreaterThan(2);
+  await expectControls(page);
+  const { flip: turned, maneuver: stunt, smoke: on } = (await state(page))!;
+  expect({ turned, stunt, on }).toEqual({ turned: 0, stunt: null, on: false });
+  // The places are right: a new touch steers there.
+  await touch.lift(1);
+  await touch.press(2, x - 40, y);
+  await expectControls(page, "left");
+});
+
+for (const name of ["Pixel 7", "iPad Pro 11"])
+  test(`KAN-45 AC2: the controls appear on both sides on ${name}`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const device = devices[name];
+    const page = await browser.newPage({
+      ...{ baseURL, userAgent: device.userAgent, viewport: device.viewport },
+      ...{ isMobile: device.isMobile, hasTouch: device.hasTouch },
+    });
+    const release = await openHeld(page);
+    await startLoading(page);
+    await expect(joystick(page)).toBeHidden();
+    release();
+    await expect(joystick(page)).toBeVisible();
+    expect((await state(page))!.frames).toBeGreaterThan(0);
+    const middle = (await page.evaluate(() => innerWidth)) / 2;
+    const { x, radius } = await circle(page);
+    expect(x + radius).toBeLessThan(middle);
+    await expect(page.locator("#action-buttons [data-key]")).toHaveCount(3);
+    for (const key of KEYS) {
+      const button = await box(page, buttonSelector(key));
+      expect(button.x, key).toBeGreaterThan(middle);
+    }
+    await page.close();
+  });
+
+for (const [width, height] of [
+  [320, 568],
+  [568, 320],
+  [844, 340],
+  [740, 280],
+  [667, 260],
+  [568, 232],
+  [834, 1194],
+  [1194, 834],
+])
+  test(`KAN-45 AC3: nothing is covered on ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await fly(page);
+    // The plane flies in the middle of the picture.
+    const half = Math.min(width, height) * 0.15;
+    const areas = [
+      {
+        ...{ label: "plane", x: width / 2 - half, y: height / 2 - half },
+        ...{ width: 2 * half, height: 2 * half },
+      },
+    ];
+    for (const label of [
+      ...["#compass", "#joystick", "#speed"],
+      ...["#change-quality", "#destination-open"],
+      ...KEYS.map(buttonSelector),
+    ])
+      areas.push({ label, ...(await box(page, label)) });
+    // Soft, so that one run lists every wrong pair.
+    for (const [index, one] of areas.entries()) {
+      expect.soft(one.x, one.label).toBeGreaterThanOrEqual(0);
+      expect.soft(one.y, one.label).toBeGreaterThanOrEqual(0);
+      expect.soft(one.x + one.width, one.label).toBeLessThanOrEqual(width);
+      expect.soft(one.y + one.height, one.label).toBeLessThanOrEqual(height);
+      for (const other of areas.slice(index + 1)) {
+        const apart =
+          one.x + one.width <= other.x ||
+          other.x + other.width <= one.x ||
+          one.y + one.height <= other.y ||
+          other.y + other.height <= one.y;
+        expect.soft(apart, `${one.label}, ${other.label}`).toBe(true);
+      }
+    }
+    const compass = await box(page, "#compass");
+    const top = await box(page, buttonSelector("KeyF"));
+    expect(compass.y + compass.height).toBeLessThanOrEqual(top.y);
+    for (const key of KEYS) {
+      const button = await box(page, buttonSelector(key));
+      expect(button.width, key).toBeGreaterThanOrEqual(48);
+    }
+  });
+
+test("KAN-45 AC4: the smoke goes on and off during a turn", async ({
+  page,
+}) => {
+  await fly(page);
+  const { x, y, radius } = await circle(page);
+  const button = await center(page, "KeyG");
+  const touch = await touchscreen(page);
+  await touch.press(1, x - radius * 0.8, y);
+  await expectControls(page, "left");
+  for (const on of [true, false]) {
+    await touch.press(2, button.x, button.y);
+    expect(await smoke(page)).toBe(on);
+    await expectControls(page, "left");
+    await touch.lift(2);
+    expect(await smoke(page)).toBe(on);
+    await expectControls(page, "left");
+  }
+});
+
+for (const hasTouch of [false, true])
+  test.describe(`on a low ${hasTouch ? "touchscreen laptop" : "desktop"} window`, () => {
+    test.use({
+      ...{ userAgent: devices["Desktop Chrome"].userAgent, isMobile: false },
+      ...{ hasTouch, viewport: { width: 740, height: 280 } },
+    });
+
+    test("KAN-45 AC5: there are no touch controls and the instruments stay", async ({
+      page,
+    }) => {
+      await reportMouse(page);
+      await fly(page);
+      expect((await state(page))!.controlScheme).toBe("keyboard");
+      await expect(joystick(page)).toBeHidden();
+      await expect(page.locator("#action-buttons")).toBeHidden();
+      const offset = 280 * 0.055;
+      const compass = await box(page, "#compass");
+      expect(740 - compass.x - compass.width).toBeCloseTo(offset, 0);
+      expect(280 - compass.y - compass.height).toBeCloseTo(offset, 0);
+      const speed = await box(page, "#speed");
+      expect(speed.x).toBeCloseTo(offset, 0);
+      expect(Math.abs(speed.y + speed.height / 2 - 140)).toBeLessThan(1);
+      const quality = await box(page, "#change-quality");
+      expect(740 - quality.x - quality.width).toBeCloseTo(16, 0);
+      expect(quality.y).toBeCloseTo(16, 0);
+    });
+  });
+
+test("KAN-45 AC7: turning the phone with two fingers down leaves nothing stuck", async ({
+  page,
+}) => {
+  await fly(page);
+  const touch = await touchscreen(page);
+  let on = false;
+  for (const [width, height] of [
+    [568, 320],
+    [320, 568],
+  ]) {
+    const { x, y, radius } = await circle(page);
+    const button = await center(page, "KeyG");
+    await touch.press(1, x - radius * 0.8, y);
+    await touch.press(2, button.x, button.y);
+    on = !on;
+    await expectControls(page, "left");
+    expect(await smoke(page)).toBe(on);
+
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() => page.evaluate(() => [innerWidth, innerHeight]))
+      .toEqual([width, height]);
+    const { frames } = (await state(page))!;
+    await expect
+      .poll(async () => (await state(page))!.frames)
+      .toBeGreaterThan(frames + 1);
+    expect(await smoke(page)).toBe(on);
+
+    // The browser may have cancelled the fingers; then there is nothing to lift.
+    for (const id of [2, 1])
+      await touch.lift(id).catch(() => touch.cancel().catch(() => {}));
+    await expectControls(page);
+    expect(await pressedButtons(page)).toEqual([]);
+    expect(await smoke(page)).toBe(on);
+
+    // Both work at their new places.
+    const moved = await circle(page);
+    const { x: smokeX, y: smokeY } = await center(page, "KeyG");
+    await touch.press(3, moved.x + moved.radius * 0.8, moved.y);
+    await expectControls(page, "right");
+    await touch.press(4, smokeX, smokeY);
+    on = !on;
+    expect(await smoke(page)).toBe(on);
+    await touch.lift(4);
+    await touch.lift(3);
+    await expectControls(page);
   }
 });

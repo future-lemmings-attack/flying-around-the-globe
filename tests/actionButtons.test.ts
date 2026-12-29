@@ -171,3 +171,11 @@ test("a button without an action is reported", async () => {
     /KeyX/,
   );
 });
+
+test("KAN-45 AC9: the documents describe the low landscape layout", () => {
+  for (const path of ["docs/controls.md", "docs/compass.md"]) {
+    const text = read(path);
+    for (const topic of ["low landscape", "320", "568×232"])
+      assert.ok(text.includes(topic), `${path}: ${topic}`);
+  }
+});

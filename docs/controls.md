@@ -114,6 +114,28 @@ action in `actions`, and a new height for the compass in `src/style.css`.
 
 The buttons do not show whether the smoke or the upside down flight is on.
 
+## The low landscape layout
+
+The bars of the browser can leave less than 320 pixels of height on a phone held sideways.
+The buttons cannot be smaller than 48 pixels, so there the other elements make room for
+the column of the compass and the buttons (KAN-45):
+
+| Element                       | Place in the low landscape layout                             |
+| ----------------------------- | ------------------------------------------------------------- |
+| Compass, buttons, joystick    | Unchanged                                                     |
+| "Change quality"              | Top left, beside "Destination"                                |
+| Speedometer                   | Bottom, beside the joystick                                   |
+| Destination arrow and arrival | Top right, beside the column, not further left than the plane |
+| Destination panel             | Same place, but the whole panel scrolls, not only its list    |
+
+- It is only CSS: the last `@media` block of `src/style.css`, for windows at least 560
+  pixels wide and lower than 320. Rotating or resizing needs no reload.
+- Every rule also needs visible action buttons (`:has()`). The keyboard scheme never gets
+  the layout, and "Change quality" does not move during the loading.
+- The smallest supported size is 568×232. The browser tests measure every pair of elements.
+- "Change quality" has a fixed distance from the left edge, because CSS cannot follow the
+  width of "Destination". After changing one of the two labels, check the tests again.
+
 ## How long it is valid
 
 `start()` keeps the result in a constant. Resizing the window, touching the screen or
@@ -147,6 +169,10 @@ buttons check a real iPhone and a real Android phone:
 4. Turn with the left thumb and tap the three buttons with the right one: each acts once,
    the turn goes on, and the drawings are easy to understand.
 5. Tap a button twice quickly: the page does not zoom.
+6. Rotate the phone while one finger steers and another one holds a button. After lifting
+   both, the plane flies straight and no button looks pressed.
+7. Hold the phone sideways with the bars of the browser visible: nothing covers the plane,
+   the speed or the compass.
 
 Emulation cannot prove what a browser reports on real hardware, so after changing a rule also check a
 real touchscreen laptop, in Chrome and in Firefox:

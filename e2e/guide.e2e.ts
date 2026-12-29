@@ -155,6 +155,9 @@ test("AC5: a new destination replaces the message", async ({ page }) => {
 for (const [width, height, touch] of [
   [320, 568, true],
   [568, 320, true],
+  // KAN-45 AC8: low landscape windows.
+  [740, 280, true],
+  [568, 232, true],
   [1280, 720, false],
 ] as const)
   test.describe(`${width} x ${height}`, () => {
