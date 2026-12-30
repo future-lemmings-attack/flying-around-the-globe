@@ -386,3 +386,22 @@ test("KAN-53 AC7: the light of the Sun is documented", () => {
   );
   assert.doesNotMatch(read("docs/shadows.md"), /For a future sun model/);
 });
+
+test("KAN-54 AC7: the time of the day is documented", () => {
+  const day = read("docs/day-night.md");
+  for (const topic of [
+    ...["## The time of the day", "Constant day", "Day-night cycle"],
+    ...["createSolarTime(", "createFrameClock()", "createDayNightPanel("],
+    ...["src/dayNightPanel.ts", "src/frameClock.ts"],
+    ...["advance(", "setMode(", "setSpeed(", "hold()", "dayPhase"],
+    ...["25°", "60°", "10 minutes", "background"],
+    ...["tests/solar-time.test.ts", "e2e/day-night.e2e.ts"],
+  ])
+    assert.ok(day.includes(topic), topic);
+  assert.doesNotMatch(day, /[áéíóöőúüű]/i);
+  // Sentences that were true only until this change.
+  assert.doesNotMatch(day, /does not move it yet/);
+  assert.doesNotMatch(day, /the player cannot control the time of the day/);
+  for (const path of ["src/dayNightPanel.ts", "src/frameClock.ts"])
+    assert.ok(read("docs/architecture.md").includes(path), path);
+});

@@ -16,6 +16,7 @@ import {
 } from "./controls/deviceDetection.ts";
 import { createActionButtons } from "./controls/actionButtons.ts";
 import { createJoystick } from "./controls/virtualJoystick.ts";
+import { createFrameClock } from "./frameClock.ts";
 import { createInput } from "./input.ts";
 import { createManeuvers, stepFlight } from "./maneuvers.ts";
 import { createPlane } from "./plane.ts";
@@ -35,8 +36,9 @@ import {
 import { createCityNameLayer } from "./cityNameLayer.ts";
 import { createDestinationGuide } from "./destinationGuide.ts";
 import { createDestinationPanel } from "./destinationPanel.ts";
+import { createDayNightPanel } from "./dayNightPanel.ts";
 import { createEarth } from "./earth/createEarth.ts";
-import { createDayNight } from "./earth/dayNight.ts";
+import { createDayNight, createSolarTime } from "./earth/dayNight.ts";
 import { createDestination, PIN_HEAD } from "./earth/destination.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { createPictureMaterial } from "./earth/material.ts";
@@ -472,6 +474,9 @@ async function start() {
   );
   const heading = new THREE.Vector3(0, 1, 0);
   const flight = createFlight(position, heading);
+  // Turns the Sun of the scene; the constant day keeps it near the plane from the start.
+  const solarTime = createSolarTime(dayNight.direction as THREE.Vector3);
+  solarTime.start(flight.position);
   // Iránytű HUD: a számlap képkockánként a haladási irányhoz forog.
   const compass = createCompass(requiredElement("#compass-rose"));
   const speedometer = createSpeedometer(requiredElement("#speed"));
@@ -518,7 +523,9 @@ async function start() {
   const right = new THREE.Vector3();
   const basis = new THREE.Matrix4();
   let firstFrame = true;
-  let lastTime: number | undefined;
+  const frameClock = createFrameClock();
+  // The time in the background does not pass in the game, neither for the Sun.
+  document.addEventListener("visibilitychange", frameClock.reset);
   let bank = 0;
   let renderedFrames = 0;
   let gameTime = 0;
@@ -572,6 +579,12 @@ async function start() {
         light: dayNight.light.toArray(),
         sunHeight: flight.position.dot(dayNight.direction),
         sky: (scene.background as THREE.Color).getHex(),
+        // The time of the day: the mode, the speed and the phase of the cycle, and the
+        // direction of the Sun.
+        dayMode: solarTime.mode,
+        daySpeed: solarTime.speed,
+        dayPhase: solarTime.phase,
+        sun: dayNight.direction.toArray(),
         // Every light of the scene.
         lights: scene.getObjectsByProperty("isLight", true).map((object) => {
           const { type, intensity, color, position } = object as THREE.Light;
@@ -604,9 +617,14 @@ async function start() {
     });
   }
 
-  // Lets a test move the Sun; the game itself never does it yet.
+  // Lets a test put the Sun to a place, where it stays until the next choice of a mode.
   if (import.meta.env.MODE === "smoke")
-    Object.assign(window, { __setSun: dayNight.setSun });
+    Object.assign(window, {
+      __setSun: (lat: number, lon: number) => {
+        dayNight.setSun(lat, lon);
+        solarTime.hold();
+      },
+    });
 
   /**
    * Moves the game to the given time and draws it. The first call only draws the
@@ -614,9 +632,7 @@ async function start() {
    * Input: the time of the frame in milliseconds.
    */
   const drawFrame = (time: number) => {
-    const delta =
-      lastTime === undefined ? 0 : Math.min((time - lastTime) / 1000, 0.05);
-    lastTime = time;
+    const delta = frameClock.next(time);
     stepFlight(flight, maneuvers, controls, delta);
     compass.update(flight, delta);
     speedometer.update(flight.speed);
@@ -626,6 +642,7 @@ async function start() {
     right.crossVectors(flight.position, flight.heading).normalize();
     basis.makeBasis(right, flight.position, flight.heading);
     plane.group.quaternion.setFromRotationMatrix(basis);
+    solarTime.advance(delta, flight.position);
     dayNight.update(flight.position);
     plane.setLight(dayNight.nearLight);
     bank = updateBank(bank, controls, delta);
@@ -687,6 +704,11 @@ async function start() {
     );
     createActionButtons(requiredElement("#action-buttons"), actions);
   }
+  // Only one panel may be open. The others exist only with the package.
+  const otherPanels: (() => void)[] = [];
+  const closeDayNight = createDayNightPanel(solarTime, () =>
+    otherPanels.forEach((close) => close()),
+  );
   // Only the package has other levels, the list of the cities and the rivers.
   if (quality) {
     createRiverSwitch(rivers);
@@ -719,6 +741,12 @@ async function start() {
     // The two panels would cover each other on a small screen.
     changeButton.addEventListener("click", closeDestination);
     requiredElement("#destination-open").addEventListener("click", panel.close);
+    otherPanels.push(closeDestination, panel.close);
+    changeButton.addEventListener("click", closeDayNight);
+    requiredElement("#destination-open").addEventListener(
+      "click",
+      closeDayNight,
+    );
   }
   // The benchmark page reads the numbers of the renderer from here.
   if (benchmarking) Object.assign(window, { __earthRenderer: renderer });

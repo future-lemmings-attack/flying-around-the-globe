@@ -807,7 +807,7 @@ for (const [width, height] of [
     ];
     for (const label of [
       ...["#compass", "#joystick", "#speed"],
-      ...["#change-quality", "#destination-open"],
+      ...["#change-quality", "#destination-open", "#day-night-open"],
       ...KEYS.map(buttonSelector),
     ])
       areas.push({ label, ...(await box(page, label)) });

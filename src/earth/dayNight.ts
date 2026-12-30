@@ -32,6 +32,15 @@ export const NEAR_NIGHT = 0.6;
 /** Where the Sun is overhead at the start, in degrees. The flight starts by day. */
 export const START_SUN = { lat: -15, lon: 60 } as const;
 
+/** The farthest that the Sun of the constant day may be from the plane, in radians. */
+const DAY_LIMIT = MathUtils.degToRad(25);
+/** The fastest turn of the Sun, in radians per second. */
+const SUN_RATE = MathUtils.degToRad(60);
+/** The seconds of a whole day of the cycle at speed 1. */
+export const DAY_SECONDS = 600;
+/** The speeds of the cycle: the limits and the one at the start. */
+export const DAY_SPEED = { min: 1, max: 10, start: 5 } as const;
+
 /** The colour of the sky by day. */
 const SKY_COLOR = 0x071e31;
 /** The two colours of the light that comes from the sky and from the ground. */
@@ -183,6 +192,109 @@ export function createDayNight(scene: Scene) {
       const length = Math.min(level / Math.max(height, 1e-6), LONGEST_SHADOW);
       target.multiplyScalar((-objectHeight * length) / Math.max(level, 1e-6));
       return MathUtils.smoothstep(height, SHADOW_FADE.min, SHADOW_FADE.max);
+    },
+  };
+}
+
+/**
+ * Creates the time of the day: it turns the Sun, either to keep it near the plane (constant day)
+ * or around the Earth (day-night cycle). It only needs a vector, so a test clock can drive it.
+ * Input: the direction of the Sun, a unit vector, which is changed in place.
+ * Returns the controls. The constant day is chosen at the start.
+ */
+export function createSolarTime(direction: Vector3) {
+  let mode: "day" | "cycle" = "day";
+  let speed: number = DAY_SPEED.start;
+  /** The part of the day that has passed, from 0 to less than 1. */
+  let phase = 0;
+  let held = false;
+  const axis = new Vector3();
+  const target = new Vector3();
+
+  /**
+   * Turns the Sun towards a place along the shortest arc.
+   * Input: the unit vector to turn to, the largest turn, and the distance to leave, all in
+   * radians.
+   */
+  const turn = (to: Vector3, limit: number, keep = 0) => {
+    const angle = direction.angleTo(to) - keep;
+    if (angle <= 1e-12) return;
+    if (keep === 0 && angle <= limit) {
+      direction.copy(to);
+      return;
+    }
+    axis.crossVectors(direction, to);
+    // The exact opposite side has no shortest way: any axis across the Sun will do.
+    if (axis.lengthSq() < 1e-12) {
+      axis.set(-direction.y, direction.x, 0);
+      if (axis.lengthSq() < 1e-6) axis.set(1, 0, 0);
+    }
+    direction
+      .applyAxisAngle(axis.normalize(), Math.min(angle, limit))
+      .normalize();
+  };
+
+  return {
+    /** "day" is the constant day, "cycle" the day-night cycle. */
+    get mode() {
+      return mode;
+    },
+    /** How fast the cycle goes, from DAY_SPEED.min to DAY_SPEED.max. */
+    get speed() {
+      return speed;
+    },
+    /** The part of the day in the cycle, 0 <= phase < 1; 0 is above the longitude 180. */
+    get phase() {
+      return phase;
+    },
+
+    /** Puts the Sun to its place at once. Input: the place of the plane, a unit vector. */
+    start(position: Vector3): void {
+      turn(position, Infinity, DAY_LIMIT);
+    },
+
+    /** Stops the Sun until the next choice of a mode. For the tests of the game. */
+    hold(): void {
+      held = true;
+    },
+
+    /**
+     * Chooses the mode. The Sun moves at the next advance(). The cycle starts from the
+     * longitude of the present Sun. Input: "day" or "cycle".
+     */
+    setMode(next: "day" | "cycle"): void {
+      held = false;
+      if (next === "cycle" && mode !== "cycle") {
+        const longitude = Math.atan2(-direction.z, direction.x);
+        phase = MathUtils.euclideanModulo(0.5 - longitude / (2 * Math.PI), 1);
+      }
+      mode = next;
+    },
+
+    /** Sets the speed of the cycle; throws if it is not between 1 and 10. */
+    setSpeed(next: number): void {
+      if (!(next >= DAY_SPEED.min && next <= DAY_SPEED.max))
+        throw new Error("The speed must be between 1 and 10.");
+      speed = next;
+    },
+
+    /**
+     * Passes game time. Call it in every frame, before update() of createDayNight().
+     * Input: the time in seconds, and the place of the plane, a unit vector.
+     */
+    advance(delta: number, position: Vector3): void {
+      if (held || delta === 0) return;
+      if (mode === "day") {
+        turn(position, SUN_RATE * delta, DAY_LIMIT);
+        return;
+      }
+      phase = MathUtils.euclideanModulo(
+        phase + (delta * speed) / DAY_SECONDS,
+        1,
+      );
+      // The Sun goes to the west above the latitude of the start.
+      target.copy(sunDirection(START_SUN.lat, 180 - 360 * phase));
+      turn(target, SUN_RATE * delta);
     },
   };
 }

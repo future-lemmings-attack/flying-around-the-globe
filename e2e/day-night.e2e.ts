@@ -487,3 +487,190 @@ test("AC2: the light of the game falls while the plane flies into the dusk", asy
     expect(value).toBeLessThanOrEqual(first.light[i]),
   );
 });
+
+/** The state of the time of the day in the game (KAN-54). */
+interface DayState extends GameState {
+  gameTime: number;
+  dayMode: "day" | "cycle";
+  daySpeed: number;
+  dayPhase: number;
+  sun: [number, number, number];
+}
+const dayState = async (page: Page) => (await state(page)) as DayState;
+const dayButton = (page: Page) =>
+  page.getByRole("button", { name: "Time of day" });
+const dayPanel = (page: Page) => page.locator("#day-night");
+const constantDay = (page: Page) =>
+  page.getByRole("radio", { name: "Constant day" });
+const dayCycle = (page: Page) =>
+  page.getByRole("radio", { name: "Day-night cycle" });
+const speedSlider = (page: Page) => page.getByRole("slider", { name: "Speed" });
+/** The angle between two directions of the Sun, in radians. */
+const angleBetween = (a: number[], b: number[]) =>
+  2 * Math.asin(Math.hypot(...a.map((value, i) => value - b[i])) / 2);
+
+test("KAN-54 AC1, AC2, AC6: the panel changes the mode and the speed", async ({
+  page,
+}) => {
+  await startGame(page);
+  await expect(page.locator("#speed")).toBeVisible();
+  const start = await dayState(page);
+  expect(start.dayMode).toBe("day");
+  expect(start.light).toEqual([1, 1, 1]);
+  // At most 25 degrees from the plane.
+  expect(start.sunHeight).toBeGreaterThan(Math.cos((25.1 * Math.PI) / 180));
+
+  // The mouse.
+  await expect(dayPanel(page)).toBeHidden();
+  await dayButton(page).click();
+  await expect(dayButton(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(constantDay(page)).toBeChecked();
+  await expect(speedSlider(page)).toBeDisabled();
+  await dayCycle(page).check();
+  await expect(speedSlider(page)).toBeEnabled();
+  await expect(speedSlider(page)).toHaveValue("5");
+  await expect(dayPanel(page)).toContainText("One day: 2 min");
+  const first = await dayState(page);
+  expect(first.dayMode).toBe("cycle");
+  await expect
+    .poll(async () => (await dayState(page)).dayPhase)
+    .not.toBe(first.dayPhase);
+
+  // The keyboard.
+  await speedSlider(page).focus();
+  await page.keyboard.press("End");
+  await expect(dayPanel(page)).toContainText("One day: 1 min");
+  expect((await dayState(page)).daySpeed).toBe(10);
+  await page.keyboard.press("Home");
+  await expect(dayPanel(page)).toContainText("One day: 10 min");
+  expect((await dayState(page)).daySpeed).toBe(1);
+  await page.keyboard.press("Escape");
+  await expect(dayPanel(page)).toBeHidden();
+  await expect(dayButton(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await dayCycle(page).focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(constantDay(page)).toBeChecked();
+  expect((await dayState(page)).dayMode).toBe("day");
+  await expect(speedSlider(page)).toBeDisabled();
+});
+
+test("KAN-54 AC3, AC4: the background does not move the Sun", async ({
+  page,
+}) => {
+  /** Tells the page that it is hidden or visible; a headless page is always visible. */
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await page.clock.install();
+  await startGame(page);
+  await expect(page.locator("#speed")).toBeVisible();
+  await dayButton(page).click();
+  await dayCycle(page).check();
+  await speedSlider(page).fill("10");
+  // From here only the test moves the time.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.clock.runFor(3000);
+  const before = await dayState(page);
+
+  await setHidden(true);
+  await setHidden(false);
+  // One frame, ten minutes later.
+  await page.clock.fastForward(600_000);
+  const back = await dayState(page);
+  expect(back.frames).toBe(before.frames + 1);
+  expect(back.dayPhase).toBe(before.dayPhase);
+  expect(back.sun).toEqual(before.sun);
+
+  await page.clock.runFor(200);
+  const later = await dayState(page);
+  const seconds = later.gameTime - back.gameTime;
+  expect(seconds).toBeGreaterThan(0);
+  expect(seconds).toBeLessThan(0.25);
+  // Speed 10 is one turn in a minute.
+  const angle = angleBetween(back.sun, later.sun);
+  expect(angle).toBeGreaterThan(0);
+  expect(angle).toBeLessThanOrEqual((seconds * 2 * Math.PI) / 60 + 1e-6);
+});
+
+test("KAN-54 AC5: the constant day ends the night", async ({ page }) => {
+  await startGame(page);
+  await expect(page.locator("#speed")).toBeVisible();
+  // The Sun of a test stays until the next choice of a mode.
+  const night = (await setSun(page, [30, -154])) as DayState;
+  expect(Math.max(...night.light)).toBeLessThan(0.2);
+  await dayButton(page).click();
+  await dayCycle(page).check();
+  await constantDay(page).check();
+  await expect
+    .poll(async () => (await dayState(page)).light)
+    .toEqual([1, 1, 1]);
+  expect((await dayState(page)).gameTime - night.gameTime).toBeGreaterThan(1);
+  await expect(page.locator("#error")).toBeHidden();
+});
+
+for (const [width, height] of [
+  [320, 568],
+  [568, 320],
+  [568, 232],
+])
+  test.describe(`KAN-54 on ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    test("AC6: the button covers nothing, and only one panel is open", async ({
+      page,
+    }) => {
+      await startGame(page);
+      await expect(page.locator("#joystick")).toBeVisible();
+      await expect(page.locator("#destination-open")).toBeVisible();
+      const button = (await dayButton(page).boundingBox())!;
+      expect(button.width).toBeGreaterThanOrEqual(44);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+      for (const selector of [
+        ...["#change-quality", "#destination-open", "#speed", "#joystick"],
+        ...["#compass", "#action-buttons"],
+      ]) {
+        const other = (await page.locator(selector).boundingBox())!;
+        const apart =
+          button.x + button.width <= other.x ||
+          other.x + other.width <= button.x ||
+          button.y + button.height <= other.y ||
+          other.y + other.height <= button.y;
+        expect(apart, selector).toBe(true);
+      }
+
+      await dayButton(page).tap();
+      await dayCycle(page).tap();
+      await expect(speedSlider(page)).toBeEnabled();
+      const box = (await dayPanel(page).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+
+      for (const [opener, panel] of [
+        ["#change-quality", "#quality-panel"],
+        ["#destination-open", "#destination"],
+      ]) {
+        await page.locator(opener).tap();
+        await expect(page.locator(panel)).toBeVisible();
+        await expect(dayPanel(page)).toBeHidden();
+        // Closed first, because on a small screen it may cover the button.
+        await page.locator(opener).tap();
+        await dayButton(page).tap();
+        await expect(dayPanel(page)).toBeVisible();
+        await page.locator(opener).tap();
+        await expect(dayPanel(page)).toBeHidden();
+        await page.locator(opener).tap();
+      }
+      // An open panel is closed by the button of the time too.
+      await page.locator("#change-quality").tap();
+      await dayButton(page).dispatchEvent("click");
+      await expect(page.locator("#quality-panel")).toBeHidden();
+      await expect(dayPanel(page)).toBeVisible();
+    });
+  });
