@@ -407,7 +407,8 @@ function runVite(args: string[], env: Record<string, string>) {
     delete inherited[name];
   const result = spawnSync(
     process.execPath,
-    [join(root, "node_modules/vite/bin/vite.js"), ...args],
+    // --bypass-lock: a többi tesztfájl párhuzamosan ugyanezt a projektet futtatja.
+    [join(root, "node_modules/vite/bin/vite.js"), ...args, "--bypass-lock"],
     {
       cwd: root,
       encoding: "utf8",

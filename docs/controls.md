@@ -161,28 +161,7 @@ In smoke mode `window.__flightSmoke().controlScheme` shows the result.
 `e2e/mobile-controls.e2e.ts` the running game with real multi-touch events, see
 [Browser tests](browser-tests.md#multi-touch).
 
-Emulation cannot show how a finger feels, so after changing the joystick or the
-buttons check a real iPhone and a real Android phone:
-
-1. Drag diagonally with one finger while a second finger touches the screen and leaves.
-2. Switch to another application during a drag and come back: the plane flies straight.
-3. Drag and tap on the joystick: the page does not scroll, zoom or select anything.
-4. Turn with the left thumb and tap the three buttons with the right one: each acts once,
-   the turn goes on, and the drawings are easy to understand.
-5. Tap a button twice quickly: the page does not zoom.
-6. Rotate the phone while one finger steers and another one holds a button. After lifting
-   both, the plane flies straight and no button looks pressed.
-7. Hold the phone sideways with the bars of the browser visible: nothing covers the plane,
-   the speed or the compass.
-
-Emulation cannot prove what a browser reports on real hardware, so after changing a rule also check a
-real touchscreen laptop, in Chrome and in Firefox:
-
-1. Run `npm run dev -- --mode smoke` and open the game.
-2. Touch the screen, make the window narrow, and later start the flight by touch.
-3. Before the start only the keyboard guide may be visible.
-4. After it, enter `__flightSmoke().controlScheme` in the console. It must be `"keyboard"`.
-5. Reload the page and repeat it with another graphics quality.
-
-If the result is wrong, note the values of `navigator.userAgent`, `navigator.platform`,
-`navigator.maxTouchPoints` and the four media queries, and add them as a test case.
+Emulation cannot show how a finger feels, so after changing the joystick or the buttons
+check a real phone and a real tablet. It cannot prove what a browser reports on real
+hardware either, so after changing a rule also check a real touchscreen laptop. The steps and
+the record of the results are in [Device checks](device-checks.md).
