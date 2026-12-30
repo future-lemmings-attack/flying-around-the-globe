@@ -83,7 +83,7 @@ After a successful build, `dist/` is uploaded as an artifact named `dist`. It ca
 
 ## Cloudflare deployment
 
-The site is a [Cloudflare Worker](https://developers.cloudflare.com/workers/static-assets/) that only serves static files, at `https://flying-around-the-globe.<subdomain>.workers.dev`. `<subdomain>` is the `workers.dev` subdomain of the Cloudflare account.
+The site is a [Cloudflare Worker](https://developers.cloudflare.com/workers/static-assets/) that serves the static game and, on `/earth/*`, the private [Earth package](#earth-package-route), at `https://flying-around-the-globe.<subdomain>.workers.dev`. `<subdomain>` is the `workers.dev` subdomain of the Cloudflare account.
 
 The CI workflow calls `.github/workflows/deploy.yml`, which publishes the `dist` artifact that `checks` produced in the same run. It does not build again.
 
@@ -100,6 +100,45 @@ The CI workflow calls `.github/workflows/deploy.yml`, which publishes the `dist`
 - The comment step edits the last comment of the `github-actions` bot. If another workflow starts commenting on pull requests, give the preview comment its own marker.
 
 `wrangler.jsonc` configures the Worker. The Wrangler version is pinned in `WRANGLER_VERSION` in `deploy.yml` and is not a project dependency, so Dependabot does not update it.
+
+### Earth package route
+
+`worker/index.ts` reads the private R2 bucket `flying-around-the-globe-assets`. It only
+reads; uploading belongs to the assets project. `run_worker_first` sends `/earth/*` to the
+Worker; it passes every other request to the static files (`ASSETS`).
+
+The checks of a `/earth/*` request run in this order:
+
+| Condition                                     | Answer                              |
+| --------------------------------------------- | ----------------------------------- |
+| Method other than `GET` and `HEAD`            | 405 with `Allow: GET, HEAD`         |
+| `Sec-Fetch-Site` missing or not `same-origin` | 403                                 |
+| Too many requests of the IP address           | 429 with `Retry-After: 60`          |
+| Path not on the list, or no bucket binding    | 404, without reading the bucket     |
+| Object missing                                | 404                                 |
+| Object found                                  | 200, without a body for `HEAD`      |
+| The limiter or the bucket fails               | 503; details only in the Worker log |
+
+- **Success** keeps the stored `Content-Type` and sends
+  `Cache-Control: public, max-age=31536000, immutable`. Errors send `no-store`.
+- **Allowed files:** `ALLOWED_KEY` in `worker/index.ts` lists them, in any `vX.Y.Z` folder.
+  **A new file name in the package needs a change there.** The game chooses the version
+  with `earth-assets.lock.json`, so a new version or a rollback needs no Worker change,
+  but the folder must stay in the bucket.
+- **Request limit:** 300 requests in 60 seconds for one IP address, from the
+  [measured requests](performance-baseline.md#request-limit). Cloudflare counts per
+  location and only approximately. A change needs both blocks of `wrangler.jsonc` and
+  `LIMIT_PERIOD` if the period changes.
+- **Bindings:** `EARTH_BUCKET` exists only in production. Bindings are not inherited by
+  `previews`, so it has its own `RATE_LIMITER` with another `namespace_id`, and every
+  Earth request of a preview that passes the checks gets 404.
+- **Limits of the protection:** `Sec-Fetch-Site` can be forged outside a browser, and a
+  player can save downloaded files. Browsers that do not send it (for example Safari
+  before 16.4) get 403.
+
+Tests: `tests/earth-worker.test.ts`, with replaced bindings and without Cloudflare access.
+To check the configuration without deploying, run `npm run build`, then
+`npx wrangler@<WRANGLER_VERSION> deploy --dry-run`.
 
 ### Build and deploy responsibilities
 

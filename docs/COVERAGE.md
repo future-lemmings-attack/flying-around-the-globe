@@ -31,6 +31,7 @@ Run `npm run test:coverage` with Node.js 24 to measure the modules listed under 
 - `src/smoke.ts`
 - `src/speed.ts`
 - `src/trail.ts`
+- `worker/index.ts`
 
 The V8 provider includes only those files; `src/main.ts` is outside the measured scope, and the [browser tests](browser-tests.md) cover it instead. CI keeps the existing test and build steps and publishes the coverage output in the job summary, including when a threshold fails.
 
