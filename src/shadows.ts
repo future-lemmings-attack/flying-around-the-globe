@@ -112,6 +112,27 @@ export function calculateShadowOffsetInto(
   return target;
 }
 
+/**
+ * Tells where the shadow of an object falls.
+ * Input: the place of the object, its positive height above the ground, and the vector that
+ * receives the way from the object to its shadow, along the surface.
+ * Returns the strength of the shadow, from 0 (invisible) to 1.
+ */
+export type ShadowCaster = (
+  position: THREE.Vector3,
+  height: number,
+  target: THREE.Vector3,
+) => number;
+
+/** The shadows of a constant day: the same direction everywhere, from SHADOW_CONFIG. */
+export const castConstantShadow: ShadowCaster = (position, height, target) => {
+  calculateShadowOffsetInto(position, height, target);
+  return 1;
+};
+
+/** Opacity of the shadow of the aircraft in full light. */
+const AIRCRAFT_SHADOW_OPACITY = 0.22;
+
 export interface SurfaceShadows {
   visibleCount: number;
   meshes: readonly THREE.Mesh[];
@@ -267,6 +288,8 @@ export function createSurfaceShadows(
  * @param scene scene that receives the shadow group
  * @param aircraft aircraft group whose world transform is followed
  * @param surfaceRadius surface radius callback for a normalized world direction
+ * @param excludedObjects parts of the aircraft without a shadow
+ * @param castShadow the light: castShadow() of dayNight.ts, or a constant day
  * @returns shadow system that updates the shadow mesh
  */
 export function createAircraftShadow(
@@ -274,6 +297,7 @@ export function createAircraftShadow(
   aircraft: THREE.Object3D,
   surfaceRadius: (direction: THREE.Vector3) => number,
   excludedObjects: readonly THREE.Object3D[] = [],
+  castShadow: ShadowCaster = castConstantShadow,
 ): AircraftShadowSystem {
   const aircraftClone = aircraft.clone(true);
   let mesh: THREE.Mesh | undefined;
@@ -301,7 +325,7 @@ export function createAircraftShadow(
       object.material = new THREE.MeshBasicMaterial({
         color: 0x171a1f,
         transparent: true,
-        opacity: 0.22,
+        opacity: AIRCRAFT_SHADOW_OPACITY,
         depthWrite: false,
         side: THREE.DoubleSide,
         stencilWrite: true,
@@ -320,7 +344,7 @@ export function createAircraftShadow(
       new THREE.MeshBasicMaterial({
         color: 0x171a1f,
         transparent: true,
-        opacity: 0.22,
+        opacity: AIRCRAFT_SHADOW_OPACITY,
         depthWrite: false,
         side: THREE.DoubleSide,
         stencilWrite: true,
@@ -335,6 +359,11 @@ export function createAircraftShadow(
   }
   aircraftClone.visible = true;
   scene.add(aircraftClone);
+  const materials: THREE.Material[] = [];
+  aircraftClone.traverse((object) => {
+    if (object instanceof THREE.Mesh)
+      materials.push(object.material as THREE.Material);
+  });
   if (!mesh) {
     throw new Error("Az árnyékmesh létrehozása nem sikerült.");
   }
@@ -392,7 +421,7 @@ export function createAircraftShadow(
         "Az objektummagasságnak pozitív, véges számnak kell lennie.",
       );
     }
-    calculateShadowOffsetInto(position, height, SCRATCH_OFFSET);
+    const strength = castShadow(position, height, SCRATCH_OFFSET);
     const direction = SCRATCH_DIRECTION.copy(position)
       .add(SCRATCH_OFFSET)
       .normalize();
@@ -420,7 +449,9 @@ export function createAircraftShadow(
         .sub(SCRATCH_POSITION);
       aircraftClone.position.add(SCRATCH_OFFSET);
     }
-    aircraftClone.visible = true;
+    for (const material of materials)
+      material.opacity = AIRCRAFT_SHADOW_OPACITY * strength;
+    aircraftClone.visible = strength > 0;
   }
 
   /**

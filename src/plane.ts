@@ -406,6 +406,9 @@ function buildPropeller() {
   return geometry;
 }
 
+/** How strongly the canopy mirrors the sky by day. */
+const CANOPY_REFLECTION = 1.2;
+
 /**
  * A repülőgép modellje.
  *
@@ -442,7 +445,7 @@ export function createPlane() {
       roughness: 0.05,
       metalness: 0.2,
       envMap: sky,
-      envMapIntensity: 1.2,
+      envMapIntensity: CANOPY_REFLECTION,
       transparent: true,
       opacity: 0.42,
       depthWrite: false,
@@ -492,6 +495,16 @@ export function createPlane() {
       canopy: 1,
       wheel: 2,
       fin: 1,
+    },
+
+    /**
+     * Darkens the reflections of the painted sky; the lamps of the scene do the rest.
+     *
+     * @param light the light at the plane, 1 by day; `nearLight` of dayNight.ts
+     */
+    setLight(light: Readonly<THREE.Color>): void {
+      body.material.envMapIntensity = light.g;
+      canopy.material.envMapIntensity = CANOPY_REFLECTION * light.g;
     },
 
     /**

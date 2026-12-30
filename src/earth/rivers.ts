@@ -104,12 +104,14 @@ export function projectRivers(
 
 /**
  * Creates the layer of the rivers. It is off, and it requests nothing until it is switched on.
- * Input: the download of the rivers, which may reject, and the surface of raiseTerrain().
+ * Input: the download of the rivers, which may reject, the surface of raiseTerrain(), and
+ * the direction of the Sun, see createRiverMesh().
  * Returns the switch, the lines, and the group with their mesh, which belongs in the scene.
  */
 export function createRiverLayer(
   load: () => Promise<River[]>,
   surfaceRadius: SurfaceRadius,
+  sunDirection?: Readonly<Vector3>,
 ) {
   let enabled = false;
   const group = new Group();
@@ -123,7 +125,7 @@ export function createRiverLayer(
   const prepare = async () => {
     try {
       const projected = projectRivers(await load(), surfaceRadius);
-      group.add(createRiverMesh(projected));
+      group.add(createRiverMesh(projected, sunDirection));
       lines = projected;
     } catch (cause) {
       console.warn("The rivers are missing.", cause);

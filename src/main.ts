@@ -36,8 +36,10 @@ import { createCityNameLayer } from "./cityNameLayer.ts";
 import { createDestinationGuide } from "./destinationGuide.ts";
 import { createDestinationPanel } from "./destinationPanel.ts";
 import { createEarth } from "./earth/createEarth.ts";
+import { createDayNight } from "./earth/dayNight.ts";
 import { createDestination, PIN_HEAD } from "./earth/destination.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
+import { createPictureMaterial } from "./earth/material.ts";
 import { createOcean } from "./earth/ocean.ts";
 import {
   highestRecommended,
@@ -316,12 +318,14 @@ async function loadFoam(
 
 /**
  * Creates the globe of the builds without the Earth package, with a brighter ocean.
- * Input: earth.png as a texture, which is only read here, and the anisotropy.
+ * Input: earth.png as a texture, which is only read here, the anisotropy, and the direction of
+ * the Sun.
  * Returns the mesh; it has its own copy of the picture.
  */
 function createPictureEarth(
   picture: THREE.Texture,
   anisotropy: number,
+  sunDirection: Readonly<THREE.Vector3>,
 ): THREE.Mesh {
   const image = picture.image as ImageBitmap;
   const canvas = document.createElement("canvas");
@@ -349,7 +353,7 @@ function createPictureEarth(
   texture.anisotropy = anisotropy;
   return new THREE.Mesh(
     new THREE.SphereGeometry(RADIUS, 96, 64),
-    new THREE.MeshBasicMaterial({ map: texture }),
+    createPictureMaterial(texture, sunDirection),
   );
 }
 
@@ -384,7 +388,8 @@ async function start() {
   });
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x071e31);
+  // The Sun, the lamps and the colour of the sky.
+  const dayNight = createDayNight(scene);
   const aspect = window.innerWidth / window.innerHeight;
   const camera = new THREE.PerspectiveCamera(
     verticalFov(aspect),
@@ -392,10 +397,6 @@ async function start() {
     0.05,
     100,
   );
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9eb0, 2.0));
-  const light = new THREE.DirectionalLight(0xffffff, 1.3);
-  light.position.set(6, 12, 8);
-  scene.add(light);
 
   // Already needed on the quality screen, which can also be resized.
   window.addEventListener("resize", () => {
@@ -430,10 +431,10 @@ async function start() {
   // It starts after the first frame, and only in the automatic mode.
   let automatic: ReturnType<typeof startAutomaticQuality> | undefined;
   if ("picture" in loaded) {
-    earth = createPictureEarth(loaded.picture, anisotropy);
+    earth = createPictureEarth(loaded.picture, anisotropy, dayNight.direction);
     loaded.dispose();
   } else {
-    earth = createEarth(loaded, anisotropy);
+    earth = createEarth(loaded, anisotropy, dayNight.direction);
     const material = earth.material as THREE.ShaderMaterial;
     ocean = createOcean(material);
     quality = createQualitySwitch({
@@ -476,22 +477,31 @@ async function start() {
   const speedometer = createSpeedometer(requiredElement("#speed"));
   const plane = createPlane();
   scene.add(plane.group);
-  const trails = createTrails(scene);
-  const smoke = createSmoke(scene);
+  const trails = createTrails(scene, dayNight.nearLight);
+  const smoke = createSmoke(scene, dayNight.nearLight);
   const maneuvers = createManeuvers();
   // The keyboard, the joystick and the buttons are connected only after the first frame.
   let controls: Readonly<Controls> = NO_CONTROLS;
-  const cloudSystem = createClouds(scene, RADIUS, ALTITUDE, flight.position);
+  const cloudSystem = createClouds(
+    scene,
+    RADIUS,
+    ALTITUDE,
+    flight.position,
+    dayNight.direction,
+  );
   const cloudShadows = createCloudShadows(
     scene,
     cloudSystem.clouds,
     cloudSystem.meshes,
     surfaceRadius,
+    dayNight.castShadow,
   );
   const aircraftShadow = createAircraftShadow(
     scene,
     plane.group,
     surfaceRadius,
+    [],
+    dayNight.castShadow,
   );
   const { clouds } = cloudSystem;
   const destination = createDestination(scene, surfaceRadius);
@@ -501,6 +511,7 @@ async function start() {
   const rivers = createRiverLayer(
     () => loader.loadRivers({ signal: failure.signal }),
     surfaceRadius,
+    dayNight.direction,
   );
   scene.add(rivers.group);
   const cameraPosition = new THREE.Vector3();
@@ -556,6 +567,11 @@ async function start() {
         names: cityNames.shown.map(({ id, x, y }) => ({ id, x, y })),
         // The number of the visible parts of rivers; 0 while they are off.
         rivers: rivers.lines.length,
+        // The light at the plane as a share of the daylight, the sine of the height of the
+        // Sun there, and the colour of the sky.
+        light: dayNight.light.toArray(),
+        sunHeight: flight.position.dot(dayNight.direction),
+        sky: (scene.background as THREE.Color).getHex(),
         // Every light of the scene.
         lights: scene.getObjectsByProperty("isLight", true).map((object) => {
           const { type, intensity, color, position } = object as THREE.Light;
@@ -588,6 +604,10 @@ async function start() {
     });
   }
 
+  // Lets a test move the Sun; the game itself never does it yet.
+  if (import.meta.env.MODE === "smoke")
+    Object.assign(window, { __setSun: dayNight.setSun });
+
   /**
    * Moves the game to the given time and draws it. The first call only draws the
    * starting state, because no time has passed yet.
@@ -606,6 +626,8 @@ async function start() {
     right.crossVectors(flight.position, flight.heading).normalize();
     basis.makeBasis(right, flight.position, flight.heading);
     plane.group.quaternion.setFromRotationMatrix(basis);
+    dayNight.update(flight.position);
+    plane.setLight(dayNight.nearLight);
     bank = updateBank(bank, controls, delta);
     plane.update(maneuvers, bank, time / 1000);
     aircraftShadow.update(maneuvers, bank, plane.model);
@@ -705,8 +727,12 @@ async function start() {
   // The plane can already be controlled, so these delay nothing.
   if (ocean) {
     loader.markFirstFrame();
-    void loadWaves(loader, ocean);
-    void loadFoam(loader, ocean);
+    const water = Promise.all([
+      loadWaves(loader, ocean),
+      loadFoam(loader, ocean),
+    ]);
+    // The benchmark waits until the textures are in the scene, or have failed.
+    if (benchmarking) Object.assign(window, { __waterSettled: water });
   }
 }
 

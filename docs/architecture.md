@@ -41,6 +41,7 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/earth/assets.ts`                | Loader of the Earth package                              | [Earth assets](earth-assets.md)                                              |
 | `src/earth/createEarth.ts`           | The globe made of the maps                               | [Earth surface](earth-surface.md)                                            |
 | `src/earth/material.ts`              | Material and shaders of the globe                        | [Earth surface](earth-surface.md)                                            |
+| `src/earth/dayNight.ts`              | The Sun, the lamps, the sky and the twilight             | [Day and night](day-night.md)                                                |
 | `src/earth/ocean.ts`                 | Moving waves and foam                                    | [Ocean](ocean.md)                                                            |
 | `src/earth/terrain.ts`               | Mountains and the height of the ground                   | [Terrain](terrain.md)                                                        |
 | `src/earth/rivers.ts`                | Lines of the rivers on the terrain, and their layer      | [Rivers](rivers.md)                                                          |
@@ -63,7 +64,7 @@ current step, except during step 4:
 
 1. It creates the renderer, with the pixel ratio limited to 1.5, and adds its canvas to
    `#app`.
-2. It creates the scene, the camera and the lights.
+2. It creates the scene, the camera, and the Sun with its lamps, see [Day and night](day-night.md).
 3. `detectControlScheme()` chooses the joystick or the keyboard for the whole session, see
    [Controls](controls.md). It selects the control guide of the next step and whether the
    joystick and the action buttons are shown.
@@ -97,7 +98,8 @@ slower than real time.
 1. `stepFlight()` moves the maneuver and the flight.
 2. The compass and the speed HUD are updated.
 3. The plane is placed on its path, above the [terrain](terrain.md#flying-above-the-terrain),
-   and gets its bank and maneuver.
+   and gets its bank and maneuver. The lamps, the sky and the light of the plane follow its place,
+   see [Day and night](day-night.md).
 4. The shadow of the plane, the trails and the smoke follow the visible plane.
 5. `dissipateClouds()` pushes away the touched clouds, then the clouds move, and their
    shadows follow, and the [waves and the foam](ocean.md) move.

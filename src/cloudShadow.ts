@@ -2,8 +2,9 @@ import * as THREE from "three";
 import type { Cloud } from "./flight.ts";
 import {
   AIRCRAFT_STENCIL_BIT,
-  calculateShadowOffsetInto,
+  castConstantShadow,
   SHADOW_CONFIG,
+  type ShadowCaster,
 } from "./shadows.ts";
 
 const SHADOW_OPACITY = 0.18;
@@ -20,6 +21,7 @@ export interface CloudShadowSystem {
  * @param clouds a felhők logikai állapota
  * @param cloudMeshes a felhők állapotával azonos sorrendű mesh-ek
  * @param surfaceRadius a felszín sugara a megadott, nem módosítható egységvektor irányában
+ * @param castShadow the light: castShadow() of dayNight.ts, or a constant day
  * @returns az árnyékokat frissítő és felszabadító rendszer
  */
 export function createCloudShadows(
@@ -27,6 +29,7 @@ export function createCloudShadows(
   clouds: Cloud[],
   cloudMeshes: readonly THREE.Mesh[],
   surfaceRadius: (direction: THREE.Vector3) => number,
+  castShadow: ShadowCaster = castConstantShadow,
 ): CloudShadowSystem {
   const shadowGroup = new THREE.Group();
   scene.add(shadowGroup);
@@ -140,7 +143,7 @@ export function createCloudShadows(
           "Az objektummagasságnak pozitív, véges számnak kell lennie.",
         );
       }
-      calculateShadowOffsetInto(worldPosition, height, shadowOffset);
+      const strength = castShadow(worldPosition, height, shadowOffset);
       shadowDirection.copy(worldPosition).add(shadowOffset).normalize();
       const radius = surfaceRadius(shadowDirection);
       if (!Number.isFinite(radius) || radius <= 0) {
@@ -156,7 +159,7 @@ export function createCloudShadows(
       shadowMesh.quaternion.copy(worldQuaternion);
       shadowMesh.scale.copy(worldScale);
 
-      shadowMesh.visible = true;
+      shadowMesh.visible = strength > 0;
 
       // A felhő shaderének idő- és zajértékeit is átvesszük.
       const sourceMaterial = cloudMesh.material as THREE.ShaderMaterial;
@@ -168,7 +171,7 @@ export function createCloudShadows(
       shadowMaterial.uniforms.uSeed.value = sourceMaterial.uniforms.uSeed.value;
 
       shadowMaterial.uniforms.uOpacity.value =
-        sourceMaterial.uniforms.uOpacity.value;
+        sourceMaterial.uniforms.uOpacity.value * strength;
     }
   }
 

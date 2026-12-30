@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SUN_SHADER } from "./earth/dayNight.ts";
 import type { Cloud } from "./flight.ts";
 import {
   CLOUD_GROUP_SPREAD,
@@ -30,10 +31,14 @@ const REGION_ENTRY = { min: 0.67, max: 0.73 };
 const REGION_FADE = { min: 0.42, max: 0.6 };
 
 const vertexShader = `
+  ${SUN_SHADER}
   varying vec2 vUv;
+  // The light of the Sun; a cloud is small, so its corners are enough.
+  varying vec3 vLight;
 
   void main() {
     vUv = uv;
+    vLight = sunlight(normalize((modelMatrix * vec4(position, 1.0)).xyz));
 
     gl_Position = projectionMatrix
       * modelViewMatrix
@@ -47,6 +52,7 @@ const fragmentShader = `
   uniform float uOpacity;
 
   varying vec2 vUv;
+  varying vec3 vLight;
 
   // Véletlenszerű zaj.
   float random(vec2 st) {
@@ -150,6 +156,9 @@ const fragmentShader = `
     0.75
     );
 
+    // These colours are sRGB, but the light is linear.
+    cloudColor *= pow(vLight, vec3(1.0 / 2.2));
+
     gl_FragColor = vec4(cloudColor, alpha);
   }
 `;
@@ -175,6 +184,7 @@ export interface CloudSystem {
  * @param radius a Föld sugara világegységben
  * @param altitude a felhők magassága a felszín felett
  * @param center a kép közepének kezdeti iránya a gömb közepétől
+ * @param sunDirection the shared direction of the Sun; without it, it is day everywhere
  * @returns a felhők állapota, a gyökércsoport és a képkockánkénti `update()`,
  *   amelynek a kép közepének aktuális irányát kell átadni
  */
@@ -183,6 +193,7 @@ export function createClouds(
   radius: number,
   altitude: number,
   center: THREE.Vector3,
+  sunDirection: Readonly<THREE.Vector3> = new THREE.Vector3(),
 ): CloudSystem {
   const random = randomGenerator(34);
 
@@ -319,6 +330,7 @@ export function createClouds(
           uTime: { value: random() * 100 },
           uSeed: { value: random() * 100 },
           uOpacity: { value: opacity },
+          sunDirection: { value: sunDirection },
         },
         transparent: true,
         depthWrite: false,

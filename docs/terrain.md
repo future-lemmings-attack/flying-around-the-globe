@@ -88,7 +88,8 @@ plane `FLIGHT_ALTITUDE` (0.52) above this average.
 
 The camera is tilted by only 25°, so the shape alone would hardly be visible. The fragment
 shader makes the slopes lighter on one side and darker on the other. The light comes from the
-side opposite to the shadows (`SHADOW_CONFIG`), everywhere on the Earth.
+[Sun](day-night.md). Closer than 30° to overhead the shading gets weaker, and right under the Sun
+there is none. A globe without a Sun uses the side opposite to `SHADOW_CONFIG` everywhere.
 
 - Flat ground keeps the colour of the maps.
 - Water is not shaded. The grid is coarse, so it also raises a little water at the shores.

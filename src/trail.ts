@@ -22,9 +22,13 @@ const ROW = STRANDS * ACROSS;
 /**
  * A csíkok létrehozása és hozzáadása a jelenethez.
  *
+ * @param light a fény színe; a hívó módosíthatja, a csíkok követik
  * @returns `mesh`: a kirajzolt háló; `update()`: képkockánként léptet
  */
-export function createTrails(scene: THREE.Scene) {
+export function createTrails(
+  scene: THREE.Scene,
+  light: Readonly<THREE.Color> = new THREE.Color(1, 1, 1),
+) {
   // A mintákon túl egy sor a csíkok eleje, amely minden képkockán mozog.
   const rows = MAX_SAMPLES + 1;
   const positions = new Float32Array(rows * ROW * 3);
@@ -57,6 +61,8 @@ export function createTrails(scene: THREE.Scene) {
       side: THREE.DoubleSide,
     }),
   );
+  // The shared object, so the material follows every change of the light.
+  mesh.material.color = light as THREE.Color;
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
   scene.add(mesh);

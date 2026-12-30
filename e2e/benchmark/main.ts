@@ -70,7 +70,10 @@ async function until<Value>(name: string, read: () => Value | undefined) {
 }
 
 type GameWindow = Window &
-  typeof globalThis & { __earthRenderer?: WebGLRenderer };
+  typeof globalThis & {
+    __earthRenderer?: WebGLRenderer;
+    __waterSettled?: Promise<unknown>;
+  };
 
 /** The Earth requests of the game in the frame, with their paths in the package. */
 const earthRequests = (game: GameWindow) =>
@@ -173,16 +176,13 @@ function readRenderer(game: GameWindow) {
   };
 }
 
-/** Waits until the late requests for the water have ended, well or badly. */
-const waterSettled = (game: GameWindow) =>
-  until(
-    "water",
-    () =>
-      earthRequests(game).filter(
-        ({ name, responseEnd }) =>
-          /(wave-a|wave-b|noise)\.png$/.test(name) && responseEnd > 0,
-      ).length >= 3,
-  );
+/**
+ * Waits until the late textures of the water are in the scene, or have failed. The end of
+ * their requests is not enough, because a slow computer decodes them much later.
+ */
+const waterSettled = async (game: GameWindow) => {
+  await until("water", () => game.__waterSettled);
+};
 
 /** Waits for the file of the rivers, which the game loads after its first frame. */
 async function riversLoaded(game: GameWindow) {

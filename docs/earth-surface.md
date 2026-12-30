@@ -4,7 +4,7 @@ The globe shows the daytime land, the ocean and the lakes in their real places. 
 from the four maps of the chosen [detail level](graphics-quality.md), which the
 [browser loader](earth-assets.md#the-browser-loader) downloads. The mountains
 are described in [Terrain](terrain.md), and the moving water in [Ocean](ocean.md). The
-surface does not react to the lights of the scene.
+light of the Sun is described in [Day and night](day-night.md).
 
 ## Files
 
@@ -34,7 +34,8 @@ color = mix(base, LAKE_COLOR, lakes.r)
 ```
 
 The slopes of the land are then made lighter or darker, see
-[Terrain](terrain.md#shading). Flat ground keeps this colour. The ocean gets its waves and foam,
+[Terrain](terrain.md#shading), and everything is multiplied by the [light](day-night.md#the-model). Flat ground
+keeps this colour by day. The ocean gets its waves and foam,
 and the lakes their glint, before the mixing, see [Ocean](ocean.md).
 
 - **`surface.png`:** red is 0 for ocean and 1 for land. Green is the distance from the shore,

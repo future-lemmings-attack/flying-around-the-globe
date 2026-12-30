@@ -11,7 +11,7 @@ of them, the Danube too, come from one file of the [Earth package](earth-assets.
 | `src/earth/rivers.ts`               | `parseRivers()`, `projectRivers()`, `createRiverLayer()`  |
 | `src/earth/riverMesh.ts`            | `createRiverMesh()`: the strips and their material        |
 | `src/earth/shaders/river.vert.glsl` | Width, depth and the fading at the horizon                |
-| `src/earth/shaders/river.frag.glsl` | Colour                                                    |
+| `src/earth/shaders/river.frag.glsl` | Colour, with the light of the [Sun](day-night.md)         |
 | `src/riverSwitch.ts`                | `createRiverSwitch()`: the "Show rivers" switch           |
 | `src/earth/assets.ts`               | `loadRivers()`: the download                              |
 | `src/scale.ts`                      | `RIVER_WIDTH`, `RIVER_DEPTH_LEAD`                         |
