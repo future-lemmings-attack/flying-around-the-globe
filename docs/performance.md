@@ -105,7 +105,8 @@ minutes:
 
 1. **Windows:** flights of 60 seconds (`seconds`) in 1K and 4K, with and without the moving water. The frame
    times are divided and rated by the code of the game. The table shows the smallest and the largest median
-   and P95 of the windows, and how many windows are slow and fast.
+   and P95 of the windows, and how many windows are slow and fast. A flight lasts at least one complete window:
+   a frame counts at most 250 ms, so with very long frames this takes more than 5 seconds.
 2. **Changes:** 1K → 2K → 4K → 2K → 1K in one flight, `repeats` times, with the buttons of the panel. A frame
    is disturbed if it is more than 1.5 times as long as the P95 of the second before the change.
 3. **Resources:** the textures and geometries before and after all the changes. They must be equal.

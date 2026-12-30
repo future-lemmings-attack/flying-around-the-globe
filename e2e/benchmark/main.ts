@@ -138,8 +138,16 @@ async function measureStart(level: EarthResolution, cache: "cold" | "warm") {
   };
 }
 
-/** Collects the frame times of the game. Input: its window and the length in ms. */
-const collectFrames = (game: GameWindow, length: number) =>
+/**
+ * Collects the frame times of the game.
+ * Input: its window, the length in ms, and optionally a function that tells whether the times
+ * are enough; until then the measurement goes on after the length too.
+ */
+const collectFrames = (
+  game: GameWindow,
+  length: number,
+  enough: (times: number[]) => boolean = () => true,
+) =>
   new Promise<number[]>((resolve) => {
     const times: number[] = [];
     let first: number | undefined;
@@ -148,7 +156,7 @@ const collectFrames = (game: GameWindow, length: number) =>
       if (first === undefined) first = time;
       else times.push(time - previous);
       previous = time;
-      if (time - first >= length) resolve(times);
+      if (time - first >= length && enough(times)) resolve(times);
       else game.requestAnimationFrame(next);
     };
     game.requestAnimationFrame(next);
@@ -374,7 +382,12 @@ async function measureAdaptive(): Promise<BenchmarkResult> {
       await controllable;
       await riversLoaded(game);
       await Promise.all([sleep(warmupMs), waterSettled(game)]);
-      const times = await collectFrames(game, setting("seconds", 60) * 1000);
+      // Long frames count less than their time, so a slow computer needs longer for a window.
+      const times = await collectFrames(
+        game,
+        setting("seconds", 60) * 1000,
+        (collected) => splitWindows(collected).length > 0,
+      );
       const split = splitWindows(times);
       const ratings = split.map(rateWindow);
       const statistics = split.map(frameStatistics);
