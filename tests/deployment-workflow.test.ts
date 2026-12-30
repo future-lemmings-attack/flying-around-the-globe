@@ -265,10 +265,9 @@ test("AC8: wrangler serves dist as static assets on workers.dev", () => {
   assert.equal(error, undefined);
   assert.equal(config.name, "flying-around-the-globe");
   assert.match(config.compatibility_date, /^\d{4}-\d{2}-\d{2}$/);
-  assert.deepEqual(config.assets, { directory: "./dist" });
+  // KAN-58: the Worker serves /earth/* and hands the rest to the static files.
+  assert.equal(config.assets.directory, "./dist");
   assert.equal(config.workers_dev, true);
-  assert.deepEqual(config.previews, {});
-  assert.equal(config.main, undefined);
   // A Worker a gyökérről szolgál ki, nem kell külön alapútvonal.
   assert.doesNotMatch(read("package.json"), /--base/);
 });

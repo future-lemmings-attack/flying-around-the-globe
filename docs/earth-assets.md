@@ -127,6 +127,9 @@ The plugin answers every request under `/earth/`. Everything else, including
 
 ### Asset source
 
+On the deployed site, a `remote` build reads `/earth/<version>/` from the
+[Worker route](ci.md#earth-package-route), which serves the private bucket.
+
 `VITE_EARTH_ASSET_SOURCE` may be empty or `local` in every command. `remote` is
 accepted only by a build, and only if the process environment has all of these:
 

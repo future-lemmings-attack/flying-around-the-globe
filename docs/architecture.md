@@ -53,6 +53,7 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/cityNameLayer.ts`               | Names of the cities over the picture                     | [Destination](destination.md)                                                |
 | `src/destinationGuide.ts`            | Arrow to the destination and the arrival                 | [Destination](destination.md)                                                |
 | `src/destinationPanel.ts`            | Button and panel of the destination                      | [Destination](destination.md)                                                |
+| `worker/index.ts`                    | Cloudflare Worker: serves the private Earth package      | [Deployment](ci.md#earth-package-route)                                      |
 
 Only `src/main.ts` connects the parts. The movement, input and speed modules do not
 touch the scene, so Vitest can test them without a browser.

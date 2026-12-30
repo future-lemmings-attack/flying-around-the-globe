@@ -35,6 +35,7 @@ export default defineConfig({
         "src/smoke.ts",
         "src/speed.ts",
         "src/trail.ts",
+        "worker/index.ts",
       ],
       reporter: ["text", "json-summary"],
       thresholds,
