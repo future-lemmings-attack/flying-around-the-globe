@@ -12,10 +12,15 @@ change, so every city, shore and mountain keeps its place.
 | `src/earth/shaders/earth.frag.glsl`   | The light on the globe, the slopes and the direction of the glint                     |
 | `src/earth/shaders/picture.frag.glsl` | The light on the globe of `earth.png`, `createPictureMaterial()`                      |
 | `src/dayNightPanel.ts`                | `createDayNightPanel()`: the "Time of day" button and panel                           |
+| `src/earth/cityLights.ts`             | `createCityLights()`: the layer of the city lights                                    |
+| `src/earth/shaders/night.glsl`        | `addCityLights()`: the picture of the city lights                                     |
+| `src/cityLightSwitch.ts`              | `createCityLightSwitch()`: the "City lights at night" switch                          |
 | `src/frameClock.ts`                   | `createFrameClock()`: the game time between two frames                                |
 | `src/main.ts`                         | `start()` creates the Sun; `drawFrame()` updates it                                   |
 | `tests/day-night.test.ts`             | The rules: a simulated flight over the border, the lamps and the shadows              |
 | `tests/solar-time.test.ts`            | The time of the day, driven by a test clock                                           |
+| `tests/city-lights.test.ts`           | The download and the state of the city lights                                         |
+| `e2e/city-lights.e2e.ts`              | The city lights in the picture and in the game                                        |
 | `e2e/day-night.e2e.ts`                | The picture: every layer, the contrast at night, and the game                         |
 
 ## The model
@@ -85,11 +90,47 @@ The player chooses in the "Time of day" panel between **Constant day** (the star
 closes the other panels; the returned function closes this one, and `start()` calls it when another
 panel opens. The layout in `src/style.css` moves the button for narrow and very low windows.
 
+## The city lights
+
+"City lights at night" in the "Time of day" panel shows where people live. It is off at every start and is
+not saved, because its map, `night/lights.jpg`, is 0.6 MB that a flight by day does not need. In the
+constant day the switch works too, but nothing shines, because everything visible is in daylight.
+
+`night.glsl` adds the lights to the finished colour of the ground:
+
+```text
+night = 1 - smoothstep(CITY_LIGHT_TWILIGHT.full, CITY_LIGHT_TWILIGHT.none, height)
+light = CITY_LIGHT_COLOR * night * dryLand * map * map
+```
+
+- **`height`** is the height of the Sun at the place, without the slope of the ground. The dark side of
+  a mountain by day therefore has no lights. They start around the sunset and end around the sunrise.
+- **`dryLand`** is the cover of the land without the lakes, from the [masks](earth-surface.md#mixing). The
+  map itself has lights on about 1% of the ocean, for example ships and oil rigs.
+- **`map`** is squared, so the centre of a city stands out from the glow around it.
+
+`createCityLights(material, anisotropy, load)` is off when it is created and requests nothing.
+
+- `setEnabled(true)` downloads the map the first time and writes the uniforms. It resolves to whether the
+  map is ready, and never rejects. Later calls send no request.
+- `setEnabled(false)` hides the lights at once, also during a download. The map is kept.
+- `visible` tells whether the lights are on and the map has arrived.
+- After a failure the flight goes on, the switch turns off and the text under it says so. Switching it
+  on again is the retry.
+
+The map does not depend on the list of the cities: each can fail alone. It is the same for every
+[detail level](graphics-quality.md), so a change of the level keeps it. The builds without the Earth
+package have no map, so they hide the switch.
+
+While the lights are off, the shader does not read the map. [`suite=lights`](performance.md#comparing-the-city-lights)
+measures the cost, see the [Performance baseline](performance-baseline.md#city-lights).
+
 ## What follows the Sun
 
 | Layer                                   | Light                                                                               |
 | --------------------------------------- | ----------------------------------------------------------------------------------- |
 | Globe, foam, lakes, rivers              | `light` of every pixel or point                                                     |
+| City lights                             | Only at night, by the height of the Sun                                             |
 | Slopes, waves                           | The side towards the Sun is lighter                                                 |
 | Glint of the water                      | Where the water mirrors the Sun; none below the horizon                             |
 | Clouds                                  | `light` of their own place. Their colours are sRGB, so it is converted              |
@@ -101,16 +142,17 @@ panel opens. The layout in `src/style.css` moves the button for narrow and very 
 
 ## Tuning
 
-| Constant                             | Effect                                                                           |
-| ------------------------------------ | -------------------------------------------------------------------------------- |
-| `TWILIGHT`                           | Width and colour of the twilight. A narrow band changes faster during the flight |
-| `NIGHT_LIGHT`                        | Brightness of the night                                                          |
-| `NEAR_NIGHT`                         | Brightness of the plane and its trails at night                                  |
-| `START_SUN`                          | Where the Sun is overhead. The start of the flight must stay by day              |
-| `AMBIENT_INTENSITY`, `SUN_INTENSITY` | The two lamps, so only the plane                                                 |
-| `SHADOW_FADE`, `LONGEST_SHADOW`      | End and length of the shadows                                                    |
-| `DAY_LIMIT`, `SUN_RATE`              | How far the Sun of the constant day may be, and how fast it turns                |
-| `DAY_SECONDS`, `DAY_SPEED`           | Length of a day at speed 1, and the range of the slider                          |
+| Constant                                  | Effect                                                                                   |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `TWILIGHT`                                | Width and colour of the twilight. A narrow band changes faster during the flight         |
+| `NIGHT_LIGHT`                             | Brightness of the night                                                                  |
+| `NEAR_NIGHT`                              | Brightness of the plane and its trails at night                                          |
+| `START_SUN`                               | Where the Sun is overhead. The start of the flight must stay by day                      |
+| `AMBIENT_INTENSITY`, `SUN_INTENSITY`      | The two lamps, so only the plane                                                         |
+| `SHADOW_FADE`, `LONGEST_SHADOW`           | End and length of the shadows                                                            |
+| `CITY_LIGHT_TWILIGHT`, `CITY_LIGHT_COLOR` | When the city lights appear, and their colour and brightness; in `src/earth/material.ts` |
+| `DAY_LIMIT`, `SUN_RATE`                   | How far the Sun of the constant day may be, and how fast it turns                        |
+| `DAY_SECONDS`, `DAY_SPEED`                | Length of a day at speed 1, and the range of the slider                                  |
 
 The contrast of the plane and of the trails must stay above 3:1 over snow at night. A brighter
 `NIGHT_LIGHT` therefore needs a higher `NEAR_NIGHT`; `e2e/day-night.e2e.ts` checks it.
@@ -132,7 +174,7 @@ everywhere, and the direction of `SHADOW_CONFIG`. Many tests draw the globe like
   The shadows of the clouds are such copies; they get their light from `castShadow()`.
 - **Tests:** in smoke mode `window.__setSun(lat, lon)` moves the Sun and holds it until the next
   choice of a mode. `__flightSmoke()` returns `light`, `sunHeight` and `sky` at the plane, and
-  `dayMode`, `daySpeed`, `dayPhase` and `sun` (the direction). `tests/solar-time.test.ts` checks the
+  `dayMode`, `daySpeed`, `dayPhase`, `sun` (the direction) and `cityLights` (whether they are visible). `tests/solar-time.test.ts` checks the
   time with a test clock, `e2e/day-night.e2e.ts` the panel, the background and the layout. A real
   switch of the browser tab has to be tried by hand.
-- **Not included:** there is no pause, and the cities have no lights.
+- **Not included:** there is no pause. The city lights do not light the clouds or the plane.

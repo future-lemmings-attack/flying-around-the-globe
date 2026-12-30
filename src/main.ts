@@ -37,6 +37,8 @@ import { createCityNameLayer } from "./cityNameLayer.ts";
 import { createDestinationGuide } from "./destinationGuide.ts";
 import { createDestinationPanel } from "./destinationPanel.ts";
 import { createDayNightPanel } from "./dayNightPanel.ts";
+import { createCityLightSwitch } from "./cityLightSwitch.ts";
+import { createCityLights } from "./earth/cityLights.ts";
 import { createEarth } from "./earth/createEarth.ts";
 import { createDayNight, createSolarTime } from "./earth/dayNight.ts";
 import { createDestination, PIN_HEAD } from "./earth/destination.ts";
@@ -430,6 +432,8 @@ async function start() {
   let ocean: ReturnType<typeof createOcean> | undefined;
   // It has no other levels either.
   let quality: ReturnType<typeof createQualitySwitch> | undefined;
+  // earth.png has no map of the city lights either.
+  let cityLights: ReturnType<typeof createCityLights> | undefined;
   // It starts after the first frame, and only in the automatic mode.
   let automatic: ReturnType<typeof startAutomaticQuality> | undefined;
   if ("picture" in loaded) {
@@ -439,6 +443,9 @@ async function start() {
     earth = createEarth(loaded, anisotropy, dayNight.direction);
     const material = earth.material as THREE.ShaderMaterial;
     ocean = createOcean(material);
+    cityLights = createCityLights(material, anisotropy, () =>
+      loader.loadLights({ signal: failure.signal }),
+    );
     quality = createQualitySwitch({
       ...{ material, maps: loaded, resolution, anisotropy },
       load: loader.loadMaps,
@@ -574,6 +581,8 @@ async function start() {
         names: cityNames.shown.map(({ id, x, y }) => ({ id, x, y })),
         // The number of the visible parts of rivers; 0 while they are off.
         rivers: rivers.lines.length,
+        // Whether the city lights are on and their map has arrived.
+        cityLights: cityLights?.visible ?? false,
         // The light at the plane as a share of the daylight, the sine of the height of the
         // Sun there, and the colour of the sky.
         light: dayNight.light.toArray(),
@@ -709,6 +718,7 @@ async function start() {
   const closeDayNight = createDayNightPanel(solarTime, () =>
     otherPanels.forEach((close) => close()),
   );
+  if (cityLights) createCityLightSwitch(cityLights);
   // Only the package has other levels, the list of the cities and the rivers.
   if (quality) {
     createRiverSwitch(rivers);

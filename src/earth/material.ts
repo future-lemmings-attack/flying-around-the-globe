@@ -16,6 +16,7 @@ import { FOAM_SIZE, WAVES } from "./ocean.ts";
 import earthShader from "./shaders/earth.frag.glsl?raw";
 import vertexShader from "./shaders/earth.vert.glsl?raw";
 import foamShader from "./shaders/foam.glsl?raw";
+import nightShader from "./shaders/night.glsl?raw";
 import pictureShader from "./shaders/picture.frag.glsl?raw";
 import oceanShader from "./shaders/ocean.glsl?raw";
 
@@ -48,6 +49,15 @@ export const LAKE_GLINT_SHARPNESS = 90;
 
 /** Opacity of the densest foam. */
 export const FOAM_STRENGTH = 0.7;
+
+/** Colour of the brightest city lights, in sRGB. It is added to the ground. */
+export const CITY_LIGHT_COLOR = 0xffd9a0;
+
+/**
+ * The twilight of the city lights: the height of the Sun where they are full and where they end,
+ * as the sine of the angle above the horizon. They start around the sunset.
+ */
+export const CITY_LIGHT_TWILIGHT = { full: -0.15, none: 0.05 } as const;
 
 /** Returns a normal map of flat water, used until the real ones arrive. */
 function createFlatWater(): Texture {
@@ -110,7 +120,8 @@ export function setMaps(
  * Sun, which is shared and not copied. Without it, it is day everywhere, and the light comes
  * from the side opposite to SHADOW_CONFIG.
  * Returns the material. It does not own the maps. Its water is static and has no foam until
- * createOcean() of ocean.ts starts them.
+ * createOcean() of ocean.ts starts them, and no city lights until createCityLights() of
+ * cityLights.ts switches them on.
  */
 export function createEarthMaterial(
   maps: EarthMaps,
@@ -124,7 +135,8 @@ export function createEarthMaterial(
   const flatWater = createFlatWater();
   return new ShaderMaterial({
     vertexShader,
-    fragmentShader: SUN_SHADER + oceanShader + foamShader + earthShader,
+    fragmentShader:
+      SUN_SHADER + oceanShader + foamShader + nightShader + earthShader,
     uniforms: {
       sunDirection: { value: sunDirection },
       landMap: { value: land },
@@ -158,6 +170,13 @@ export function createEarthMaterial(
       foamStrength: { value: 0 },
       foamOpacity: { value: FOAM_STRENGTH },
       foamScale: { value: 1 / FOAM_SIZE },
+      // Changed by createCityLights(); the map is not read at strength 0.
+      cityLightMap: { value: flatWater },
+      cityLightStrength: { value: 0 },
+      cityLightColor: { value: new Color(CITY_LIGHT_COLOR) },
+      cityLightTwilight: {
+        value: new Vector2(CITY_LIGHT_TWILIGHT.full, CITY_LIGHT_TWILIGHT.none),
+      },
     },
   });
 }

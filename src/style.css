@@ -805,6 +805,10 @@ canvas {
   min-height: 44px;
   cursor: pointer;
 }
+#day-night label[hidden],
+#city-lights-status:empty {
+  display: none;
+}
 #day-night label[for] {
   min-height: 0;
   cursor: default;
@@ -813,7 +817,8 @@ canvas {
   margin: 0;
   accent-color: #5df06e;
 }
-#day-night input[type="radio"] {
+#day-night input[type="radio"],
+#day-night input[type="checkbox"] {
   width: 1.2rem;
   height: 1.2rem;
 }

@@ -424,6 +424,11 @@ test.describe("the build without the Earth package", () => {
     // No rivers either (KAN-50).
     await expect(page.locator("#rivers-toggle")).toBeHidden();
     expect(requests.join()).not.toContain("rivers");
+    // No city lights either, but the time of the day can be changed (KAN-55).
+    await page.getByRole("button", { name: "Time of day" }).click();
+    await expect(page.locator("#day-night")).toBeVisible();
+    await expect(page.locator("#city-lights-toggle")).toBeHidden();
+    await page.getByRole("button", { name: "Time of day" }).click();
     // The camera is tilted here too: space shows in the upper corner (KAN-56 AC10).
     const image = (await page.screenshot()).toString("base64");
     const corner = await page.evaluate(async (data) => {

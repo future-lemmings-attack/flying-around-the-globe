@@ -405,3 +405,26 @@ test("KAN-54 AC7: the time of the day is documented", () => {
   for (const path of ["src/dayNightPanel.ts", "src/frameClock.ts"])
     assert.ok(read("docs/architecture.md").includes(path), path);
 });
+
+test("KAN-55 AC6, AC7: the lights of the cities are documented", () => {
+  const day = read("docs/day-night.md");
+  for (const topic of [
+    ...["## The city lights", "src/earth/cityLights.ts", "night.glsl"],
+    ...["src/cityLightSwitch.ts", "createCityLights(", "setEnabled("],
+    ...["City lights at night", "night/lights.jpg", "CITY_LIGHT_TWILIGHT"],
+    ...["CITY_LIGHT_COLOR", "e2e/city-lights.e2e.ts", "suite=lights"],
+  ])
+    assert.ok(day.includes(topic), topic);
+  // A sentence that was true only until this change.
+  assert.doesNotMatch(day, /the cities have no lights/);
+  const architecture = read("docs/architecture.md");
+  for (const path of ["src/earth/cityLights.ts", "src/cityLightSwitch.ts"])
+    assert.ok(architecture.includes(path), path);
+  assert.ok(read("docs/earth-assets.md").includes("loadLights(options)"));
+  assert.ok(read("docs/browser-tests.md").includes("city-lights.e2e.ts"));
+  assert.ok(read("docs/performance.md").includes("suite=lights"));
+  assert.match(
+    read("docs/performance-baseline.md"),
+    /## City lights\n[\s\S]*\| off +\|[\s\S]*\| on +\|/,
+  );
+});

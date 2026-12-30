@@ -98,6 +98,25 @@ test("KAN-50 AC4: the flights with and without the rivers are compared", () => {
     assert.ok(text.includes(row), `${row} in\n${text}`);
 });
 
+test("KAN-55 AC6: the flights with and without the city lights are compared", () => {
+  assert.doesNotMatch(formatBenchmark(result), /City lights \|/);
+  const flight = { ...result.flights[0], averageMs: 10, p95Ms: 12 };
+  const text = formatBenchmark({
+    ...result,
+    flights: [
+      { ...flight, cityLights: false },
+      { ...flight, cityLights: true, averageMs: 11, p95Ms: 13 },
+    ],
+  });
+  for (const row of [
+    "| City lights | Flights | Average ms | P95 ms | Draw calls | Triangles |",
+    "| off | 1 | 10.0 | 12.0 | 40 | 1000 |",
+    "| on | 1 | 11.0 | 13.0 | 40 | 1000 |",
+  ])
+    assert.ok(text.includes(row), `${row} in\n${text}`);
+  assert.doesNotMatch(text, /Rivers \|/);
+});
+
 test("KAN-52 AC6: the windows of the frame times and the repeated changes are listed", () => {
   assert.doesNotMatch(formatBenchmark(result), /Windows|Longest frame/);
   const text = formatBenchmark({

@@ -36,7 +36,8 @@ color = mix(base, LAKE_COLOR, lakes.r)
 The slopes of the land are then made lighter or darker, see
 [Terrain](terrain.md#shading), and everything is multiplied by the [light](day-night.md#the-model). Flat ground
 keeps this colour by day. The ocean gets its waves and foam,
-and the lakes their glint, before the mixing, see [Ocean](ocean.md).
+and the lakes their glint, before the mixing, see [Ocean](ocean.md). The [city lights](day-night.md#the-city-lights)
+are added last.
 
 - **`surface.png`:** red is 0 for ocean and 1 for land. Green is the distance from the shore,
   used by the [foam](ocean.md#foam). Blue is the depth and is not used.

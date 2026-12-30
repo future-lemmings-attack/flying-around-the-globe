@@ -1,7 +1,13 @@
 // Browser loader of the Earth asset package. It downloads and decodes the files the
 // game needs, always from the game's own origin and from the version in the lock.
 // Usage, errors and cleanup are described in docs/earth-assets.md.
-import { NoColorSpace, SRGBColorSpace, Texture, type ColorSpace } from "three";
+import {
+  NoColorSpace,
+  RedFormat,
+  SRGBColorSpace,
+  Texture,
+  type ColorSpace,
+} from "three";
 import { parseCities, type City } from "./cities.ts";
 import { parseRivers, type River } from "./rivers.ts";
 import { version } from "../../earth-assets.lock.json";
@@ -52,6 +58,8 @@ type Layer = Texture | Uint16Array | City[] | River[];
 const CITIES_FILE = "cities/cities.json";
 /** The path of the optional rivers in the package, one file for the whole world. */
 const RIVERS_FILE = "rivers/global.geojson";
+/** The path of the optional map of the city lights in the package, the same for every level. */
+const LIGHTS_FILE = "night/lights.jpg";
 
 /**
  * A file, the colour space of its texture, and whether the browser applies the colour
@@ -395,6 +403,24 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
         options,
       );
       return layers[0] as River[];
+    },
+
+    /**
+     * Loads the optional map of the city lights. Call it only when the lights are switched on;
+     * call it again to retry. It is independent of loadCities().
+     * Input: the progress callback and the cancel signal.
+     * Returns the texture and dispose(). Its only channel is the brightness, which is data.
+     */
+    async loadLights(options: EarthLoadOptions = {}) {
+      const { layers, dispose } = await loadFiles(
+        folder,
+        [[LIGHTS_FILE, NoColorSpace]],
+        options,
+      );
+      const lights = layers[0] as Texture;
+      // The picture is grey, so one channel takes a quarter of the graphics memory.
+      lights.format = RedFormat;
+      return { lights, dispose };
     },
 
     /** Allows loadWater() and loadNoise(). Call it after the first playable frame is drawn. */

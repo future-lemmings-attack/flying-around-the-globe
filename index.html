@@ -241,6 +241,13 @@
           disabled
         />
         <p id="day-length" role="status"></p>
+        <!-- Városi fények (KAN-55): a src/cityLightSwitch.ts kezeli; csomag nélküli
+             buildben rejtve marad. -->
+        <label id="city-lights-label" hidden>
+          <input type="checkbox" id="city-lights-toggle" />
+          City lights at night
+        </label>
+        <p id="city-lights-status" role="status"></p>
       </section>
     </div>
     <!-- Betöltőképernyő (KAN-35): már a JavaScript előtt látható, a szövegét a
