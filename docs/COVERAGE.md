@@ -22,6 +22,7 @@ Run `npm run test:coverage` with Node.js 24 to measure the modules listed under 
 - `src/earth/rivers.ts`
 - `src/earth/terrain.ts`
 - `src/flight.ts`
+- `src/frameClock.ts`
 - `src/input.ts`
 - `src/livery.ts`
 - `src/maneuvers.ts`

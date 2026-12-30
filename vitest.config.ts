@@ -26,6 +26,7 @@ export default defineConfig({
         "src/earth/rivers.ts",
         "src/earth/terrain.ts",
         "src/flight.ts",
+        "src/frameClock.ts",
         "src/input.ts",
         "src/livery.ts",
         "src/maneuvers.ts",

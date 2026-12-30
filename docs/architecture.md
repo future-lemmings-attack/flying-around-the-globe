@@ -42,6 +42,8 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/earth/createEarth.ts`           | The globe made of the maps                               | [Earth surface](earth-surface.md)                                            |
 | `src/earth/material.ts`              | Material and shaders of the globe                        | [Earth surface](earth-surface.md)                                            |
 | `src/earth/dayNight.ts`              | The Sun, the lamps, the sky and the twilight             | [Day and night](day-night.md)                                                |
+| `src/dayNightPanel.ts`               | Button and panel of the time of the day                  | [Day and night](day-night.md#the-time-of-the-day)                            |
+| `src/frameClock.ts`                  | Game time between two frames                             | [Day and night](day-night.md#the-time-of-the-day)                            |
 | `src/earth/ocean.ts`                 | Moving waves and foam                                    | [Ocean](ocean.md)                                                            |
 | `src/earth/terrain.ts`               | Mountains and the height of the ground                   | [Terrain](terrain.md)                                                        |
 | `src/earth/rivers.ts`                | Lines of the rivers on the terrain, and their layer      | [Rivers](rivers.md)                                                          |
