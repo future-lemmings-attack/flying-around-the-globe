@@ -98,6 +98,40 @@ test("KAN-50 AC4: the flights with and without the rivers are compared", () => {
     assert.ok(text.includes(row), `${row} in\n${text}`);
 });
 
+test("KAN-52 AC6: the windows of the frame times and the repeated changes are listed", () => {
+  assert.doesNotMatch(formatBenchmark(result), /Windows|Longest frame/);
+  const text = formatBenchmark({
+    ...result,
+    windows: [
+      {
+        ...{ level: "4k", water: true, count: 11, slow: 0, fast: 10 },
+        ...{ medianMs: [16.6, 17.5], p95Ms: [16.7, 21], longestMs: 67 },
+      },
+      {
+        ...{ level: "4k", water: false, count: 11, slow: 0, fast: 11 },
+        ...{ medianMs: [16.6, 16.7], p95Ms: [16.7, 16.8], longestMs: 17 },
+      },
+    ],
+    changes: {
+      ...{ before: counts, after: { ...counts, textures: 21 } },
+      list: [
+        { from: "1k", to: "2k", ms: 91, longestMs: 16.7, settledMs: 0 },
+        { from: "1k", to: "2k", ms: 147, longestMs: 33.4, settledMs: 120 },
+        { from: "2k", to: "1k", ms: 68, longestMs: 16.6, settledMs: 0 },
+      ],
+    },
+  });
+  for (const row of [
+    "| Level | Water | Windows | Median ms | P95 ms | Longest frame ms | Slow | Fast |",
+    "| 4K | on | 11 | 16.6–17.5 | 16.7–21.0 | 67 | 0 | 10 |",
+    "| 4K | off | 11 | 16.6–16.7 | 16.7–16.8 | 17 | 0 | 11 |",
+    "| 1K → 2K | 2 | 119 | 147 | 33 | 120 |",
+    "| 2K → 1K | 1 | 68 | 68 | 17 | 0 |",
+    "| 3 | 20 / 50 | 21 / 50 | NO |",
+  ])
+    assert.ok(text.includes(row), `${row} in\n${text}`);
+});
+
 test("KAN-48: control characters and table borders of a page are removed", () => {
   const text = formatBenchmark({
     ...result,

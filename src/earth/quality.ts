@@ -13,11 +13,13 @@ export const PROBE_SAMPLES = 60;
 /** Longest time of the probe, in milliseconds. */
 export const PROBE_TIME_LIMIT = 2000;
 
+// The automatic mode of the flight uses the medians and SMOOTH_PERCENTILE too, see
+// adaptiveQuality.ts.
 /** 4K needs a median and a 95th percentile up to these values, in milliseconds. */
-const SMOOTH_MEDIAN = 20;
-const SMOOTH_PERCENTILE = 34;
+export const SMOOTH_MEDIAN = 20;
+export const SMOOTH_PERCENTILE = 34;
 /** Above either of these values the device is slow, in milliseconds. */
-const SLOW_MEDIAN = 40;
+export const SLOW_MEDIAN = 40;
 const SLOW_PERCENTILE = 80;
 /** Fewest samples that can prove that the median or the percentile is slow. */
 const SLOW_MEDIAN_SAMPLES = 5;
@@ -127,19 +129,42 @@ export function formatSize(bytes: number): string {
 }
 
 /**
+ * Finds the next level.
+ * Input: a level, and 1 for the higher or -1 for the lower one.
+ * Returns the level, or undefined if there is none in that direction.
+ */
+export function neighbourLevel(
+  level: EarthResolution,
+  step: 1 | -1,
+): EarthResolution | undefined {
+  return LEVELS[LEVELS.findIndex(([name]) => name === level) + step]?.[0];
+}
+
+/**
+ * Calculates the two numbers that every rule uses.
+ * Input: the frame times in milliseconds, in any order; they are not changed.
+ * Returns the median and the 95th percentile; undefined or NaN without samples.
+ */
+export function frameStatistics(samples: readonly number[]) {
+  const count = samples.length;
+  const sorted = [...samples].sort((a, b) => a - b);
+  return {
+    // The two middle elements are the same one if the count is odd.
+    median:
+      (sorted[Math.floor((count - 1) / 2)] + sorted[Math.floor(count / 2)]) / 2,
+    // Nearest rank: with few samples this is the largest one.
+    percentile: sorted[Math.ceil(0.95 * count) - 1],
+  };
+}
+
+/**
  * Rates the measured speed alone.
  * Input: the frame times in milliseconds, in any order; may be empty.
  * Returns the level that the speed allows; 2K if there are too few samples.
  */
 function rateFrameTimes(samples: readonly number[]): EarthResolution {
   const count = samples.length;
-  const sorted = [...samples].sort((a, b) => a - b);
-  // The two middle elements are the same one if the count is odd.
-  const median =
-    (sorted[Math.floor((count - 1) / 2)] + sorted[Math.floor(count / 2)]) / 2;
-  // Nearest rank: with few samples this is the largest one.
-  const percentile = sorted[Math.ceil(0.95 * count) - 1];
-
+  const { median, percentile } = frameStatistics(samples);
   if (count >= SLOW_MEDIAN_SAMPLES && median > SLOW_MEDIAN) return "1k";
   if (count >= SLOW_PERCENTILE_SAMPLES && percentile > SLOW_PERCENTILE)
     return "1k";
@@ -153,14 +178,12 @@ function rateFrameTimes(samples: readonly number[]): EarthResolution {
 }
 
 /**
- * Recommends a detail level: the measured level, lowered by the limits of the device
- * and of the build.
- * Input: the frame times in milliseconds and the signals of the device.
+ * Finds the highest level that the automatic mode may use, whatever the speed is.
+ * Input: the signals of the device.
  * Returns the level, or undefined if the device does not support even 1K; throws an
  * error naming VITE_EARTH_RESOLUTION if its value is wrong.
  */
-export function recommendResolution(
-  samples: readonly number[],
+export function highestRecommended(
   signals: GraphicsSignals,
 ): EarthResolution | undefined {
   const { configured, cores, memory, saveData, effectiveType } = signals;
@@ -177,10 +200,27 @@ export function recommendResolution(
     saveData === true ||
     (effectiveType !== undefined && effectiveType !== "4g");
   const index = Math.min(
-    order.indexOf(rateFrameTimes(samples)),
     configuredIndex,
     order.indexOf(limited ? "2k" : "4k"),
     supportedResolutions(signals.maxTextureSize).length - 1,
   );
   return LEVELS[index]?.[0];
+}
+
+/**
+ * Recommends a detail level: the measured level, lowered by the limits of the device
+ * and of the build.
+ * Input: the frame times in milliseconds and the signals of the device.
+ * Returns the level, or undefined if the device does not support even 1K; throws an
+ * error naming VITE_EARTH_RESOLUTION if its value is wrong.
+ */
+export function recommendResolution(
+  samples: readonly number[],
+  signals: GraphicsSignals,
+): EarthResolution | undefined {
+  const highest = highestRecommended(signals);
+  const measured = rateFrameTimes(samples);
+  return highest && textureWidth(measured) < textureWidth(highest)
+    ? measured
+    : highest;
 }

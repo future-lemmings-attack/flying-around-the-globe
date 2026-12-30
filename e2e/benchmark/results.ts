@@ -41,6 +41,36 @@ export interface BenchmarkResult {
     drawCalls: number;
     triangles: number;
   })[];
+  /** The windows of the automatic mode in long flights; only the adaptive suite has them. */
+  windows?: {
+    level: EarthResolution;
+    water: boolean;
+    /** Number of the complete windows. */
+    count: number;
+    /** The smallest and the largest median of a window, and the same for the P95. */
+    medianMs: [number, number];
+    p95Ms: [number, number];
+    /** The longest single frame of the flight. */
+    longestMs: number;
+    /** Windows that the game rates as slow and as fast. */
+    slow: number;
+    fast: number;
+  }[];
+  /** Repeated changes of the level in one flight; only the adaptive suite has them. */
+  changes?: {
+    before: Resources;
+    after: Resources;
+    list: {
+      from: EarthResolution;
+      to: EarthResolution;
+      /** From the click until the new maps are visible. */
+      ms: number;
+      /** The longest frame during the change. */
+      longestMs: number;
+      /** How long after the change the last disturbed frame ended. */
+      settledMs: number;
+    }[];
+  };
   /** The resources of a straight start and of a start with one failed attempt. */
   retry?: { level: EarthResolution; straight: Resources; retried: Resources };
   /** The Earth requests of the start with a retry, from its first one. */
@@ -138,25 +168,27 @@ export function formatBenchmark(
         }),
       ),
     );
-  lines.push(
-    ...table(
-      [
-        ...["Level", "Water", "FPS", "Average ms", "P95 ms", "JS heap"],
-        ...["Draw calls", "Triangles", "Textures", "Geometries"],
-      ],
-      flights.map((flight) => [
-        ...[name(flight.level), flight.water ? "on" : "off"],
-        ...[flight.fps, flight.averageMs, flight.p95Ms].map((value) =>
-          value.toFixed(1),
-        ),
-        flight.heapBytes === null
-          ? "not available"
-          : formatMemory(flight.heapBytes),
-        ...[flight.drawCalls, flight.triangles],
-        ...[flight.textures, flight.geometries],
-      ]),
-    ),
-  );
+  // The adaptive suite lists its flights as windows.
+  if (flights.length > 0)
+    lines.push(
+      ...table(
+        [
+          ...["Level", "Water", "FPS", "Average ms", "P95 ms", "JS heap"],
+          ...["Draw calls", "Triangles", "Textures", "Geometries"],
+        ],
+        flights.map((flight) => [
+          ...[name(flight.level), flight.water ? "on" : "off"],
+          ...[flight.fps, flight.averageMs, flight.p95Ms].map((value) =>
+            value.toFixed(1),
+          ),
+          flight.heapBytes === null
+            ? "not available"
+            : formatMemory(flight.heapBytes),
+          ...[flight.drawCalls, flight.triangles],
+          ...[flight.textures, flight.geometries],
+        ]),
+      ),
+    );
   const compared = [false, true].map((on) =>
     flights.filter(({ rivers }) => rivers === on),
   );
@@ -178,6 +210,55 @@ export function formatBenchmark(
         ]),
       ),
     );
+  const range = (values: [number, number]) =>
+    values.map((value) => value.toFixed(1)).join("–");
+  if (result.windows)
+    lines.push(
+      ...table(
+        [
+          ...["Level", "Water", "Windows", "Median ms", "P95 ms"],
+          ...["Longest frame ms", "Slow", "Fast"],
+        ],
+        result.windows.map((flight) => [
+          ...[name(flight.level), flight.water ? "on" : "off", flight.count],
+          ...[range(flight.medianMs), range(flight.p95Ms)],
+          ...[Math.round(flight.longestMs), flight.slow, flight.fast],
+        ]),
+      ),
+    );
+  if (result.changes) {
+    const { before, after, list } = result.changes;
+    const kinds = new Map<string, typeof list>();
+    for (const change of list) {
+      const kind = `${name(change.from)} → ${name(change.to)}`;
+      kinds.set(kind, [...(kinds.get(kind) ?? []), change]);
+    }
+    const [first, last] = [before, after].map(
+      ({ textures, geometries }) => `${textures} / ${geometries}`,
+    );
+    lines.push(
+      ...table(
+        [
+          ...["Change", "Number", "Median ms", "Longest ms"],
+          ...["Longest frame ms", "Last disturbed frame after ms"],
+        ],
+        [...kinds].map(([kind, changes]) => [
+          ...[kind, changes.length],
+          Math.round(median(changes.map(({ ms }) => ms))),
+          ...(["ms", "longestMs", "settledMs"] as const).map((field) =>
+            Math.round(Math.max(...changes.map((change) => change[field]))),
+          ),
+        ]),
+      ),
+      ...table(
+        [
+          ...["Changes", "Textures / geometries before"],
+          ...["After the changes", "Equal"],
+        ],
+        [[list.length, first, last, first === last ? "yes" : "NO"]],
+      ),
+    );
+  }
   if (retry) {
     const [straight, retried] = [retry.straight, retry.retried].map(
       ({ textures, geometries }) => `${textures} / ${geometries}`,

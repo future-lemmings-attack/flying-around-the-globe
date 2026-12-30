@@ -5,7 +5,8 @@ Earth: 1K, 2K or 4K. The player accepts it or picks another level, and sees the 
 of the choice and the guide of the detected [controls](controls.md). No picture of the
 Earth is requested before the start button is pressed. A returning player can skip this
 screen, see [The saved mode](#the-saved-mode). The level can also be changed
-[during the flight](#changing-during-the-flight).
+[during the flight](#changing-during-the-flight), and in the automatic mode the game
+[reacts to the speed](#the-automatic-mode-during-the-flight).
 
 The chosen level decides which files the [loading screen](loading-screen.md) waits for.
 The globe is drawn from the maps of this level, see [Earth surface](earth-surface.md). The
@@ -13,28 +14,33 @@ builds without the Earth package always draw `earth.png`, so there the level has
 
 ## Files
 
-| File                         | Role                                                                                                        |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `src/earth/quality.ts`       | Limits, data sizes and the decision. No DOM or WebGL, tested with Vitest                                    |
-| `src/earth/graphicsProbe.ts` | Draws the test scene and collects the frame times                                                           |
-| `src/qualityScreen.ts`       | The screen: options, sizes, control guide and start button                                                  |
-| `src/qualityStorage.ts`      | Reads, saves and removes the saved mode                                                                     |
-| `src/earth/qualitySwitch.ts` | `createQualitySwitch()`: replaces the four maps during the flight                                           |
-| `src/qualityPanel.ts`        | `createQualityPanel()`: the panel of the flight                                                             |
-| `src/main.ts`                | `selectResolution()` reads the browser signals, decides whether the screen is needed and connects the parts |
-| `index.html`                 | The `#quality` form, the `#measuring` status, the `#change-quality` button and the `#quality-panel`         |
+| File                           | Role                                                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `src/earth/quality.ts`         | Limits, data sizes and the decision. No DOM or WebGL, tested with Vitest                                    |
+| `src/earth/graphicsProbe.ts`   | Draws the test scene and collects the frame times                                                           |
+| `src/qualityScreen.ts`         | The screen: options, sizes, control guide and start button                                                  |
+| `src/qualityStorage.ts`        | Reads, saves and removes the saved mode                                                                     |
+| `src/earth/qualitySwitch.ts`   | `createQualitySwitch()`: replaces the four maps during the flight                                           |
+| `src/qualityPanel.ts`          | `createQualityPanel()`: the panel of the flight                                                             |
+| `src/earth/adaptiveQuality.ts` | `createAdaptiveQuality()`: the decisions of the automatic mode. No DOM, WebGL or clock                      |
+| `src/automaticQuality.ts`      | `startAutomaticQuality()`: measures the frames of the flight, shows the messages and the offer              |
+| `src/main.ts`                  | `selectResolution()` reads the browser signals, decides whether the screen is needed and connects the parts |
+| `index.html`                   | The `#quality` form, the `#measuring` status, the `#change-quality` button and the `#quality-panel`         |
 
-| Function                                                                       | Result                                                                           |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| `supportedResolutions(maxTextureSize)`                                         | The levels that fit into a texture, in ascending order                           |
-| `recommendResolution(samples, signals)`                                        | The recommended level, or `undefined` if not even 1K is supported                |
-| `measureFrameTimes(renderer, signal)`                                          | The frame times in milliseconds; rejects if it is cancelled or the drawing fails |
-| `textureWidth(level)`                                                          | The width of the maps in pixels                                                  |
-| `parseQualityMode(value)`                                                      | The mode if the saved text is valid, otherwise `undefined`                       |
-| `readQualityMode()`, `saveQualityMode(mode)`, `clearQualityMode()`             | The saved mode; they never throw                                                 |
-| `formatSize(bytes)`                                                            | The size as text in MiB, with two decimals                                       |
-| `mapBytes(level)`                                                              | The size of the four maps of a level in bytes                                    |
-| `chooseResolution(form, maxTextureSize, controlScheme, recommendation, saved)` | The level that is valid when the player presses the start button                 |
+| Function                                                                       | Result                                                                                                  |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `supportedResolutions(maxTextureSize)`                                         | The levels that fit into a texture, in ascending order                                                  |
+| `recommendResolution(samples, signals)`                                        | The recommended level, or `undefined` if not even 1K is supported                                       |
+| `highestRecommended(signals)`                                                  | The highest level of the automatic mode, whatever the speed is; `undefined` if not even 1K is supported |
+| `neighbourLevel(level, step)`                                                  | The next higher (`1`) or lower (`-1`) level, or `undefined`                                             |
+| `frameStatistics(samples)`                                                     | The median and the 95th percentile of frame times                                                       |
+| `measureFrameTimes(renderer, signal)`                                          | The frame times in milliseconds; rejects if it is cancelled or the drawing fails                        |
+| `textureWidth(level)`                                                          | The width of the maps in pixels                                                                         |
+| `parseQualityMode(value)`                                                      | The mode if the saved text is valid, otherwise `undefined`                                              |
+| `readQualityMode()`, `saveQualityMode(mode)`, `clearQualityMode()`             | The saved mode; they never throw                                                                        |
+| `formatSize(bytes)`                                                            | The size as text in MiB, with two decimals                                                              |
+| `mapBytes(level)`                                                              | The size of the four maps of a level in bytes                                                           |
+| `chooseResolution(form, maxTextureSize, controlScheme, recommendation, saved)` | The level that is valid when the player presses the start button, and whether it was the automatic mode |
 
 ## The probe
 
@@ -161,10 +167,11 @@ At the next start the first matching row decides:
 Until the first frame, and always in the builds without the Earth package, it reloads the page with
 the quality screen. After the first frame it opens the panel `#quality-panel`, and the flight goes on.
 
-`createQualityPanel(quality, maxTextureSize, restart)` connects the panel. It shows the three
+`createQualityPanel(quality, maxTextureSize, restart, onChoice)` connects the panel. It shows the three
 levels with the size of their four maps (`mapBytes()`, without the shared terrain), marks the
-visible one, and disables the unsupported ones. It returns a function that closes the panel;
-`start()` uses it so that this panel and the [destination](destination.md#the-panel) are not open together.
+visible one, and disables the unsupported ones. Every choice calls `onChoice()` first, which ends the
+automatic mode. It returns `markCurrent()`, for changes from outside, and `close()`;
+`start()` uses the latter so that this panel and the [destination](destination.md#the-panel) are not open together.
 
 `createQualitySwitch()` replaces the maps. `change(level, onProgress)` works like this:
 
@@ -188,8 +195,49 @@ visible one, and disables the unsupported ones. It returns a function that close
   retried by itself.
 - **The memory:** until step 4 both sets are in the memory. This is the price of keeping the old
   globe after a failure.
-- **No automatic change:** nothing measures the flight, so a slow device keeps its level. A saved
-  `auto` is measured only at the start.
+
+## The automatic mode during the flight
+
+If the flight started with "Automatic" or with a saved `auto`, the game watches its own frame times:
+
+| The flight             | Result                                                                    |
+| ---------------------- | ------------------------------------------------------------------------- |
+| is slow for 10 seconds | the level becomes one lower, with a short message                         |
+| is fast for 30 seconds | the next level is offered; it is downloaded only if the player accepts it |
+| anything else          | nothing                                                                   |
+
+The values are constants at the top of `src/earth/adaptiveQuality.ts`. Their list and the measurements
+behind them are in [Performance baseline](performance-baseline.md#adaptive-quality).
+
+1. **Windows.** The frame times are collected in windows of 5 seconds. A window is slow if its median is
+   above 40 ms (25 FPS), and fast if it reaches the limits of 4K in [the decision](#the-decision). Two slow
+   or six fast windows in a row are needed, and any other window starts the counting again.
+2. **A single long frame does not matter.** The median ignores it, and it counts at most
+   `LONGEST_FRAME_MS` in the length of the window, so it cannot fill one alone.
+3. **The background is left out.** A `visibilitychange` drops the frame that contains it and starts the
+   observation again.
+4. **Waiting.** `SETTLE_MS` after the start and `COOLDOWN_MS` after every change, also after a failed one,
+   nothing is measured. After a 429 the wait is at least as long as the server asked. The time is counted
+   from the frames, not from a clock, so it does not pass in the background.
+5. **During a change** the frames are not samples, because the download itself disturbs them.
+
+`createAdaptiveQuality({ quality, highest, onNotice })` decides, and `createQualitySwitch()` replaces the
+maps, exactly as after a choice in the panel. The decision never touches a texture.
+
+- **What is offered:** at most `highestRecommended()`, the limit of the automatic mode at the start. A phone
+  or a player who saves data is therefore never offered 4K. The panel still allows it.
+- **"Not now":** the level is not offered again in this flight.
+- **The manual mode is never overruled.** A flight that starts with a fixed level is not measured at all. Any
+  choice in the panel, even of the visible level, ends the automatic mode until the next start. "Restart
+  with the quality screen" brings it back.
+- **The saved mode stays `auto`** after an automatic change and after an accepted offer.
+- **Failures:** the old globe stays. The player is told only if they accepted the offer; a failed
+  lowering is logged in the console and can be repeated after the wait.
+- **A lower level helps only a little.** In the measurements the level and the water both changed the frame
+  time by less than 15%. The number of pixels matters more, but the game does not change it.
+
+In smoke mode `__flightSmoke().automatic` tells whether the mode is on, and `__addFrame(ms)` gives the
+decision a frame time without drawing, so a test can pass minutes of flight at once.
 
 ## Errors
 
@@ -221,5 +269,6 @@ player can still pick 1K.
   their text, and most browser tests start the game with it.
 
 The tests are in `tests/quality.test.ts`, `tests/qualityStorage.test.ts`,
-`tests/quality-switch.test.ts`, `e2e/loading.e2e.ts` and `e2e/quality-switch.e2e.ts`; see
+`tests/quality-switch.test.ts`, `tests/adaptive-quality.test.ts`, `e2e/loading.e2e.ts`,
+`e2e/quality-switch.e2e.ts` and `e2e/adaptive-quality.e2e.ts`; see
 [Browser tests](browser-tests.md#controlling-the-time).

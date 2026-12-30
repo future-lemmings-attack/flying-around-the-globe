@@ -222,4 +222,32 @@ test.describe("KAN-48 in benchmark mode", () => {
     // Every flight loads them, so only the drawing differs.
     expect(requests).toHaveLength(4);
   });
+
+  test("KAN-52 AC6: the adaptive run lists the windows and frees every replaced map", async ({
+    page,
+  }) => {
+    // The page flies five times and changes the level eight times. CI draws a frame in more
+    // than 250 ms, so there every window takes much longer than 5 seconds.
+    test.setTimeout(420_000);
+    const before = server.output().length;
+    // A flight of a second is shorter than a window, so the page has to go on until its end.
+    await page.goto(
+      `${server.url}/e2e/benchmark/?suite=adaptive&seconds=1&warmup=1&repeats=2&rest=1`,
+    );
+    const text = () => server.output().slice(before);
+    // An unreadable message would never be followed by the end.
+    await expect
+      .poll(text, { timeout: 400_000 })
+      .toMatch(/End of the benchmark|unreadable/);
+    expect(text()).not.toContain("unreadable");
+    expect(text()).not.toContain("Benchmark failed");
+    for (const level of ["1K", "4K"])
+      for (const water of ["on", "off"])
+        expect(text()).toMatch(
+          new RegExp(`\\| ${level} \\| ${water} \\| [1-9]\\d* \\| [\\d.]+–`),
+        );
+    for (const change of ["1K → 2K", "2K → 4K", "4K → 2K", "2K → 1K"])
+      expect(text()).toContain(`| ${change} | 2 |`);
+    expect(text()).toMatch(/\| 8 \| (\d+ \/ \d+) \| \1 \| yes \|/);
+  });
 });

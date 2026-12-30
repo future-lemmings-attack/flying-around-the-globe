@@ -30,6 +30,7 @@ In CI the `browser-smoke` job runs them for pull requests to `develop` and `main
 | `e2e/cloud-shape.e2e.ts`      | A drifting cloud fades out and disappears                                                                                                              |
 | `e2e/scale.e2e.ts`            | Proportions of the scene                                                                                                                               |
 | `e2e/loading.e2e.ts`          | [Quality screen](graphics-quality.md), saved mode, probe and [loading screen](loading-screen.md)                                                       |
+| `e2e/adaptive-quality.e2e.ts` | The [automatic mode](graphics-quality.md#the-automatic-mode-during-the-flight): lowering, offer, manual mode                                           |
 | `e2e/quality-switch.e2e.ts`   | The change of the detail level [during the flight](graphics-quality.md#changing-during-the-flight)                                                     |
 | `e2e/device-detection.e2e.ts` | Joystick or keyboard and the control guide on each device and saved mode, see [Controls](controls.md) and the manual [Device checks](device-checks.md) |
 | `e2e/mobile-controls.e2e.ts`  | Virtual joystick and action buttons with several fingers, see [Controls](controls.md)                                                                  |
@@ -61,7 +62,7 @@ The server runs with `VITE_EARTH_DEBUG=false` and `VITE_EARTH_BENCHMARK=false`, 
 
 - `/earth/` serves the sample package instead of the developer's own copy.
 - `window.__flightSmoke()` returns the current state of the game: the detail level of the start
-  (`resolution`), what the globe is drawn from now (`globe`: the level or `earth.png`), the detected control scheme (`controlScheme`), the pressed controls,
+  (`resolution`), what the globe is drawn from now (`globe`: the level or `earth.png`), whether the automatic mode is on (`automatic`), the detected control scheme (`controlScheme`), the pressed controls,
   bank, number of rendered frames, simulated seconds (`gameTime`), speed, flip, maneuver, smoke, the [destination](destination.md) (`destination`: its id, place and place on the screen, or `null`), the arrow to it (`guide`: angle and kilometres, or `null`), the visible names of cities (`names`), the number of the visible parts of [rivers](rivers.md) (`rivers`), the lights of the scene (`lights`), and the altitudes of the
   plane and the camera, the height of the ground under the plane (`surfaceHeight`) and of its shadow (`shadowAltitude`), the distance of the plane from the middle of the picture (`planeOffset`), the angle (`cameraTilt`) and the field of view of the camera (`cameraFov`). It is a snapshot; changing it does not affect the game.
 

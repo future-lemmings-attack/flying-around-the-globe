@@ -227,3 +227,11 @@ test("KAN-34 AC9: the documents cover the saved mode", () => {
     assert.doesNotMatch(prose, /[áéíóöőúüű]/i, path);
   }
 });
+
+test("KAN-52: the neighbours of the levels", async () => {
+  const { neighbourLevel } = await quality();
+  assert.equal(neighbourLevel("2k", -1), "1k");
+  assert.equal(neighbourLevel("2k", 1), "4k");
+  assert.equal(neighbourLevel("1k", -1), undefined);
+  assert.equal(neighbourLevel("4k", 1), undefined);
+});

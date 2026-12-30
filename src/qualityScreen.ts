@@ -13,6 +13,13 @@ import {
 } from "./earth/quality.ts";
 import { clearQualityMode, saveQualityMode } from "./qualityStorage.ts";
 
+/** What the flight starts with. */
+export interface ChosenQuality {
+  resolution: EarthResolution;
+  /** Whether the game may change the level during the flight. */
+  automatic: boolean;
+}
+
 /**
  * Finds an element of the screen.
  * Input: the form and a selector.
@@ -53,7 +60,8 @@ function describeLevels(form: HTMLFormElement, maxTextureSize: number) {
  * Input: the form in index.html, MAX_TEXTURE_SIZE in pixels, the control scheme, the
  * recommendation, which must not reject, and the saved mode, if there is a valid one. A
  * saved level that the device does not support is replaced by the automatic mode.
- * Returns the chosen level; in automatic mode that is the recommended one.
+ * Returns the chosen level and whether it was the automatic mode, whose level is the
+ * recommended one.
  */
 export function chooseResolution(
   form: HTMLFormElement,
@@ -61,7 +69,7 @@ export function chooseResolution(
   controlScheme: ControlScheme,
   recommendation: Promise<EarthResolution>,
   saved: QualityMode | undefined,
-): Promise<EarthResolution> {
+): Promise<ChosenQuality> {
   const status = part(form, "[role=status]");
   const autoLabel = part(form, "#quality-auto");
   const size = part(form, "#quality-size");
@@ -117,7 +125,7 @@ export function chooseResolution(
       if (remember.checked) saveQualityMode(selectedMode());
       else clearQualityMode();
       form.hidden = true;
-      resolve(level);
+      resolve({ resolution: level, automatic: selectedMode() === "auto" });
     });
   });
 }

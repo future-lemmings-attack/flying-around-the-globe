@@ -24,6 +24,7 @@ import { createSmoke } from "./smoke.ts";
 import { createSpeedometer } from "./speed.ts";
 import { createTrails } from "./trail.ts";
 import "./style.css";
+import { startAutomaticQuality } from "./automaticQuality.ts";
 import { createClouds } from "./clouds.ts";
 import { createCloudShadows } from "./cloudShadow.ts";
 import {
@@ -38,7 +39,12 @@ import { createEarth } from "./earth/createEarth.ts";
 import { createDestination, PIN_HEAD } from "./earth/destination.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
 import { createOcean } from "./earth/ocean.ts";
-import { recommendResolution, supportedResolutions } from "./earth/quality.ts";
+import {
+  highestRecommended,
+  recommendResolution,
+  supportedResolutions,
+  type GraphicsSignals,
+} from "./earth/quality.ts";
 import { createQualitySwitch } from "./earth/qualitySwitch.ts";
 import { createRiverLayer } from "./earth/rivers.ts";
 import {
@@ -49,7 +55,7 @@ import {
 import { createRiverSwitch } from "./riverSwitch.ts";
 import { createLoadingScreen } from "./loadingScreen.ts";
 import { createQualityPanel } from "./qualityPanel.ts";
-import { chooseResolution } from "./qualityScreen.ts";
+import { chooseResolution, type ChosenQuality } from "./qualityScreen.ts";
 import { readQualityMode } from "./qualityStorage.ts";
 import { createAircraftShadow } from "./shadows.ts";
 
@@ -105,6 +111,23 @@ interface OptionalSignals {
   connection?: { saveData?: boolean; effectiveType?: string };
 }
 
+/**
+ * Reads what is known about the device now; the size of the window may change.
+ * Input: MAX_TEXTURE_SIZE in pixels.
+ */
+function readGraphicsSignals(maxTextureSize: number): GraphicsSignals {
+  const { deviceMemory, connection } = navigator as OptionalSignals;
+  return {
+    maxTextureSize,
+    shorterSide: Math.min(window.innerWidth, window.innerHeight),
+    configured: import.meta.env.VITE_EARTH_RESOLUTION,
+    cores: navigator.hardwareConcurrency,
+    memory: deviceMemory,
+    saveData: connection?.saveData,
+    effectiveType: connection?.effectiveType,
+  };
+}
+
 /** At the end of the address it asks for the quality screen, whatever is saved. */
 const CHOOSE_QUALITY = "#choose-quality";
 
@@ -134,28 +157,18 @@ function takeChooseRequest(): boolean {
  * the Earth may be requested before this ends.
  * Input: the renderer of the game, already sized, and the control scheme, whose guide
  * the screen shows.
- * Returns the level, or undefined after showing an error if the device does not support
+ * Returns the level and whether the game may change it, or undefined after showing an error if the device does not support
  * even 1K or its graphics stopped during the measurement; rejects if
  * VITE_EARTH_RESOLUTION has a wrong value.
  */
 async function selectResolution(
   renderer: THREE.WebGLRenderer,
   controlScheme: ControlScheme,
-): Promise<EarthResolution | undefined> {
+): Promise<ChosenQuality | undefined> {
   const { maxTextureSize } = renderer.capabilities;
   /** Input: the measured frame times. Returns the level for this device. */
-  const recommend = (samples: number[]) => {
-    const { deviceMemory, connection } = navigator as OptionalSignals;
-    return recommendResolution(samples, {
-      maxTextureSize,
-      shorterSide: Math.min(window.innerWidth, window.innerHeight),
-      configured: import.meta.env.VITE_EARTH_RESOLUTION,
-      cores: navigator.hardwareConcurrency,
-      memory: deviceMemory,
-      saveData: connection?.saveData,
-      effectiveType: connection?.effectiveType,
-    });
-  };
+  const recommend = (samples: number[]) =>
+    recommendResolution(samples, readGraphicsSignals(maxTextureSize));
   // Without samples it already shows whether the device and the setting are usable.
   const fallback = recommend([]);
   if (!fallback) {
@@ -175,7 +188,8 @@ async function selectResolution(
   // During the flight it opens a panel instead, see start().
   changeButton.addEventListener("click", restartWithChooser);
   changeButton.hidden = !skipChooser;
-  if (skipChooser && saved !== "auto") return saved;
+  if (skipChooser && saved !== "auto")
+    return { resolution: saved, automatic: false };
 
   const probe = new AbortController();
   const stop = () => probe.abort();
@@ -193,16 +207,16 @@ async function selectResolution(
       return fallback;
     },
   );
-  let resolution: EarthResolution | undefined;
+  let chosen: ChosenQuality | undefined;
   if (skipChooser) {
     const measuring = requiredElement("#measuring");
     measuring.hidden = false;
-    resolution = await recommendation;
+    chosen = { resolution: await recommendation, automatic: true };
     measuring.hidden = true;
     // Only a lost WebGL context stops the probe here, and its message is visible.
-    if (probe.signal.aborted) resolution = undefined;
+    if (probe.signal.aborted) chosen = undefined;
   } else {
-    resolution = await chooseResolution(
+    chosen = await chooseResolution(
       requiredElement("#quality") as HTMLFormElement,
       maxTextureSize,
       controlScheme,
@@ -213,7 +227,7 @@ async function selectResolution(
   }
   stop();
   renderer.domElement.removeEventListener("webglcontextlost", stop);
-  return resolution;
+  return chosen;
 }
 
 type EarthLoader = ReturnType<typeof createEarthLoader>;
@@ -397,8 +411,9 @@ async function start() {
 
   // The quality screen takes the place of the loading screen in the same task.
   loading.hide();
-  const resolution = await selectResolution(renderer, controlScheme);
-  if (!resolution || hasFailed()) return;
+  const chosen = await selectResolution(renderer, controlScheme);
+  if (!chosen || hasFailed()) return;
+  const { resolution } = chosen;
 
   const loader = createEarthLoader();
   const loaded = await loadUntilReady(loader, resolution);
@@ -412,6 +427,8 @@ async function start() {
   let ocean: ReturnType<typeof createOcean> | undefined;
   // It has no other levels either.
   let quality: ReturnType<typeof createQualitySwitch> | undefined;
+  // It starts after the first frame, and only in the automatic mode.
+  let automatic: ReturnType<typeof startAutomaticQuality> | undefined;
   if ("picture" in loaded) {
     earth = createPictureEarth(loaded.picture, anisotropy);
     loaded.dispose();
@@ -510,6 +527,8 @@ async function start() {
         resolution,
         // What the globe is drawn from now: the level of the maps, or "earth.png".
         globe: quality?.resolution ?? "earth.png",
+        // Whether the game may change this level by itself.
+        automatic: automatic?.active ?? false,
         // "joystick" or "keyboard", detected at startup.
         controlScheme,
         controls: { ...controls },
@@ -656,17 +675,28 @@ async function start() {
     );
     const changeButton = requiredElement("#change-quality");
     changeButton.removeEventListener("click", restartWithChooser);
-    const closeQuality = createQualityPanel(
+    const { maxTextureSize } = renderer.capabilities;
+    const panel = createQualityPanel(
       quality,
-      renderer.capabilities.maxTextureSize,
+      maxTextureSize,
       restartWithChooser,
+      () => automatic?.stop(),
     );
+    if (chosen.automatic)
+      automatic = startAutomaticQuality({
+        quality,
+        highest: () => highestRecommended(readGraphicsSignals(maxTextureSize)),
+        onChange: panel.markCurrent,
+        signal: failure.signal,
+      });
+    // Lets a test pass minutes of flight without drawing them.
+    if (import.meta.env.MODE === "smoke")
+      Object.assign(window, {
+        __addFrame: (frameMs: number) => automatic?.addFrame(frameMs),
+      });
     // The two panels would cover each other on a small screen.
     changeButton.addEventListener("click", closeDestination);
-    requiredElement("#destination-open").addEventListener(
-      "click",
-      closeQuality,
-    );
+    requiredElement("#destination-open").addEventListener("click", panel.close);
   }
   // The benchmark page reads the numbers of the renderer from here.
   if (benchmarking) Object.assign(window, { __earthRenderer: renderer });
