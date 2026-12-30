@@ -399,6 +399,8 @@ test("KAN-002 AC6: the sharding of the browser tests is documented", () => {
   const tests = read("docs/browser-tests.md");
   for (const topic of ["fullyParallel", "--shard=1/4", "--workers=2"])
     assert.ok(tests.includes(topic), topic);
+});
+
 test("KAN-54 AC7: the time of the day is documented", () => {
   const day = read("docs/day-night.md");
   for (const topic of [
