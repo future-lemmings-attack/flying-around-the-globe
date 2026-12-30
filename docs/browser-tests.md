@@ -9,6 +9,7 @@ Vitest cannot: WebGL, image decoding, layout and `src/main.ts`.
 npx playwright install chromium
 npm run test:smoke
 npx playwright test e2e/compass.e2e.ts
+npm run test:smoke -- --shard=1/4
 ```
 
 The first command is needed once, and again after a Playwright update. On Linux,
@@ -18,7 +19,14 @@ Playwright starts its own Vite server on port 4173 and stops it at the end. The 
 be free, because `playwright.config.ts` does not reuse a running server.
 
 In CI the `browser-smoke` job runs them for pull requests to `develop` and `main`, after
-`checks`. See [Continuous Integration](ci.md).
+`checks`, split into four shards. See [Continuous Integration](ci.md#browser-test-shards).
+
+`fullyParallel` is on: the tests of one file may run at the same time in different
+workers, so a test must not depend on another one, and `beforeAll` runs once in every
+worker. If your machine is too loaded and tests time out, run `npm run test:smoke -- --workers=2`.
+
+A build started by a test needs `--bypass-lock` and its own output folder, because every
+worker builds for itself and Vite otherwise refuses the second build.
 
 ## Files
 

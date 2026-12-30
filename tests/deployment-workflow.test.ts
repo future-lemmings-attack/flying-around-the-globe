@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { test } from "vitest";
+import playwrightConfig from "../playwright.config.ts";
 
 const { parseConfigFileTextToJson } = ts;
 const url = (path: string) => new URL(`../${path}`, import.meta.url);
@@ -479,7 +480,7 @@ test("KAN-30 AC2: the existing checks and the PR smoke test are kept", () => {
   assert.match(ciJob("checks"), /npm run test:coverage 2>&1/);
 
   const smoke = ciJob("smoke");
-  assert.match(smoke, /- run: npm run test:smoke$/m);
+  assert.match(smoke, /- run: npm run test:smoke -- --shard=/);
   const condition = smoke.match(/^ {4}if: (.+)$/m)?.[1];
   assert.ok(condition);
   const runs = (event_name: string, base_ref: string) =>
@@ -616,4 +617,64 @@ test("KAN-30 AC12: the docs describe the event matrix and who does what", () => 
     ?.split("\n#")[0];
   for (const text of ["GITHUB_EVENT_NAME", "GITHUB_REF", switchName])
     assert.ok(source?.includes(text), text);
+});
+
+// --- KAN-002: a böngészős tesztek shardolása ---
+
+/** A smoke job mátrixának shard sorszámai; üres lista, ha nincs mátrix. */
+function smokeShards(): number[] {
+  const list = ciJob("smoke").match(/^ {8}shard: \[([\d, ]+)\]$/m)?.[1];
+  return list ? list.split(",").map(Number) : [];
+}
+
+test("KAN-002 AC1: the smoke job runs as four independent shards", () => {
+  const smoke = ciJob("smoke");
+  assert.deepEqual(smokeShards(), [1, 2, 3, 4]);
+  assert.match(smoke, /^ {6}fail-fast: false$/m);
+  assert.match(
+    smoke,
+    /^ {4}name: browser-smoke \(\$\{\{ matrix\.shard \}\}\)$/m,
+  );
+});
+
+test("KAN-002 AC2: every shard of the matrix is run, none is left out", () => {
+  const total = ciJob("smoke").match(
+    /- run: npm run test:smoke -- --shard=\$\{\{ matrix\.shard \}\}\/(\d+)$/m,
+  )?.[1];
+  const shards = smokeShards();
+  assert.equal(Number(total), shards.length);
+  assert.deepEqual(
+    shards,
+    shards.map((_, index) => index + 1),
+  );
+});
+
+test("KAN-002 AC3: a stuck shard is stopped after 30 minutes", () => {
+  assert.match(ciJob("smoke"), /^ {4}timeout-minutes: 30$/m);
+});
+
+test("KAN-002 AC4: the tests are distributed one by one, not by file", () => {
+  assert.equal(playwrightConfig.fullyParallel, true);
+});
+
+test("KAN-002 AC5: the gates of the smoke and the deploy job are unchanged", () => {
+  const smoke = ciJob("smoke");
+  assert.match(smoke, /^ {4}needs: checks$/m);
+  assert.match(
+    smoke,
+    /^ {4}if: github\.event_name == 'pull_request' && \(github\.base_ref == 'main' \|\| github\.base_ref == 'develop'\)$/m,
+  );
+  const pull = { event: "pull_request", branch: "develop" } as const;
+  assert.equal(deploymentAllowed(pull), true);
+  assert.equal(deploymentAllowed({ ...pull, smoke: "failure" }), false);
+});
+
+test("KAN-002: the builds started by the browser tests can run at the same time", () => {
+  // Vite refuses a second build of the project unless the lock is bypassed.
+  const count = (text: string, part: string) => text.split(part).length - 1;
+  for (const name of readdirSync(url("e2e/"))) {
+    if (!name.endsWith(".e2e.ts")) continue;
+    const text = read(`e2e/${name}`);
+    assert.equal(count(text, '"--bypass-lock"'), count(text, '"build"'), name);
+  }
 });

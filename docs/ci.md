@@ -4,9 +4,24 @@ This document describes the GitHub Actions CI workflow defined in `.github/workf
 
 ## Overview
 
-The main job is `checks`. It installs dependencies, runs code-quality checks, runs the tests, builds the project and uploads the build output as an artifact. For pull requests to `develop` or `main`, `browser-smoke` then runs the Playwright tests. The `deploy` job is described under [Cloudflare deployment](#cloudflare-deployment).
+The main job is `checks`. It installs dependencies, runs code-quality checks, runs the tests, builds the project and uploads the build output as an artifact. For pull requests to `develop` or `main`, `browser-smoke` then runs the Playwright tests in [four shards](#browser-test-shards). The `deploy` job is described under [Cloudflare deployment](#cloudflare-deployment).
 
 > **The job name `checks` must not be changed.** The GitHub ruleset that protects `main` references it as a required status check. Renaming the job would make the check appear as "missing" and block merging.
+
+## Browser test shards
+
+The `smoke` job is a matrix of four runners. Their checks are called `browser-smoke (1)`
+to `browser-smoke (4)`, and each runs `npm run test:smoke -- --shard=<n>/4`.
+`fullyParallel` in `playwright.config.ts` lets Playwright share the single tests between
+the shards, not whole files.
+
+- The number after the slash must match the size of the matrix, or tests are left out
+  without any error. `tests/deployment-workflow.test.ts` checks this.
+- `fail-fast: false`: a failed shard does not cancel the others, so one run shows all failures.
+- A shard is stopped after 30 minutes (`timeout-minutes`), the installation included.
+- `deploy` needs every shard to succeed.
+- No ruleset requires the browser checks, so there is no job that sums them up. If one
+  becomes required, it has to be listed by its name with the shard number.
 
 ## Triggers
 
@@ -30,7 +45,7 @@ A new run cancels any older run of the same group, so only the latest commit of 
 ## Permissions and limits
 
 - `permissions: contents: read` gives the workflow read-only access to the repository (least privilege).
-- `timeout-minutes: 10` stops a stuck job instead of letting it use runner minutes.
+- `timeout-minutes` stops a stuck job instead of letting it use runner minutes: 10 for `checks`, 30 minutes for each browser test shard.
 - `HUSKY: 0` is set at workflow level. It disables the Husky Git hooks in CI, because the workflow runs the checks as dedicated steps.
 
 ## Steps

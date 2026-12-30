@@ -386,3 +386,17 @@ test("KAN-53 AC7: the light of the Sun is documented", () => {
   );
   assert.doesNotMatch(read("docs/shadows.md"), /For a future sun model/);
 });
+
+test("KAN-002 AC6: the sharding of the browser tests is documented", () => {
+  const ci = read("docs/ci.md");
+  for (const topic of [
+    "--shard",
+    "fail-fast",
+    "browser-smoke (1)",
+    "30 minutes",
+  ])
+    assert.ok(ci.includes(topic), topic);
+  const tests = read("docs/browser-tests.md");
+  for (const topic of ["fullyParallel", "--shard=1/4", "--workers=2"])
+    assert.ok(tests.includes(topic), topic);
+});
