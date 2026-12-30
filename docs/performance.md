@@ -70,15 +70,17 @@ and again:
    straight start, and the time of every Earth request.
 4. **Probe:** the [graphics probe](graphics-quality.md#the-probe) of the game five times.
 
-| Parameter        | Effect                                                      | Default |
-| ---------------- | ----------------------------------------------------------- | ------- |
-| `view=phone`     | The game gets a frame of 390 × 844 pixels                   | window  |
-| `suite=overhead` | Only cold starts and flights in 2K with water, see below    | all     |
-| `suite=rivers`   | Only flights in 2K with water, without and with the rivers  | all     |
-| `repeats`        | Starts of each kind; in the overhead suite also the flights | 3       |
-| `warmup`         | Seconds before the measurement of a flight                  | 3       |
-| `seconds`        | Length of a measured flight                                 | 10      |
-| `probes`         | Number of probes                                            | 5       |
+| Parameter        | Effect                                                        | Default |
+| ---------------- | ------------------------------------------------------------- | ------- |
+| `view=phone`     | The game gets a frame of 390 × 844 pixels                     | window  |
+| `suite=overhead` | Only cold starts and flights in 2K with water, see below      | all     |
+| `suite=rivers`   | Only flights in 2K with water, without and with the rivers    | all     |
+| `suite=adaptive` | Windows of the automatic mode and repeated changes, see below | all     |
+| `rest`           | Seconds after every change in the adaptive suite              | 6       |
+| `repeats`        | Starts of each kind; in the overhead suite also the flights   | 3       |
+| `warmup`         | Seconds before the measurement of a flight                    | 3       |
+| `seconds`        | Length of a measured flight                                   | 10      |
+| `probes`         | Number of probes                                              | 5       |
 
 For example: `http://localhost:5173/e2e/benchmark/?view=phone&repeats=5`.
 
@@ -94,6 +96,21 @@ reads it only with `npm run benchmark`.
 
 If both rows are at the limit of the display, the result only says that the rivers fit into the
 time of a frame. Use a larger window to see their cost.
+
+### The automatic mode
+
+`?suite=adaptive&repeats=5` measures what the rules of the
+[automatic mode](graphics-quality.md#the-automatic-mode-during-the-flight) depend on. It takes about seven
+minutes:
+
+1. **Windows:** flights of 60 seconds (`seconds`) in 1K and 4K, with and without the moving water. The frame
+   times are divided and rated by the code of the game. The table shows the smallest and the largest median
+   and P95 of the windows, and how many windows are slow and fast.
+2. **Changes:** 1K → 2K → 4K → 2K → 1K in one flight, `repeats` times, with the buttons of the panel. A frame
+   is disturbed if it is more than 1.5 times as long as the P95 of the second before the change.
+3. **Resources:** the textures and geometries before and after all the changes. They must be equal.
+
+The game runs with a fixed level, so the automatic mode does not disturb the measurement.
 
 ### Comparable results
 

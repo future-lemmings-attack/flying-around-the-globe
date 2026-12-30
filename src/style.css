@@ -297,6 +297,59 @@ canvas {
 #quality-panel p:empty {
   display: none;
 }
+/* Automatikus minőség (KAN-52): a minőségpanel helyén, amely nyitva eltakarja. */
+#quality-notice {
+  position: fixed;
+  top: 4.5rem;
+  right: 1rem;
+  box-sizing: border-box;
+  width: min(18rem, 100vw - 2rem);
+  padding: 0.6rem;
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 85%);
+  color: white;
+  font:
+    16px system-ui,
+    sans-serif;
+}
+/* Nem display: none, különben a képernyőolvasó nem venné észre az új szöveget. */
+#quality-notice:has(p:empty) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Telefonon az iránytű és a funkciógombok oszlopa mellé kerül, ha nem fér föléjük. */
+@media (max-height: 480px) {
+  #hud:has(#action-buttons:not([hidden])) #quality-notice {
+    right: calc(5.5vmin + max(var(--button-size), 18vmin) + var(--button-gap));
+    width: 15rem;
+  }
+}
+#quality-notice p {
+  margin: 0;
+}
+#quality-offer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+#quality-offer[hidden] {
+  display: none;
+}
+#quality-notice button {
+  min-height: 44px;
+  padding: 0.3rem;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+#quality-notice :focus-visible {
+  outline: 3px solid white;
+  outline-offset: -1px;
+}
 /* Sebességmutató HUD (KAN-26): bal oldalt, függőlegesen középen. */
 #speed {
   position: fixed;
@@ -705,7 +758,8 @@ canvas {
     max-height: calc(100dvh - 9rem);
   }
   #guide,
-  #arrival {
+  #arrival,
+  #quality-notice {
     top: 8rem;
   }
   #destination {

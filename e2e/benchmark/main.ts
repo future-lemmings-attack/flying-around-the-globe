@@ -5,9 +5,17 @@ import { Vector2, WebGLRenderer } from "three";
 import { version } from "../../earth-assets.lock.json";
 import { percentile95 } from "../../src/diagnostics/flightReport.ts";
 import { summarizeRequests } from "../../src/diagnostics/startupReport.ts";
+import {
+  LONGEST_FRAME_MS,
+  rateWindow,
+  WINDOW_MS,
+} from "../../src/earth/adaptiveQuality.ts";
 import type { EarthResolution } from "../../src/earth/assets.ts";
 import { measureFrameTimes } from "../../src/earth/graphicsProbe.ts";
-import { recommendResolution } from "../../src/earth/quality.ts";
+import {
+  frameStatistics,
+  recommendResolution,
+} from "../../src/earth/quality.ts";
 import { countResources } from "./resources.ts";
 import {
   BENCHMARK_EVENT,
@@ -330,10 +338,115 @@ async function compareRivers(): Promise<BenchmarkResult> {
   };
 }
 
+/**
+ * Divides frame times into the windows of the automatic mode.
+ * Input: the frame times in milliseconds, in order. Returns the complete windows.
+ */
+function splitWindows(times: number[]): number[][] {
+  const windows: number[][] = [];
+  let current: number[] = [];
+  let length = 0;
+  for (const time of times) {
+    current.push(time);
+    length += Math.min(time, LONGEST_FRAME_MS);
+    if (length < WINDOW_MS) continue;
+    windows.push(current);
+    current = [];
+    length = 0;
+  }
+  return windows;
+}
+
+/**
+ * Measures what the rules of the automatic mode depend on: how even the windows of a long
+ * flight are, with and without the water, how long a change of the level disturbs the
+ * flight, and whether repeated changes keep anything on the graphics card. The game runs with
+ * a fixed level, so it changes nothing by itself.
+ */
+async function measureAdaptive(): Promise<BenchmarkResult> {
+  const windows: NonNullable<BenchmarkResult["windows"]> = [];
+  for (const level of ["1k", "4k"] as const)
+    for (const water of [true, false]) {
+      progress.textContent = `Windows ${level}, water ${water ? "on" : "off"}`;
+      const { game, controllable } = await openGame(level, {
+        water: water ? "on" : "off",
+      });
+      await controllable;
+      await riversLoaded(game);
+      await Promise.all([sleep(warmupMs), waterSettled(game)]);
+      const times = await collectFrames(game, setting("seconds", 60) * 1000);
+      const split = splitWindows(times);
+      const ratings = split.map(rateWindow);
+      const statistics = split.map(frameStatistics);
+      const range = (field: "median" | "percentile"): [number, number] => {
+        const values = statistics.map((window) => window[field]);
+        return [Math.min(...values), Math.max(...values)];
+      };
+      windows.push({
+        ...{ level, water, count: split.length },
+        ...{ medianMs: range("median"), p95Ms: range("percentile") },
+        longestMs: Math.max(...times),
+        slow: ratings.filter((rating) => rating === "slow").length,
+        fast: ratings.filter((rating) => rating === "fast").length,
+      });
+    }
+
+  const { game, controllable } = await openGame("1k", {});
+  await controllable;
+  await riversLoaded(game);
+  await Promise.all([sleep(warmupMs), waterSettled(game)]);
+  const restMs = setting("rest", 6) * 1000;
+  const panel = game.document.querySelector<HTMLElement>("#quality-panel")!;
+  const before = await countResources(game.__earthRenderer!);
+  const list: NonNullable<BenchmarkResult["changes"]>["list"] = [];
+  const route = ["1k", "2k", "4k", "2k", "1k"] as const;
+  for (let i = 0; i < repeats; i++)
+    for (const [step, to] of route.slice(1).entries()) {
+      progress.textContent = `Change to ${to}, ${i + 1} of ${repeats}`;
+      const usual = frameStatistics(await collectFrames(game, 1000)).percentile;
+      const frames: { end: number; ms: number }[] = [];
+      let previous = game.performance.now();
+      let watching = true;
+      const watch = (time: number) => {
+        frames.push({ end: time, ms: time - previous });
+        previous = time;
+        if (watching) game.requestAnimationFrame(watch);
+      };
+      game.requestAnimationFrame(watch);
+      const start = game.performance.now();
+      panel.querySelector<HTMLElement>(`[data-level="${to}"]`)!.click();
+      await until(`change to ${to}`, () =>
+        panel.querySelector(`[data-level="${to}"][aria-current="true"]`)
+          ? true
+          : undefined,
+      );
+      const end = game.performance.now();
+      await sleep(restMs);
+      watching = false;
+      const during = frames.filter((frame) => frame.end - frame.ms < end);
+      const disturbed = frames.filter(
+        (frame) => frame.end > end && frame.ms > 1.5 * usual,
+      );
+      list.push({
+        ...{ from: route[step], to, ms: end - start },
+        longestMs: Math.max(0, ...during.map(({ ms }) => ms)),
+        settledMs: Math.max(0, ...disturbed.map((frame) => frame.end - end)),
+      });
+    }
+  const after = await countResources(game.__earthRenderer!);
+  return {
+    ...(await measureProbes(0)),
+    diagnostics: import.meta.env.VITE_EARTH_DEBUG === "true",
+    ...{ interrupted, starts: [], requests: [], flights: [] },
+    ...{ windows, changes: { before, after, list } },
+  };
+}
+
 /** Runs the chosen suite. Returns everything that was measured. */
 async function run(): Promise<BenchmarkResult> {
   const suite = parameters.get("suite");
   if (suite === "rivers") return compareRivers();
+  if (suite === "adaptive") return measureAdaptive();
   const overhead = suite === "overhead";
   const levels = overhead ? (["2k"] as const) : LEVELS;
   const starts: BenchmarkResult["starts"] = [];

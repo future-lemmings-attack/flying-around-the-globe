@@ -217,6 +217,29 @@ test("KAN-51 AC11: the change of the quality during the flight is documented", (
     assert.ok(architecture.includes(file), file);
 });
 
+test("KAN-52 AC9: the automatic quality is documented", () => {
+  const quality = read("docs/graphics-quality.md");
+  for (const topic of [
+    ...["## The automatic mode during the flight", "src/automaticQuality.ts"],
+    ...["src/earth/adaptiveQuality.ts", "createAdaptiveQuality()", "median"],
+    ...[
+      "COOLDOWN_MS",
+      "SETTLE_MS",
+      "Not now",
+      "background",
+      "highestRecommended(",
+    ],
+    ...["performance-baseline.md#adaptive-quality"],
+  ])
+    assert.ok(quality.includes(topic), topic);
+  assert.doesNotMatch(quality, /nothing measures the flight/);
+  const architecture = read("docs/architecture.md");
+  for (const file of ["automaticQuality.ts", "earth/adaptiveQuality.ts"])
+    assert.ok(architecture.includes(`src/${file}`), file);
+  assert.ok(read("docs/performance.md").includes("suite=adaptive"));
+  assert.ok(read("docs/browser-tests.md").includes("adaptive-quality.e2e.ts"));
+});
+
 test("KAN-40 AC8: the moving water is documented", () => {
   const ocean = read("docs/ocean.md");
   for (const topic of [

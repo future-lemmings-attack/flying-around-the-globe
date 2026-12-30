@@ -15,16 +15,19 @@ function element<T extends HTMLElement>(selector: string): T {
 /**
  * Connects the panel with the "Change quality" button. The flight goes on under the panel,
  * and the keys of the plane work too, because nothing can be typed here.
- * Input: the switch of the maps; MAX_TEXTURE_SIZE in pixels; and the function that reloads
- * the page with the quality screen.
- * Returns the function that closes the panel without moving the focus. The listeners stay
- * for the lifetime of the page.
+ * Input: the switch of the maps; MAX_TEXTURE_SIZE in pixels; the function that reloads
+ * the page with the quality screen; and the function to call before a choice of the player,
+ * which ends the automatic mode.
+ * Returns the function that closes the panel without moving the focus, and the one that marks
+ * the visible level again after a change from outside. The listeners stay for the lifetime
+ * of the page.
  */
 export function createQualityPanel(
   quality: ReturnType<typeof createQualitySwitch>,
   maxTextureSize: number,
   restart: () => void,
-): () => void {
+  onChoice: () => void,
+): { close: () => void; markCurrent: () => void } {
   const openButton = element<HTMLButtonElement>("#change-quality");
   const panel = element("#quality-panel");
   const status = element("#quality-panel-status");
@@ -59,6 +62,7 @@ export function createQualityPanel(
    * Input: the chosen level.
    */
   const change = async (level: EarthResolution) => {
+    onChoice();
     const name = level.toUpperCase();
     const showFiles = (completed: number) => {
       status.textContent = `Loading ${name}… ${completed} of 4 files ready`;
@@ -112,5 +116,5 @@ export function createQualityPanel(
         openButton.focus();
       }
     });
-  return close;
+  return { close, markCurrent };
 }

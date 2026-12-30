@@ -195,6 +195,15 @@
         <p id="rivers-status" role="status"></p>
         <ul id="destination-list"></ul>
       </section>
+      <!-- Automatikus minőség (KAN-52): üzenet és felajánlás, a src/automaticQuality.ts
+           kezeli. Üres szövegnél nem látszik. -->
+      <section id="quality-notice" lang="en" aria-label="Automatic quality">
+        <p id="quality-notice-text" role="status"></p>
+        <div id="quality-offer" hidden>
+          <button id="quality-accept" type="button"></button>
+          <button id="quality-decline" type="button">Not now</button>
+        </div>
+      </section>
     </div>
     <!-- Betöltőképernyő (KAN-35): már a JavaScript előtt látható, a szövegét a
          src/loadingScreen.ts frissíti. A rajz nem igényel letöltést. -->

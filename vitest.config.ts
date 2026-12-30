@@ -13,6 +13,7 @@ export default defineConfig({
         "src/controls/actionButtons.ts",
         "src/diagnostics/flightReport.ts",
         "src/diagnostics/startupReport.ts",
+        "src/earth/adaptiveQuality.ts",
         "src/earth/assets.ts",
         "src/earth/cities.ts",
         "src/earth/cityNames.ts",

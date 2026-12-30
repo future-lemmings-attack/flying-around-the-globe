@@ -116,6 +116,68 @@ No graphics card, the processor draws (llvmpipe):
   suite in a normal browser window, like the other flights, and on the phone to get the real cost.
 - These rows cannot be compared with the other flights: the route, the window and the browser differ.
 
+## Adaptive quality
+
+Measured on 2026-12-29 and 2026-12-30, KAN-52, Earth package v1.3.0, diagnostics off, at 1280 × 720 pixels and
+pixel ratio 1 in headless Chrome in WSL, on the computer above. These are the values of the
+[automatic mode](graphics-quality.md#the-automatic-mode-during-the-flight) and where they come from. The
+constants are in `src/earth/quality.ts` and `src/earth/adaptiveQuality.ts`; times are in milliseconds:
+
+| Constant            | Value | Why                                                                                                                               |
+| ------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `SLOW_MEDIAN`       | 40    | 25 FPS. The slowest graphics card flew at 17.5 ms, the processor at 250 ms or more. The exact place between them is an assumption |
+| `SMOOTH_MEDIAN`     | 20    | The limit of the probe. Every flight on a graphics card stayed below it                                                           |
+| `SMOOTH_PERCENTILE` | 34    | The limit of the probe. The worst P95 on a graphics card was 21.0 ms                                                              |
+| `WINDOW_MS`         | 5000  | Windows of 1 second varied from 167 to 483 ms, windows of 5 seconds from 267 to 367 ms in the same slow flights                   |
+| `SLOW_WINDOWS`      | 2     | 10 seconds. A single disturbance, at most 5.3 seconds long, cannot make two windows slow                                          |
+| `FAST_WINDOWS`      | 6     | 30 seconds. A safety choice: an offer can wait, and it should not come from a short easy part of the flight                       |
+| `SETTLE_MS`         | 5000  | The start of the flight loads the rivers and the cities and prepares the shaders                                                  |
+| `COOLDOWN_MS`       | 30000 | More than five times the longest disturbance after a change, 5.3 seconds. The factor is a safety choice                           |
+| `LONGEST_FRAME_MS`  | 250   | One frame of 1483 ms was measured in an otherwise fast flight. It must not fill a third of a window                               |
+
+No graphics card, the processor draws (SwiftShader), [`suite=adaptive`](performance.md#the-benchmark).
+Windows of 5 seconds; the ranges are the lowest and the highest window:
+
+| Level | Water | Windows | Median ms   | P95 ms       | Longest frame ms | Slow | Fast |
+| ----- | ----- | ------- | ----------- | ------------ | ---------------- | ---- | ---- |
+| 1K    | on    | 8       | 250.0–316.7 | 516.6–649.9  | 783              | 8    | 0    |
+| 1K    | off   | 9       | 250.0–308.3 | 416.7–600.0  | 800              | 9    | 0    |
+| 4K    | on    | 6       | 333.3–441.8 | 666.6–1000.0 | 1267             | 6    | 0    |
+| 4K    | off   | 7       | 283.3–458.3 | 366.7–816.6  | 867              | 7    | 0    |
+
+GeForce RTX 3050 Ti Laptop, at most 60 FPS, one flight of 60 seconds for each row. Measured with a
+throwaway script that rated the same windows, not with the suite:
+
+| Level | Water | Windows | Median ms | P95 ms, at most | Longest frame ms | Slow | Fast |
+| ----- | ----- | ------- | --------- | --------------- | ---------------- | ---- | ---- |
+| 1K    | on    | 11      | 16.7      | 16.8            | 33               | 0    | 11   |
+| 1K    | off   | 11      | 16.7      | 16.8            | 1483             | 0    | 11   |
+| 4K    | on    | 11      | 16.7      | 16.8            | 67               | 0    | 11   |
+| 4K    | off   | 11      | 16.7      | 16.8            | 100              | 0    | 11   |
+
+Changes of the level during the flight, drawn by the processor, two of each kind. The last column is
+the time after the change when the last disturbed frame came:
+
+| Change  | Median ms | Longest ms | Longest frame ms | Last disturbed frame ms |
+| ------- | --------- | ---------- | ---------------- | ----------------------- |
+| 1K → 2K | 2272      | 2735       | 1150             | 5346                    |
+| 2K → 4K | 3606      | 3723       | 1517             | 0                       |
+| 4K → 2K | 2742      | 2896       | 917              | 0                       |
+| 2K → 1K | 1176      | 1233       | 683              | 4171                    |
+
+- **The replaced maps are freed:** 14 textures and 252 geometries before and after the 8 changes.
+- **On the NVIDIA card** a change took 68 to 359 ms, its longest frame was 150 ms, and no disturbance
+  followed. The browser closed after nine changes, before the count of the textures could be read.
+- **The water costs about as much as the level.** Drawn by the processor in flights of 60 seconds, the average
+  was 325.0 ms with and 298.5 ms without it in 1K, and 347.6 and 315.0 ms in 4K: 8 to 9% for the
+  water and 5 to 7% for the step from 4K to 1K. A lower level therefore helps a slow device only a little. The
+  automatic mode does not touch the water or the number of pixels.
+- **The suite did not finish on a graphics card.** The browser hung or closed in every attempt on both
+  cards. From the Intel card there are only three windows of 1K with water, all fast at 16.7 ms.
+  Repeat the suite in a normal browser window.
+- **No measured device flew between 17.5 and 250 ms,** and the phone was not measured again. The rules are
+  tested there only with simulated frame times.
+
 ## Startup
 
 Median of three starts, from the first Earth request to the visible HUD, in milliseconds:
@@ -182,7 +244,7 @@ them the recommended level stayed within the limits in the real flight too. What
   display, while the flight took 16.3 to 17.5 ms. A device just within 20 ms in the probe may
   therefore fly much slower.
 - **A lower level would not help such a device much,** because the level costs about 1 ms.
-  Fewer pixels or no water would help more. This is a question for the adaptive quality.
+  Fewer pixels or no water would help more. The [automatic mode](#adaptive-quality) changes only the level.
 - **2K is right for the phone although it flies in 4K just as fast:** 4K started 0.4 seconds
   later in the cold start, even without a real download.
 
@@ -206,6 +268,10 @@ the same number, because the browser asks about every file. The game never retri
 after the first frame. This makes 15 requests in the worst case, and always 10 without a failure. These
 numbers are counted from the code, not measured again with the real package.
 
+**Since KAN-52** the automatic mode can change the level during the flight. A change sends 4 requests. It comes
+at the earliest 15 seconds after the start and then at most every 40 seconds, so a player with a very
+slow device sends up to 8 more in the first minute: 23 in the worst case. This is calculated too.
+
 The messages of the diagnostics are not among them. They exist only on the dev server and never
 reach the deployed site.
 
@@ -213,11 +279,13 @@ reach the deployed site.
 
 **Proposal for KAN-58: 150 requests in 60 seconds for one IP address**, only for `/earth/*`.
 
-- One player needs at most 15 requests in the worst case: the 14 measured ones and the rivers.
+- One player needs at most 15 requests to start in the worst case: the 14 measured ones and the rivers.
 - Several players can share an address, for example in a school. We assume ten players who
   start in the same minute, each with a failure and a retry: 10 × 15 = 150.
 - This is exactly the limit, so there is no reserve. Before the rivers it was 140. One player alone
   reaches it after 15 normal starts in a minute.
+- **The automatic mode is not in this number.** Ten players with very slow devices would need 10 × 23 = 230.
+  KAN-58 should decide whether to plan for them.
 - **Why 60 seconds:** the requests of a start arrive at once, so a window of 10 seconds would
   need almost the same limit, and would allow six times as many requests in a minute. The
   [rate limiting of Workers](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)

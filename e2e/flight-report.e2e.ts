@@ -222,4 +222,26 @@ test.describe("KAN-48 in benchmark mode", () => {
     // Every flight loads them, so only the drawing differs.
     expect(requests).toHaveLength(4);
   });
+
+  test("KAN-52 AC6: the adaptive run lists the windows and frees every replaced map", async ({
+    page,
+  }) => {
+    const before = server.output().length;
+    await page.goto(
+      `${server.url}/e2e/benchmark/?suite=adaptive&seconds=6&warmup=1&repeats=2&rest=1`,
+    );
+    const text = () => server.output().slice(before);
+    await expect
+      .poll(text, { timeout: 170_000 })
+      .toContain("End of the benchmark");
+    expect(text()).not.toContain("Benchmark failed");
+    for (const level of ["1K", "4K"])
+      for (const water of ["on", "off"])
+        expect(text()).toMatch(
+          new RegExp(`\\| ${level} \\| ${water} \\| [1-9]\\d* \\| [\\d.]+–`),
+        );
+    for (const change of ["1K → 2K", "2K → 4K", "4K → 2K", "2K → 1K"])
+      expect(text()).toContain(`| ${change} | 2 |`);
+    expect(text()).toMatch(/\| 8 \| (\d+ \/ \d+) \| \1 \| yes \|/);
+  });
 });
