@@ -365,3 +365,24 @@ test("KAN-46 AC6: the device checks have their steps and a row for every case", 
     assert.ok(read(path).includes("(device-checks.md"), path);
   assert.ok(read("README.md").includes("(docs/device-checks.md)"));
 });
+
+test("KAN-53 AC7: the light of the Sun is documented", () => {
+  const day = read("docs/day-night.md");
+  for (const topic of [
+    ...["src/earth/dayNight.ts", "createDayNight()", "setSun(", "castShadow("],
+    ...["SUN_SHADER", "sunDirection", "NIGHT_LIGHT", "NEAR_NIGHT", "TWILIGHT"],
+    ...["## Tuning", "## Adding a new layer", "constant day", "earth.png"],
+    ...["picture.frag.glsl", "e2e/day-night.e2e.ts", "__setSun("],
+  ])
+    assert.ok(day.includes(topic), topic);
+  assert.doesNotMatch(day, /[áéíóöőúüű]/i);
+  assert.ok(read("README.md").includes("(docs/day-night.md)"));
+  assert.ok(read("docs/architecture.md").includes("src/earth/dayNight.ts"));
+  assert.ok(read("docs/browser-tests.md").includes("day-night.e2e.ts"));
+  // Sentences that were true only until this change.
+  assert.doesNotMatch(
+    read("docs/earth-surface.md"),
+    /does not react to the lights/,
+  );
+  assert.doesNotMatch(read("docs/shadows.md"), /For a future sun model/);
+});

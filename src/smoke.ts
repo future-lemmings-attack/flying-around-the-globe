@@ -39,6 +39,7 @@ const vertexShader = /* glsl */ `
 // A hullámos perem és a belső foltok adják a felhőszerű formát, textúra nélkül.
 const fragmentShader = /* glsl */ `
   uniform vec3 uColor;
+  uniform vec3 uLight;
   varying vec2 vPoint;
   varying float vOpacity;
   varying float vSeed;
@@ -49,7 +50,8 @@ const fragmentShader = /* glsl */ `
     float alpha = 1.0 - smoothstep(edge * 0.35, edge, length(vPoint));
     float light = 0.5 + 0.25 * sin(vPoint.x * 4.0 + vSeed)
       + 0.25 * sin(vPoint.y * 5.0 - vSeed);
-    gl_FragColor = vec4(mix(uColor, vec3(1.0), light * 0.35), alpha * vOpacity);
+    vec3 color = mix(uColor, vec3(1.0), light * 0.35) * uLight;
+    gl_FragColor = vec4(color, alpha * vOpacity);
     #include <colorspace_fragment>
   }
 `;
@@ -57,10 +59,14 @@ const fragmentShader = /* glsl */ `
 /**
  * A füst létrehozása és hozzáadása a jelenethez, kikapcsolt állapotban.
  *
+ * @param light a fény színe; a hívó módosíthatja, a füst követi
  * @returns `toggle()`: be- vagy kikapcsol, és az új állapotot adja vissza;
  *   `update()`: képkockánként léptet; `mesh.count`: az élő pamacsok száma
  */
-export function createSmoke(scene: THREE.Scene) {
+export function createSmoke(
+  scene: THREE.Scene,
+  light: Readonly<THREE.Color> = new THREE.Color(1, 1, 1),
+) {
   const color = new THREE.Color(0xff6fb5);
   const geometry = new THREE.PlaneGeometry(1, 1);
   const opacities = new THREE.InstancedBufferAttribute(
@@ -78,7 +84,7 @@ export function createSmoke(scene: THREE.Scene) {
     new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
-      uniforms: { uColor: { value: color } },
+      uniforms: { uColor: { value: color }, uLight: { value: light } },
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,

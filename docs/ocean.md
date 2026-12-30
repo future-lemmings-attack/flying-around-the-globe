@@ -48,8 +48,8 @@ strength in `FADE_IN` seconds.
    direction of the surface. The coordinates of the maps would squeeze the waves at the poles.
 3. **Ripples:** the side of a wave that faces the light is lighter and the other side darker.
 4. **Glint:** the brightest place is where the water mirrors the light into the camera, so it
-   moves with the view. The light comes from the side opposite to the shadows, with the
-   angles of `SHADOW_CONFIG`.
+   moves with the view. The light comes from the [Sun](day-night.md), and below the
+   horizon it has no glint.
 5. **Lakes:** they get only the glint, weaker and with its own size. Their waves are the same as
    on the ocean.
 

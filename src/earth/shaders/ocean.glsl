@@ -2,15 +2,13 @@
 // ocean and on the lakes. This text is placed before earth.frag.glsl, which calls
 // addWaves().
 // Input: two normal maps, their offsets in copies of the texture, the copies per scene
-// unit, the strength of the whole effect (0: static water), and the sine and cosine of the
-// angle between the light and straight up.
+// unit, and the strength of the whole effect (0: static water).
 uniform sampler2D waveMapA;
 uniform sampler2D waveMapB;
 uniform vec2 waveOffsetA;
 uniform vec2 waveOffsetB;
 uniform vec2 waveScale;
 uniform float waveStrength;
-uniform vec2 lightAngle;
 uniform float waveSteepness;
 uniform float rippleStrength;
 uniform float glintStrength;
@@ -45,22 +43,24 @@ vec3 waveNormal(vec3 position, vec3 up) {
 
 // Adds the waves and the glint to the colour of the ocean, and a softer glint to the colour
 // of the lakes.
-// Input: the two colours, which are changed, the place, straight up, and the direction of
-// the shadows.
+// Input: the two colours, which are changed, the place, straight up, the direction of the
+// shadows along the surface, and the direction of the light.
 void addWaves(
   inout vec3 ocean,
   inout vec3 lake,
   vec3 position,
   vec3 up,
-  vec3 toShadow
+  vec3 toShadow,
+  vec3 toLight
 ) {
   // The same for every pixel, so static water costs no texture reads.
   if (waveStrength <= 0.0) return;
   vec3 normal = waveNormal(position, up);
-  // The light comes from the side opposite to the shadows.
-  vec3 toLight = up * lightAngle.y - toShadow * lightAngle.x;
   vec3 toCamera = normalize(cameraPosition - position);
-  float mirrored = max(dot(normal, normalize(toLight + toCamera)), 0.0);
+  // The Earth hides a light below the horizon, so it has no glint.
+  float mirrored =
+    max(dot(normal, normalize(toLight + toCamera)), 0.0) *
+    smoothstep(0.0, 0.15, dot(up, toLight));
 
   float ripple = max(1.0 - rippleStrength * dot(normal, toShadow), 0.0);
   float glint = glintStrength * pow(mirrored, glintSharpness);

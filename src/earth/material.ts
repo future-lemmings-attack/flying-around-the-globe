@@ -7,13 +7,16 @@ import {
   RepeatWrapping,
   ShaderMaterial,
   Vector2,
+  Vector3,
   type Texture,
 } from "three";
 import { SHADOW_CONFIG } from "../shadows.ts";
+import { SUN_SHADER } from "./dayNight.ts";
 import { FOAM_SIZE, WAVES } from "./ocean.ts";
 import earthShader from "./shaders/earth.frag.glsl?raw";
 import vertexShader from "./shaders/earth.vert.glsl?raw";
 import foamShader from "./shaders/foam.glsl?raw";
+import pictureShader from "./shaders/picture.frag.glsl?raw";
 import oceanShader from "./shaders/ocean.glsl?raw";
 
 /** Colour of every lake, in sRGB. The maps contain no usable colour for them. */
@@ -100,16 +103,19 @@ export function setMaps(
 }
 
 /**
- * Creates the material. It does not react to the lights of the scene: it shades the slopes
- * itself, from the side opposite to the shadows, in the same way everywhere on the Earth.
+ * Creates the material. It does not react to the lamps of the scene: it calculates the light of
+ * the Sun itself, see docs/day-night.md.
  * Input: the maps, whose wrapping and anisotropy are changed, so they must not have been
- * drawn yet; and the anisotropy, at most what the renderer supports.
+ * drawn yet; the anisotropy, at most what the renderer supports; and the direction of the
+ * Sun, which is shared and not copied. Without it, it is day everywhere, and the light comes
+ * from the side opposite to SHADOW_CONFIG.
  * Returns the material. It does not own the maps. Its water is static and has no foam until
  * createOcean() of ocean.ts starts them.
  */
 export function createEarthMaterial(
   maps: EarthMaps,
   anisotropy: number,
+  sunDirection: Readonly<Vector3> = new Vector3(),
 ): ShaderMaterial {
   prepareMaps(maps, anisotropy);
   const { land, ocean, surface, lakes } = maps;
@@ -118,8 +124,9 @@ export function createEarthMaterial(
   const flatWater = createFlatWater();
   return new ShaderMaterial({
     vertexShader,
-    fragmentShader: oceanShader + foamShader + earthShader,
+    fragmentShader: SUN_SHADER + oceanShader + foamShader + earthShader,
     uniforms: {
+      sunDirection: { value: sunDirection },
       landMap: { value: land },
       oceanMap: { value: ocean },
       surfaceMap: { value: surface },
@@ -152,5 +159,22 @@ export function createEarthMaterial(
       foamOpacity: { value: FOAM_STRENGTH },
       foamScale: { value: 1 / FOAM_SIZE },
     },
+  });
+}
+
+/**
+ * Creates the material of the globe in the builds without the Earth package.
+ * Input: the picture of the whole Earth in sRGB, and the direction of the Sun, as in
+ * createEarthMaterial().
+ * Returns the material. It does not own the picture.
+ */
+export function createPictureMaterial(
+  map: Texture,
+  sunDirection: Readonly<Vector3> = new Vector3(),
+): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader,
+    fragmentShader: SUN_SHADER + pictureShader,
+    uniforms: { map: { value: map }, sunDirection: { value: sunDirection } },
   });
 }

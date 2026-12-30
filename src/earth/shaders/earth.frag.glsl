@@ -1,8 +1,9 @@
 // Fragment shader of the globe: mixes the land, the ocean and the lakes, shades the slopes
-// of the land, and adds the waves of ocean.glsl and the foam of foam.glsl, which are placed
-// before this text. It does not use the lights of the scene.
-// Input: the four maps, the linear lake colour, the direction of the shadows and the
-// strength of the shading. The GPU converts the two sRGB colour maps while reading them,
+// of the land, and adds the waves of ocean.glsl and the foam of foam.glsl. They and SUN_SHADER
+// of dayNight.ts, which gives the light, are placed before this text.
+// Input: the four maps, the linear lake colour, the direction of the Sun, the direction of the
+// shadows of a day without a Sun, and the strength of the shading.
+// The GPU converts the two sRGB colour maps while reading them,
 // so the mixing is done in linear light.
 uniform sampler2D landMap;
 uniform sampler2D oceanMap;
@@ -11,6 +12,8 @@ uniform sampler2D lakesMap;
 uniform vec3 lakeColor;
 // The two parts of the direction of the shadows: along north and along up x north.
 uniform vec2 shadowDirection;
+// Without a Sun: the sine and cosine of the angle between the light and straight up.
+uniform vec2 lightAngle;
 uniform float reliefStrength;
 varying vec2 vMapUv;
 varying vec3 vSlopeNormal;
@@ -18,6 +21,11 @@ varying vec3 vPosition;
 
 // Returns the direction of the shadows along the surface. Input: straight up.
 vec3 directionToShadow(vec3 up) {
+  if (hasSun()) {
+    vec3 toSun = sunDirection - up * dot(up, sunDirection);
+    // Full strength from 30 degrees away from overhead; right under the Sun it has no direction.
+    return -toSun / max(length(toSun), 0.5);
+  }
   vec3 north = vec3(0.0, 1.0, 0.0) - up * up.y;
   // A pole has no north. The direction fades out there instead of dividing by zero.
   north /= max(length(north), 0.001);
@@ -37,7 +45,10 @@ void main() {
   vec3 up = normalize(vPosition);
   vec3 toShadow = directionToShadow(up);
   vec3 lake = lakeColor;
-  addWaves(ocean, lake, vPosition, up, toShadow);
+  vec3 toLight = hasSun()
+    ? sunDirection
+    : up * lightAngle.y - toShadow * lightAngle.x;
+  addWaves(ocean, lake, vPosition, up, toShadow, toLight);
   // Only the ocean gets foam, so the mixing keeps it away from the land and the lakes.
   ocean = addFoam(ocean, vPosition, up, surface.g);
 
@@ -48,7 +59,7 @@ void main() {
   // of a mountain and negative on the other side.
   float slopeToLight = -dot(normalize(vSlopeNormal), toShadow);
   color *= max(1.0 + reliefStrength * dryLand * slopeToLight, 0.0);
-  gl_FragColor = vec4(color, 1.0);
+  gl_FragColor = vec4(color * sunlight(up), 1.0);
   // Three.js converts the linear colour to the colour space of the screen.
   #include <colorspace_fragment>
 }

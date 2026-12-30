@@ -137,18 +137,19 @@ Each cloud is a 1×1 plane, scaled to 0.50–0.99 by 0.41–1.04 units, that lie
 above the surface. There is no texture: the fragment shader draws the soft,
 irregular outline and the white to blue-grey colours from layered noise.
 
-| Uniform    | Meaning                                                  |
-| ---------- | -------------------------------------------------------- |
-| `uTime`    | elapsed time in seconds; slowly moves the noise          |
-| `uSeed`    | random per cloud, so that each one has a different shape |
-| `uOpacity` | `cloud.opacity`, updated on every frame                  |
+| Uniform        | Meaning                                                  |
+| -------------- | -------------------------------------------------------- |
+| `uTime`        | elapsed time in seconds; slowly moves the noise          |
+| `uSeed`        | random per cloud, so that each one has a different shape |
+| `uOpacity`     | `cloud.opacity`, updated on every frame                  |
+| `sunDirection` | the shared direction of the [Sun](day-night.md)          |
 
 Clouds are transparent and do not write depth, so overlapping clouds do not cut
 each other off.
 
 Cloud shadows are maintained by `src/cloudShadow.ts` and use the shared offset
-calculation in `src/shadows.ts`. The shadow position follows the cloud height,
-the 45-degree azimuth and the 30-degree zenith; lifecycle visibility and mesh
+calculation in `src/shadows.ts`. The shadow position follows the cloud height
+and the [Sun](day-night.md); lifecycle visibility and mesh
 recycling remain synchronized with the cloud system. The shadows are not drawn
 on the body of the plane; see [Surface shadows](shadows.md).
 

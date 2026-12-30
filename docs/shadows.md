@@ -6,7 +6,7 @@ aircraft silhouette shadow.
 
 ## Configuration
 
-`SHADOW_CONFIG` defines the defaults:
+`SHADOW_CONFIG` defines the surface offset, and the angles of a constant day without a Sun:
 
 - azimuth: 45 degrees, measured from north toward east
 - zenith: 30 degrees
@@ -68,9 +68,10 @@ Both get the `surfaceRadius` function of the [terrain](terrain.md#asking-for-the
 they lie 0.08 units above the local ground. A shadow stays flat: on a steep slope the mountain
 can hide a part of it.
 
-For a future sun model, replace the azimuth and zenith source passed to
-`calculateShadowOffset()`. Cloud and aircraft renderers do not need to change
-their surface placement contract.
+Both also get a `ShadowCaster`, which tells where a shadow falls and how strong it is. The game
+passes `castShadow()` of the [Sun model](day-night.md): the shadows fall away from it, and none is visible
+after the sunset. Without it `castConstantShadow()` uses `SHADOW_CONFIG`, the same direction
+everywhere.
 
 ## Tests
 

@@ -19,7 +19,7 @@ interface NamesState {
   frames: number;
   names: { id: string; x: number; y: number }[];
   destination: { id: string; screen: [number, number] } | null;
-  lights: unknown[];
+  lights: [type: string, intensity: number, color: number, place: number[]][];
 }
 const state = (page: Page) =>
   page.evaluate(() =>
@@ -144,14 +144,17 @@ test("AC4: the switch changes no light and loads no night data", async ({
 }) => {
   const requests = await fly(page);
   await expect(labels(page)).not.toHaveCount(0);
-  const { lights } = await state(page);
+  // One of the lamps moves with the plane, so its place does not count.
+  const lamps = async () =>
+    (await state(page)).lights.map((lamp) => lamp.slice(0, 3));
+  const lights = await lamps();
   expect(lights).toHaveLength(2);
   await setNames(page, false);
   await expect(labels(page)).toHaveCount(0);
-  expect((await state(page)).lights).toEqual(lights);
+  expect(await lamps()).toEqual(lights);
   await setNames(page, true);
   await expect(labels(page)).not.toHaveCount(0);
-  expect((await state(page)).lights).toEqual(lights);
+  expect(await lamps()).toEqual(lights);
   expect(requests.filter((path) => path.includes("/cities/"))).toHaveLength(1);
   expect(requests.filter((path) => /night|lights/.test(path))).toEqual([]);
 });

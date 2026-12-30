@@ -11,6 +11,7 @@ import {
   Vector3,
 } from "three";
 import { RIVER_DEPTH_LEAD, RIVER_WIDTH } from "../scale.ts";
+import { SUN_SHADER } from "./dayNight.ts";
 import { LAKE_COLOR } from "./material.ts";
 import type { RiverLine } from "./rivers.ts";
 import fragmentShader from "./shaders/river.frag.glsl?raw";
@@ -63,11 +64,15 @@ function sideOffsets(points: Vector3[]): [Vector3, Vector3][] {
 
 /**
  * Creates the mesh of the rivers.
- * Input: the lines of projectRivers().
+ * Input: the lines of projectRivers(), and the direction of the Sun, which is shared and not
+ * copied; without it, it is day everywhere.
  * Returns one mesh for all of them, which is drawn in one step above the globe and below the
  * shadows. It reads the size of the picture itself. It is not moved or turned.
  */
-export function createRiverMesh(lines: readonly RiverLine[]) {
+export function createRiverMesh(
+  lines: readonly RiverLine[],
+  sunDirection: Readonly<Vector3> = new Vector3(),
+) {
   const positions: number[] = [];
   const offsets: number[] = [];
   const widths: number[] = [];
@@ -102,9 +107,10 @@ export function createRiverMesh(lines: readonly RiverLine[]) {
 
   const viewHeight = { value: 1 };
   const material = new ShaderMaterial({
-    vertexShader,
+    vertexShader: SUN_SHADER + vertexShader,
     fragmentShader,
     uniforms: {
+      sunDirection: { value: sunDirection },
       // The same colour as the lakes. Color converts the sRGB value to linear.
       color: { value: new Color(LAKE_COLOR) },
       riverWidth: { value: RIVER_WIDTH },
