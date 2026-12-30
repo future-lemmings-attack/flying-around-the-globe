@@ -238,6 +238,7 @@ for (const [width, height] of [
       for (const selector of [
         ...["#change-quality", "#speed", "#joystick", "#compass"],
         "#action-buttons",
+        "#day-night-open",
       ]) {
         const other = (await page.locator(selector).boundingBox())!;
         const apart =

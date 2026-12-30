@@ -204,6 +204,44 @@
           <button id="quality-decline" type="button">Not now</button>
         </div>
       </section>
+      <!-- Napszak (KAN-54): a gomb és a panel, a src/dayNightPanel.ts kezeli. -->
+      <button
+        id="day-night-open"
+        type="button"
+        lang="en"
+        aria-label="Time of day"
+        title="Time of day"
+        aria-expanded="false"
+        aria-controls="day-night"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+          />
+        </svg>
+      </button>
+      <section id="day-night" lang="en" aria-label="Time of day" hidden>
+        <label>
+          <input type="radio" name="day-mode" value="day" checked />
+          Constant day
+        </label>
+        <label>
+          <input type="radio" name="day-mode" value="cycle" />
+          Day-night cycle
+        </label>
+        <label for="day-speed">Speed</label>
+        <input
+          type="range"
+          id="day-speed"
+          min="1"
+          max="10"
+          step="1"
+          value="5"
+          disabled
+        />
+        <p id="day-length" role="status"></p>
+      </section>
     </div>
     <!-- Betöltőképernyő (KAN-35): már a JavaScript előtt látható, a szövegét a
          src/loadingScreen.ts frissíti. A rajz nem igényel letöltést. -->
