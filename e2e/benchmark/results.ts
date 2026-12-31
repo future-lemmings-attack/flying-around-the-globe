@@ -33,6 +33,8 @@ export interface BenchmarkResult {
     water: boolean;
     /** Whether the rivers were drawn; only the river suite sets it. */
     rivers?: boolean;
+    /** Whether the city lights were on; only the suite of the lights sets it. */
+    cityLights?: boolean;
     fps: number;
     averageMs: number;
     p95Ms: number;
@@ -151,7 +153,7 @@ export function formatBenchmark(
     const key = `${start.level} ${start.cache}`;
     groups.set(key, [...(groups.get(key) ?? []), start]);
   }
-  // The river suite measures no starts.
+  // The suites of the rivers and of the city lights measure no starts.
   if (starts.length > 0)
     lines.push(
       ...table(
@@ -189,18 +191,22 @@ export function formatBenchmark(
         ]),
       ),
     );
-  const compared = [false, true].map((on) =>
-    flights.filter(({ rivers }) => rivers === on),
-  );
-  if (compared.every(({ length }) => length > 0))
+  for (const [title, layer] of [
+    ["Rivers", "rivers"],
+    ["City lights", "cityLights"],
+  ] as const) {
+    const compared = [false, true].map((on) =>
+      flights.filter((flight) => flight[layer] === on),
+    );
+    if (compared.some(({ length }) => length === 0)) continue;
     lines.push(
       ...table(
         [
-          ...["Rivers", "Flights", "Average ms", "P95 ms"],
+          ...[title, "Flights", "Average ms", "P95 ms"],
           ...["Draw calls", "Triangles"],
         ],
-        compared.map((group) => [
-          ...[group[0].rivers ? "on" : "off", group.length],
+        compared.map((group, i) => [
+          ...[i === 1 ? "on" : "off", group.length],
           ...(["averageMs", "p95Ms"] as const).map((field) =>
             median(group.map((flight) => flight[field])).toFixed(1),
           ),
@@ -210,6 +216,7 @@ export function formatBenchmark(
         ]),
       ),
     );
+  }
   const range = (values: [number, number]) =>
     values.map((value) => value.toFixed(1)).join("–");
   if (result.windows)

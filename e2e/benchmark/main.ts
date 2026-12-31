@@ -30,10 +30,10 @@ const STARTUP_FILES = 5;
 /** Longest waiting time for a state of the game, in milliseconds. */
 const PATIENCE = 60_000;
 /**
- * Start of the flights that compare the rivers. After the usual warm-up the plane passes the
+ * Start of the flights that compare a layer. After the usual warm-up the plane passes the
  * Danube at Budapest and then many other rivers.
  */
-const RIVER_START = "36,19";
+const COMPARED_START = "36,19";
 /** The key of qualityStorage.ts. */
 const QUALITY_KEY = "earth-quality";
 
@@ -196,23 +196,33 @@ async function riversLoaded(game: GameWindow) {
 
 /**
  * Measures the flight after the warm-up. Every flight of a suite has the same route.
- * Input: the level, whether the water moves, and in the river suite whether the rivers are on.
- * The other suites measure the game as it starts, with the rivers.
+ * Input: the level, whether the water moves, and in the suite of a layer, which one it is and
+ * whether it is on. The other suites measure the game as it starts: with the rivers and without
+ * the city lights.
  */
 async function measureFlight(
   level: EarthResolution,
   water: boolean,
-  rivers?: boolean,
+  compared?: { rivers: boolean } | { cityLights: boolean },
 ) {
   const { game, controllable } = await openGame(level, {
     water: water ? "on" : "off",
-    ...(rivers === undefined ? {} : { from: RIVER_START }),
+    ...(compared ? { from: COMPARED_START } : {}),
   });
   await controllable;
   // Both flights of a pair load the file, so only the drawing differs.
   await riversLoaded(game);
-  if (rivers === false)
-    game.document.querySelector<HTMLElement>("#rivers-toggle")!.click();
+  const click = (selector: string) =>
+    game.document.querySelector<HTMLElement>(selector)!.click();
+  if (compared && "rivers" in compared && !compared.rivers)
+    click("#rivers-toggle");
+  if (compared && "cityLights" in compared && compared.cityLights) {
+    click("#city-lights-toggle");
+    const status = game.document.querySelector("#city-lights-status")!;
+    await until("city lights", () => status.textContent === "" || undefined);
+    if (!game.document.querySelector("#city-lights-toggle:checked"))
+      throw new Error("the city lights are missing");
+  }
   await Promise.all([sleep(warmupMs), waterSettled(game)]);
   const times = await collectFrames(game, flightMs);
   const total = times.reduce((sum, time) => sum + time, 0);
@@ -220,7 +230,7 @@ async function measureFlight(
     memory?: { usedJSHeapSize: number };
   };
   return {
-    ...{ level, water, rivers },
+    ...{ level, water, ...compared },
     fps: (times.length * 1000) / total,
     averageMs: total / times.length,
     p95Ms: percentile95(times),
@@ -329,15 +339,21 @@ async function measureProbes(count: number) {
 }
 
 /**
- * Flies the same route in 2K again and again, alternately without and with the rivers, so
- * that a change of the temperature affects both. Returns only the flights and the device.
+ * Flies the same route in 2K again and again, alternately without and with a layer, so
+ * that a change of the temperature affects both. The time of the day does not matter for the
+ * lights: the shader does the same work by day.
+ * Input: the layer. Returns only the flights and the device.
  */
-async function compareRivers(): Promise<BenchmarkResult> {
+async function compareLayer(
+  layer: "rivers" | "cityLights",
+): Promise<BenchmarkResult> {
   const flights: BenchmarkResult["flights"] = [];
   for (let i = 0; i < repeats; i++)
-    for (const rivers of [false, true]) {
-      progress.textContent = `Rivers ${rivers ? "on" : "off"}, ${i + 1} of ${repeats}`;
-      flights.push(await measureFlight("2k", true, rivers));
+    for (const on of [false, true]) {
+      const name = layer === "rivers" ? "Rivers" : "City lights";
+      progress.textContent = `${name} ${on ? "on" : "off"}, ${i + 1} of ${repeats}`;
+      const compared = layer === "rivers" ? { rivers: on } : { cityLights: on };
+      flights.push(await measureFlight("2k", true, compared));
     }
   return {
     ...(await measureProbes(0)),
@@ -458,7 +474,8 @@ async function measureAdaptive(): Promise<BenchmarkResult> {
 /** Runs the chosen suite. Returns everything that was measured. */
 async function run(): Promise<BenchmarkResult> {
   const suite = parameters.get("suite");
-  if (suite === "rivers") return compareRivers();
+  if (suite === "rivers") return compareLayer("rivers");
+  if (suite === "lights") return compareLayer("cityLights");
   if (suite === "adaptive") return measureAdaptive();
   const overhead = suite === "overhead";
   const levels = overhead ? (["2k"] as const) : LEVELS;

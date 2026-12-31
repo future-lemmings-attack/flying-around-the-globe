@@ -116,6 +116,45 @@ No graphics card, the processor draws (llvmpipe):
   suite in a normal browser window, like the other flights, and on the phone to get the real cost.
 - These rows cannot be compared with the other flights: the route, the window and the browser differ.
 
+## City lights
+
+Measured on 2026-12-30, KAN-55, Earth package v1.3.0, diagnostics off, with
+[`suite=lights`](performance.md#comparing-the-city-lights): 2K with water, the same route past Budapest,
+alternately without and with the lights, 8 seconds for each flight, at pixel ratio 1, in headless Chrome 161
+in WSL on the computer above. The values are medians of the flights.
+
+GeForce RTX 3050 Ti Laptop, at most 60 FPS, which is 16.7 ms:
+
+| Picture    | City lights | Flights | Average ms | P95 ms | Draw calls | Triangles |
+| ---------- | ----------- | ------- | ---------- | ------ | ---------- | --------- |
+| 1280 × 720 | off         | 3       | 16.7       | 16.8   | 182        | 369,552   |
+| 1280 × 720 | on          | 3       | 16.7       | 16.7   | 175        | 369,554   |
+| 390 × 844  | off         | 3       | 16.7       | 16.8   | 74         | 369,336   |
+| 390 × 844  | on          | 3       | 16.7       | 16.7   | 66         | 369,320   |
+
+Intel UHD Graphics, with the same limit:
+
+| Picture   | City lights | Flights | Average ms | P95 ms | Draw calls | Triangles |
+| --------- | ----------- | ------- | ---------- | ------ | ---------- | --------- |
+| 390 × 844 | off         | 3       | 16.7       | 16.7   | 74         | 369,336   |
+| 390 × 844 | on          | 3       | 16.7       | 16.7   | 66         | 369,320   |
+
+No graphics card, the processor draws (llvmpipe):
+
+| Picture    | City lights | Flights | Average ms | P95 ms | Draw calls | Triangles |
+| ---------- | ----------- | ------- | ---------- | ------ | ---------- | --------- |
+| 1280 × 900 | off         | 3       | 208.5      | 233.4  | 198        | 369,312   |
+| 1280 × 900 | on          | 3       | 218.9      | 233.4  | 198        | 369,296   |
+| 390 × 844  | off         | 3       | 99.2       | 116.7  | 127        | 369,170   |
+| 390 × 844  | on          | 3       | 103.4      | 116.7  | 127        | 369,170   |
+
+- **On the graphics cards** the frame times with and without the lights are equal within the noise. The limit
+  of the display hides the exact cost.
+- **Drawn by the processor** the lights took 5% more in the window and 4% more in the size of a phone.
+- **Missing:** the game did not start on the Intel card in the size of a window in this headless browser,
+  with the lights still off. **No real phone was measured**; the size of a phone only shows the effect of fewer pixels. Run
+  `?suite=lights&repeats=6` on the phone before you rely on its speed.
+
 ## Adaptive quality
 
 Measured on 2026-12-29 and 2026-12-30, KAN-52, Earth package v1.3.0, diagnostics off, at 1280 × 720 pixels and

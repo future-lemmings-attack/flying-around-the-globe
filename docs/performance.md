@@ -70,17 +70,18 @@ and again:
    straight start, and the time of every Earth request.
 4. **Probe:** the [graphics probe](graphics-quality.md#the-probe) of the game five times.
 
-| Parameter        | Effect                                                        | Default |
-| ---------------- | ------------------------------------------------------------- | ------- |
-| `view=phone`     | The game gets a frame of 390 × 844 pixels                     | window  |
-| `suite=overhead` | Only cold starts and flights in 2K with water, see below      | all     |
-| `suite=rivers`   | Only flights in 2K with water, without and with the rivers    | all     |
-| `suite=adaptive` | Windows of the automatic mode and repeated changes, see below | all     |
-| `rest`           | Seconds after every change in the adaptive suite              | 6       |
-| `repeats`        | Starts of each kind; in the overhead suite also the flights   | 3       |
-| `warmup`         | Seconds before the measurement of a flight                    | 3       |
-| `seconds`        | Length of a measured flight                                   | 10      |
-| `probes`         | Number of probes                                              | 5       |
+| Parameter        | Effect                                                          | Default |
+| ---------------- | --------------------------------------------------------------- | ------- |
+| `view=phone`     | The game gets a frame of 390 × 844 pixels                       | window  |
+| `suite=overhead` | Only cold starts and flights in 2K with water, see below        | all     |
+| `suite=rivers`   | Only flights in 2K with water, without and with the rivers      | all     |
+| `suite=lights`   | Only flights in 2K with water, without and with the city lights | all     |
+| `suite=adaptive` | Windows of the automatic mode and repeated changes, see below   | all     |
+| `rest`           | Seconds after every change in the adaptive suite                | 6       |
+| `repeats`        | Starts of each kind; in the overhead suite also the flights     | 3       |
+| `warmup`         | Seconds before the measurement of a flight                      | 3       |
+| `seconds`        | Length of a measured flight                                     | 10      |
+| `probes`         | Number of probes                                                | 5       |
 
 For example: `http://localhost:5173/e2e/benchmark/?view=phone&repeats=5`.
 
@@ -96,6 +97,13 @@ reads it only with `npm run benchmark`.
 
 If both rows are at the limit of the display, the result only says that the rivers fit into the
 time of a frame. Use a larger window to see their cost.
+
+### Comparing the city lights
+
+`?suite=lights&repeats=6` does the same with the [city lights](day-night.md#the-city-lights), which are off by
+default, so the page switches them on for every second flight. The flight is by day: the shader reads
+the map and does the same work at any time of the day. One texture more shows that the map is used.
+Add `view=phone` for the picture of a phone.
 
 ### The automatic mode
 

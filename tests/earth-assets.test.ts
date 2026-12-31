@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NoColorSpace, SRGBColorSpace, Texture } from "three";
+import { NoColorSpace, RedFormat, SRGBColorSpace, Texture } from "three";
 import { afterEach, test, vi } from "vitest";
 import {
   defaultPackage,
@@ -865,6 +865,38 @@ test("KAN-56 AC1, AC7: the city list is one separate, checked request", async ()
     assert.equal(error.file, "cities/cities.json");
   }
   assert.equal(browser.requests.length, 4);
+});
+
+test("KAN-55 AC1, AC4: the city lights are one separate request", async () => {
+  const { createEarthLoader, EarthAssetError } = await loaderModule();
+  const browser = fakeBrowser();
+  const loader = createEarthLoader({ source: "local" });
+  // A list of the cities that fails at the same time does not stop the lights.
+  const cities = rejection(loader.loadCities());
+  const loading = loader.loadLights();
+  assert.deepEqual(
+    browser.requests.map(({ url }) => url),
+    [`${prefix}cities/cities.json`, `${prefix}night/lights.jpg`],
+  );
+  browser.requests[0].respond(404, "missing");
+  assert.ok((await cities) instanceof EarthAssetError);
+  browser.requests[1].respond();
+  const { lights, dispose } = await loading;
+  assert.equal(lights.colorSpace, NoColorSpace);
+  assert.equal(lights.format, RedFormat);
+  dispose();
+  assert.ok(browser.bitmaps.every(({ closed }) => closed === 1));
+
+  for (const [status, body] of [
+    [404, "missing"],
+    [200, "damaged"],
+  ] as const) {
+    const failure = rejection(loader.loadLights());
+    browser.requests.at(-1)!.respond(status, body);
+    const error = await failure;
+    assert.ok(error instanceof EarthAssetError);
+    assert.equal(error.file, "night/lights.jpg");
+  }
 });
 
 test("KAN-49: the rivers are one separate, checked request", async () => {

@@ -231,6 +231,14 @@ again after a failure, and does not need `markFirstFrame()`.
 can be called again after a failure, and does not need `markFirstFrame()`. The game calls it after
 the first frame, because the rivers are on by default.
 
+### City lights
+
+`loadLights(options)` loads `night/lights.jpg` and returns `lights` and `dispose()`. The texture has one
+channel (`RedFormat`, `NoColorSpace`), because the picture is grey; this takes a quarter of the graphics
+memory of a colour map. The game calls it only when the player switches on the
+[city lights](day-night.md#the-city-lights). It can be called again after a failure, needs neither
+`loadCities()` nor `markFirstFrame()`, and the sample package of the smoke mode does not have the file.
+
 ### Water layers
 
 `loadWater(options)` loads `wave-a.png` and `wave-b.png` as `waveA` and `waveB`, both or

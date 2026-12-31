@@ -1,6 +1,7 @@
 // Fragment shader of the globe: mixes the land, the ocean and the lakes, shades the slopes
-// of the land, and adds the waves of ocean.glsl and the foam of foam.glsl. They and SUN_SHADER
-// of dayNight.ts, which gives the light, are placed before this text.
+// of the land, and adds the waves of ocean.glsl, the foam of foam.glsl and the city lights of
+// night.glsl. They and SUN_SHADER of dayNight.ts, which gives the light, are placed before this
+// text.
 // Input: the four maps, the linear lake colour, the direction of the Sun, the direction of the
 // shadows of a day without a Sun, and the strength of the shading.
 // The GPU converts the two sRGB colour maps while reading them,
@@ -59,7 +60,9 @@ void main() {
   // of a mountain and negative on the other side.
   float slopeToLight = -dot(normalize(vSlopeNormal), toShadow);
   color *= max(1.0 + reliefStrength * dryLand * slopeToLight, 0.0);
-  gl_FragColor = vec4(color * sunlight(up), 1.0);
+  // The lights shine by themselves, so neither the slope nor the Sun darkens them.
+  color = addCityLights(color * sunlight(up), vMapUv, up, dryLand);
+  gl_FragColor = vec4(color, 1.0);
   // Three.js converts the linear colour to the colour space of the screen.
   #include <colorspace_fragment>
 }
