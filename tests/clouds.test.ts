@@ -3,17 +3,17 @@
 import { afterEach, test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { Group, Mesh, Scene, Vector3 } from "three";
+import type { ShaderMaterial } from "three";
 import { createClouds } from "../src/clouds.ts";
 import type { CloudSystem } from "../src/clouds.ts";
+import { ALTITUDE, RADIUS } from "../src/scale.ts";
 
-const RADIUS = 10;
-const ALTITUDE = 0.14;
 const RESPAWN_THRESHOLD = 23;
 /** A kép közepének kezdeti iránya a tesztekben. */
 const CENTER = new Vector3(0.6, 0, 0.8);
-/** A terület határa, és a széles képernyő sarkának távolsága (rad). */
-const REGION_EXIT = 0.66;
-const SCREEN_CORNER = 0.43;
+/** A terület határa, és a 16:9-es képernyő sarkának távolsága (rad). */
+const REGION_EXIT = 0.79;
+const SCREEN_CORNER = 0.485;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -79,9 +79,9 @@ test("ha egy felhőnek nem jut hely, a csoport közepére kerül", () => {
 
 test("a pólusra kerülő új csoport felhői is érvényes helyet kapnak", () => {
   // A véletlengenerátor a Math.imul()-ra épül; ezzel az értékkel minden húzás
-  // 0,25, azaz az új csoport 0,52 radiánra, +Y irányban jelenik meg. Innen
+  // 0,25, azaz az új csoport 0,685 radiánra, +Y irányban jelenik meg. Innen
   // ez pontosan az északi pólus.
-  const center = new Vector3(0, Math.cos(0.52), Math.sin(0.52));
+  const center = new Vector3(0, Math.cos(0.685), Math.sin(0.685));
   const system = createClouds(new Scene(), RADIUS, ALTITUDE, center);
   const cloudCount = system.clouds.length;
   vi.spyOn(Math, "imul").mockReturnValue(0x40000000 - 1013904223);
@@ -117,7 +117,7 @@ test("az új csoport a képernyőn kívüli belépési sávban jelenik meg", () 
     const count = system.clouds.length;
     while (system.clouds.length === count) removeClouds(system, 1);
     const angle = groupsOf(system).at(-1)!.position.angleTo(CENTER);
-    assert.ok(angle >= 0.5 - 1e-10 && angle <= 0.58 + 1e-10, `${angle}`);
+    assert.ok(angle >= 0.67 - 1e-10 && angle <= 0.73 + 1e-10, `${angle}`);
   }
 });
 
@@ -167,7 +167,7 @@ test("a felhők a kamera körül maradnak, és a képernyőn kívül lépnek be"
   }
   assert.ok(
     system.clouds.every(({ position }) =>
-      groupsOf(system).some((g) => g.position.angleTo(position) < 0.06),
+      groupsOf(system).some((g) => g.position.angleTo(position) < 0.07),
     ),
   );
 });
@@ -178,4 +178,32 @@ test("a teljesen eloszlott, elhagyott csoport törlődik", () => {
   assert.ok(groupsOf(system).some((group) => group.children.length === 0));
   travel(system, 20);
   assert.ok(groupsOf(system).every((group) => group.children.length > 0));
+});
+
+test("KAN-56 AC7: clouds fade at the edge of their region and never pop", () => {
+  const center = new Vector3(1, 0, 0);
+  const system = createClouds(new Scene(), 10, 0.52, center);
+  const opacity = (mesh: Mesh) =>
+    (mesh.material as ShaderMaterial).uniforms.uOpacity.value as number;
+  const previous = new Map<Mesh, number>();
+  let faded = 0;
+  let clear = 0;
+  // Two thirds of a round at full speed with the longest frame, so every group moves.
+  for (let i = 0; i < 1300; i++) {
+    center.applyAxisAngle(new Vector3(0, 1, 0), 0.065 * 0.05);
+    system.update(i * 0.05, 0.05, center);
+    system.clouds.forEach((cloud, index) => {
+      const mesh = system.meshes[index];
+      const now = opacity(mesh);
+      const angle = cloud.position.angleTo(center);
+      if (angle >= 0.6) assert.equal(now, 0);
+      else if (angle <= 0.42) assert.equal(now, 1);
+      if (now === 1) clear++;
+      else if (now > 0) faded++;
+      const change = Math.abs(now - (previous.get(mesh) ?? now));
+      assert.ok(change <= 0.1, `${change}`);
+      previous.set(mesh, now);
+    });
+  }
+  assert.ok(clear > 1000 && faded > 1000);
 });

@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { startGame } from "./startGame.ts";
+
+test.use({ viewport: { width: 1280, height: 720 } });
 
 interface SmokeState {
   controls: {
@@ -26,8 +29,7 @@ test("renders with SwiftShader and responds to flight controls without browser e
   });
   page.on("pageerror", (error) => errors.push(error.message));
 
-  const response = await page.goto("/");
-  expect(response?.ok()).toBe(true);
+  await startGame(page);
   const canvas = page.locator("#app canvas");
   await expect(canvas).toBeVisible();
   const state = () => page.evaluate(() => window.__flightSmoke?.());

@@ -70,7 +70,7 @@ Moves the displayed angle towards the target along the shorter path
 - the 359° → 0° transition: no full spin;
 - crossing a pole: the bearing physically flips by 180°, and the smoothing
   turns it over in about 0.3 s, at most about 28° per frame at 60 fps;
-- at full turn rate the display lags by about 8° (1.4 rad/s ÷ 10).
+- at full turn rate the display lags by about 3.5° (0.61 rad/s ÷ 10).
 
 Raising `rate` above 10 may break the AC17 test (< 30° per frame). Do not add a
 CSS `transition` to `#compass-rose`; the smoothing is done in JS.
@@ -81,6 +81,12 @@ CSS `transition` to `#compass-rose`; the smoothing is done in JS.
   (vmin = 1% of the shorter side of the window); the height follows from the
   aspect ratio of the case image. Both values are CSS variables on `#compass`
   (`--compass-size`, `--compass-offset`) and can be tuned after play-testing.
+- With the joystick controls the compass stands above the buttons of the bottom right
+  corner, see [Controls](controls.md#the-action-buttons). A `:has()` rule in
+  `src/style.css` raises it only while the buttons are shown; its size does not change.
+- In a low landscape window with the buttons (lower than 320 pixels, at least 568×232) the
+  compass keeps this place, and the other elements move away from it, see
+  [Controls](controls.md#the-low-landscape-layout).
 - Do not use px for these values: browser zoom scales px, so the compass would
   grow while the globe, which always fills the window, stays the same.
 - Layers, bottom to top: case image, rotating dial with the plane symbol, glass

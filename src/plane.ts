@@ -9,14 +9,14 @@ import {
 } from "./livery.ts";
 import type { Band, Swatch } from "./livery.ts";
 import type { Maneuvers } from "./maneuvers.ts";
+import { PLANE_SCALE } from "./scale.ts";
+import { AIRCRAFT_STENCIL_BIT } from "./shadows.ts";
 
 // Légcsavaros műrepülőgép. A modell tengelyei: +Z előre, +Y felfelé, X oldalra.
 // A test minden alkatrésze egyetlen geometriába olvad, a festésüket egy közös
 // textúra adja, ezért a test egy rajzolási hívás. Külön háló csak az, ami
 // átlátszó (kabintető) vagy mozog (légcsavar).
 
-/** A modell egységének mérete a jelenetben. */
-const SCALE = 0.4;
 /** A törzs két vége a modell Z tengelyén. */
 const TAIL_Z = -0.44;
 const NOSE_Z = 0.4;
@@ -406,6 +406,9 @@ function buildPropeller() {
   return geometry;
 }
 
+/** How strongly the canopy mirrors the sky by day. */
+const CANOPY_REFLECTION = 1.2;
+
 /**
  * A repülőgép modellje.
  *
@@ -427,6 +430,10 @@ export function createPlane() {
       metalness: 1,
       envMap: sky,
       envMapIntensity: 1,
+      stencilWrite: true,
+      stencilWriteMask: AIRCRAFT_STENCIL_BIT,
+      stencilRef: AIRCRAFT_STENCIL_BIT,
+      stencilZPass: THREE.ReplaceStencilOp,
     }),
   );
   const canopy = new THREE.Mesh(
@@ -438,7 +445,7 @@ export function createPlane() {
       roughness: 0.05,
       metalness: 0.2,
       envMap: sky,
-      envMapIntensity: 1.2,
+      envMapIntensity: CANOPY_REFLECTION,
       transparent: true,
       opacity: 0.42,
       depthWrite: false,
@@ -459,7 +466,7 @@ export function createPlane() {
   propeller.renderOrder = 4;
 
   const model = new THREE.Group();
-  model.scale.setScalar(SCALE);
+  model.scale.setScalar(PLANE_SCALE);
   model.add(body, canopy, propeller);
   const group = new THREE.Group();
   group.add(model);
@@ -488,6 +495,16 @@ export function createPlane() {
       canopy: 1,
       wheel: 2,
       fin: 1,
+    },
+
+    /**
+     * Darkens the reflections of the painted sky; the lamps of the scene do the rest.
+     *
+     * @param light the light at the plane, 1 by day; `nearLight` of dayNight.ts
+     */
+    setLight(light: Readonly<THREE.Color>): void {
+      body.material.envMapIntensity = light.g;
+      canopy.material.envMapIntensity = CANOPY_REFLECTION * light.g;
     },
 
     /**

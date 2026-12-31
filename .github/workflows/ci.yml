@@ -21,22 +21,46 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
 
       - run: npm ci
+      - run: npm run check:earth:lock
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
-      - run: npm run build
 
-      - uses: actions/upload-artifact@v4
+      # Only the enabled main release build may use the production Earth assets.
+      # Every other run skips this step and gets the local source below.
+      # checkSource() in scripts/earth-server.ts checks the same condition again.
+      - name: Select the production Earth assets
+        id: earth
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.EARTH_RELEASE_ENABLED == 'true'
+        shell: bash
+        run: |
+          {
+            echo "source=remote"
+            echo "base_url=/earth"
+            echo "resolution=4k"
+            echo "debug=false"
+          } >> "$GITHUB_OUTPUT"
+
+      # The only build of the run. These values are public: no credentials here.
+      - run: npm run build
+        env:
+          VITE_EARTH_ASSET_SOURCE: ${{ steps.earth.outputs.source || 'local' }}
+          VITE_EARTH_ASSET_BASE_URL: ${{ steps.earth.outputs.base_url }}
+          VITE_EARTH_RESOLUTION: ${{ steps.earth.outputs.resolution }}
+          VITE_EARTH_DEBUG: ${{ steps.earth.outputs.debug }}
+          EARTH_RELEASE_ENABLED: ${{ vars.EARTH_RELEASE_ENABLED }}
+
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
@@ -61,20 +85,29 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/check-coverage-ratchet.mjs "$BASE_SHA"
 
+  # The browser tests take about 26 minutes on one runner, so four runners share
+  # them. A stuck shard is stopped after 30 minutes. --shard=n/4 below must match
+  # the size of the matrix, or tests are left out without any error.
   smoke:
-    name: browser-smoke
+    name: browser-smoke (${{ matrix.shard }})
     needs: checks
     if: github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == 'develop')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Every shard finishes, so one run shows all failures.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:smoke
+      - run: npm run test:smoke -- --shard=${{ matrix.shard }}/4
 
   # Deploys the dist artifact of the checks job: main pushes to production,
   # internal pull requests to a preview. Forks and Dependabot get no secrets,

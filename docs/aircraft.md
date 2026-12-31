@@ -15,8 +15,10 @@ rotate the model, never the flight state or the camera.
 | `src/livery.ts`    | Generated textures: paint, gloss, reflected sky      |
 | `src/smoke.ts`     | Pink smoke puffs                                     |
 | `src/trail.ts`     | Two white wingtip trails                             |
+| `src/scale.ts`     | Sizes and distances, see [scale.md](scale.md)        |
 | `src/speed.ts`     | km/h conversion and the `#speed` HUD element         |
 | `src/main.ts`      | Connects the parts in the animation loop             |
+| `src/shadows.ts`   | Aircraft silhouette and shared shadow calculations   |
 
 ## Controls
 
@@ -39,7 +41,9 @@ rotate the model, never the flight state or the camera.
 3. `plane.update()` applies the flip, the maneuver and the bank to the inner
    `model`, then computes `tail`,
    `center` and `trailOrigins` in world coordinates.
-4. `trails.update()` and `smoke.update()` use these visible positions, so they
+4. `aircraftShadow.update()` copies the live inner model hierarchy into the
+   surface shadow, including the canopy (see [Surface shadows](shadows.md)).
+5. `trails.update()` and `smoke.update()` use these visible positions, so they
    also draw the loop. Clouds still react to the real flight position.
 
 ## Speed and turning
@@ -49,6 +53,10 @@ with S, `MAX_SPEED` with W, and `CRUISE_SPEED` without keys or with both held.
 `flight.turn` moves toward the target of `turnRate()` in the same way. Both use
 an exponential approach, so they start and stop smoothly and do not depend on
 the frame rate. The turn rate does not depend on the speed.
+`updateBank()` leans the plane up to `MAX_BANK`, whatever the turn rate is.
+
+At cruise speed a lap around the globe takes about 2.7 minutes, and a full turn takes
+about 10 s. `TURN_SPEED` belongs to the speed levels, see [scale.md](scale.md).
 
 Without keys the plane flies straight.
 
@@ -63,6 +71,8 @@ a game value, not a physical speed.
 - Every control works during a maneuver, because the maneuver only moves the
   model. Only a new maneuver has to wait: **E** is ignored until the current one
   ends.
+- At the top of a loop the plane moves backward over the globe for a moment, because the
+  loop is faster than the flight. This is how a real loop looks from above.
 
 ## Model
 
@@ -87,6 +97,8 @@ three draw calls: the body, the transparent canopy and the propeller.
 - `createTrails()` draws two soft-edged ribbons in one mesh, so they cost one
   draw call. They start at the wingtips, in the order of `plane.trailOrigins`.
   There is no engine trail: a low-flying propeller plane does not make one.
+- The plane follows the mountains, and the points of the trails stay where they were made, see
+  [Terrain](terrain.md#flying-above-the-terrain).
 - Samples are preallocated. `MAX_SAMPLES` times `SAMPLE_INTERVAL` must be longer
   than `LIFETIME`, otherwise the ends are cut off.
 - The origins come from the last section of `WING` in `src/plane.ts`, so they
@@ -98,8 +110,8 @@ three draw calls: the body, the transparent canopy and the propeller.
   `InstancedMesh`. Only live puffs are uploaded.
 - Puffs are emitted by distance, not by time, so the spacing is the same at any
   speed and frame rate.
-- A puff lives for `PUFF_LIFETIME` seconds. A full turn takes about 4.5 s, so
-  with a shorter lifetime the plane could never reach its own smoke.
+- A puff lives for `PUFF_LIFETIME` seconds. A full turn takes about 10 s, so
+  the plane reaches its own smoke only in a loop, not by flying a circle.
 - A puff ignores the plane for its first second. After that, contact pushes it
   away and it fades within 0.6 s.
 - If you raise the lifetime or the maximum speed, or lower the spacing, raise
@@ -107,16 +119,21 @@ three draw calls: the body, the transparent canopy and the propeller.
 
 ## Tuning
 
-| Constant                                 | File               | Value                  |
-| ---------------------------------------- | ------------------ | ---------------------- |
-| `MIN_SPEED`, `CRUISE_SPEED`, `MAX_SPEED` | `src/flight.ts`    | 0.06, 0.09, 0.15 rad/s |
-| `SPEED_RESPONSE`, `TURN_RESPONSE`        | `src/flight.ts`    | 1.5, 6 per second      |
-| `FLIP_DURATION`                          | `src/maneuvers.ts` | 0.5 s                  |
-| `MANEUVER_DURATION`                      | `src/maneuvers.ts` | loop 2.2 s, roll 1.4 s |
-| `LOOP_RADIUS`                            | `src/maneuvers.ts` | 0.3                    |
-| `MAX_PUFFS`, `PUFF_LIFETIME`, `SPACING`  | `src/smoke.ts`     | 240, 6 s, 0.06         |
-| `LIFETIME`                               | `src/trail.ts`     | 0.9 s                  |
-| `CRUISE_KMH`                             | `src/speed.ts`     | 240                    |
+| Constant                                 | File               | Value                     |
+| ---------------------------------------- | ------------------ | ------------------------- |
+| `MIN_SPEED`, `CRUISE_SPEED`, `MAX_SPEED` | `src/flight.ts`    | 0.026, 0.039, 0.065 rad/s |
+| `TURN_SPEED`                             | `src/flight.ts`    | 0.61 rad/s                |
+| `MAX_BANK`                               | `src/flight.ts`    | 0.448 rad                 |
+| `SPEED_RESPONSE`, `TURN_RESPONSE`        | `src/flight.ts`    | 1.5, 6 per second         |
+| `FLIP_DURATION`                          | `src/maneuvers.ts` | 0.5 s                     |
+| `MANEUVER_DURATION`                      | `src/maneuvers.ts` | loop 2.2 s, roll 1.4 s    |
+| `PLANE_SCALE`                            | `src/scale.ts`     | 0.4                       |
+| `LOOP_RADIUS`                            | `src/scale.ts`     | 0.3                       |
+| `MAX_PUFFS`, `PUFF_LIFETIME`             | `src/smoke.ts`     | 480, 6 s                  |
+| `PUFF_SPACING`                           | `src/scale.ts`     | 0.06                      |
+| `LIFETIME`                               | `src/trail.ts`     | 2.7 s                     |
+| `SAMPLE_INTERVAL`, `MAX_SAMPLES`         | `src/trail.ts`     | 0.0375 s, 80              |
+| `CRUISE_KMH`                             | `src/speed.ts`     | 240                       |
 
 ## Tests
 
@@ -137,8 +154,8 @@ Run `npm run dev` and check:
    not roll, and **A** and **D** still turn the same way.
 4. Press **E** twice: first a loop, then a roll. Steer with **A**, **D**, **W**
    and **S** meanwhile: the plane responds as usual.
-5. Press **G**: pink puffs appear and fade. Fly a full circle into them: the
-   touched puffs drift apart.
+5. Press **G**: pink puffs appear and fade. Fly loops with **E** and hold
+   **S**: puffs older than a second drift apart when the plane touches them.
 6. Resize the window: the speed stays at the middle of the left side and does
    not cover the compass.
 7. Record a few seconds in the browser's Performance panel with smoke on and

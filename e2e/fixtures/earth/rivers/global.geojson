@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"id":"sample-0","name":"Sample","rank":6,"width":0.15,"intermittent":false},"geometry":{"type":"LineString","coordinates":[[-150,-80],[-149,-80.2]]}}
+]}

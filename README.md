@@ -26,7 +26,8 @@ npm install
 npm run dev
 ```
 
-Open the address shown in the terminal. The plane flies straight on its own;
+Open the address shown in the terminal, choose the graphics quality and press the start
+button. The plane flies straight on its own;
 **A** and **D** turn left and right, **W** speeds up and **S** slows down. **F**
 flips the plane upside down, **E** starts a loop or a roll, and **G** switches the
 pink smoke on and off (see [Aircraft](docs/aircraft.md)). The compass
@@ -34,11 +35,40 @@ in the bottom-right corner shows the direction of travel relative to
 geographic north (see [Compass HUD](docs/compass.md)). Clouds that the plane touches
 drift away and disappear (see [Clouds](docs/clouds.md)).
 
+## Developer documentation
+
+- [Architecture](docs/architecture.md): startup, the frame loop and the modules
+- [Development scripts](docs/development.md): `start.sh` and the knowledge graph script
+- [Device checks](docs/device-checks.md): the manual checks of the controls on real devices
+- [Controls](docs/controls.md): joystick or keyboard, and how the game chooses
+- [Graphics quality](docs/graphics-quality.md): the probe and the recommended detail level
+- [Earth surface](docs/earth-surface.md): the globe, its maps and shaders
+- [Day and night](docs/day-night.md): the Sun, the twilight and the light of every layer
+- [Ocean](docs/ocean.md): the moving waves, the glint and the foam
+- [Terrain](docs/terrain.md): the mountains, their shading and the height of the ground
+- [Rivers](docs/rivers.md): the rivers on the terrain, their width and their switch
+- [Destination](docs/destination.md): the choice of a city, its pin, the arrow to it and the names of the cities
+- [Loading screen](docs/loading-screen.md): the status until the first playable frame
+- [Startup performance](docs/startup-performance.md): startup times in the terminal
+- [Performance](docs/performance.md): the report during the flight and the benchmark
+- [Performance baseline](docs/performance-baseline.md): measured devices and their results
+- [Browser tests](docs/browser-tests.md): running and writing Playwright tests
+- [Logic coverage](docs/COVERAGE.md): measured modules and thresholds
+- [Continuous Integration](docs/ci.md): the CI workflow and the deployment
+- [Other GitHub workflows](docs/workflows.md): release, branch rules and security checks
+
 ## Checks
 
 The application and the tests are written in TypeScript. Type checking:
 `npm run typecheck`; running the tests: `npm test`. `npm run build` creates the
-production build after type checking.
+production build after type checking, and `npm run preview` serves that build locally.
+
+`npm run check:earth` checks your local copy of the Earth asset package, which is
+not in Git. `npm run check:earth:lock` checks only the format of the version lock
+and needs no package. Unpack the package into `local-assets/earth-<version>`:
+`npm run dev` serves it without a network connection, and **the game does not start
+there without it**. `npm run preview` serves it too, but that build does not request it. See
+[Earth assets](docs/earth-assets.md).
 
 `npm install` also activates the Husky Git hooks. Before a commit,
 `lint-staged` checks and formats the staged files, then `npm run lint` checks
@@ -47,15 +77,7 @@ again. Before a push, `npm test` and `npm run typecheck` run; if a check fails,
 the push stops. Both hooks print a `pre-commit:` or `pre-push:` line before
 each step, so you can see which check is running or failed.
 
-<<<<<<< Updated upstream
 For the complete guide, see [Git hooks and Husky](docs/HUSKY.md).
-=======
-
-For the complete English guide, see [Git hooks and Husky](docs/HUSKY.md).
-
-Commit csak `feature/<név>` vagy `bugfix/<név>` nevű ágon engedélyezett, nem üres névvel. A `main`, `develop` és a detached HEAD állapot tiltott. A commitüzenetet a Commitlint ellenőrzi a Conventional Commits szabályai szerint, például `feat: új funkció` vagy `fix(api): hibajavítás`. Az automatikus merge- és revertüzenetekre is érvényes az ellenőrzés.
-
-> > > > > > > Stashed changes
 
 Commits are only allowed on branches named `feature/<name>` or
 `bugfix/<name>`, with a non-empty name. `main`, `develop` and a detached HEAD

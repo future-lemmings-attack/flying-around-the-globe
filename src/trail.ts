@@ -1,18 +1,16 @@
 import * as THREE from "three";
+import { TRAIL_END_WIDTH, TRAIL_START_WIDTH } from "./scale.ts";
 
 // A két szárnyvégi csík. Egyetlen hálóban, lágy szélű szalagokként
 // rajzolódnak, ezért együtt egy rajzolási hívásba kerülnek.
 
 /** Ennyi időnként rögzül egy új keresztmetszet (s). */
-const SAMPLE_INTERVAL = 0.025;
+const SAMPLE_INTERVAL = 0.0375;
 /** A megőrzött keresztmetszetek legnagyobb száma. */
-export const MAX_SAMPLES = 40;
+export const MAX_SAMPLES = 80;
 
 /** Ennyi idő alatt halványul el egy pont (s); ez adja a csík hosszát. */
-const LIFETIME = 0.9;
-/** A csík félszélessége az elején és a végén, a jelenet egységében. */
-const START_WIDTH = 0.004;
-const END_WIDTH = 0.014;
+const LIFETIME = 2.7;
 const OPACITY = 0.75;
 
 /** A csíkok száma; a sorrend a `plane.trailOrigins` sorrendje. */
@@ -24,9 +22,13 @@ const ROW = STRANDS * ACROSS;
 /**
  * A csíkok létrehozása és hozzáadása a jelenethez.
  *
+ * @param light a fény színe; a hívó módosíthatja, a csíkok követik
  * @returns `mesh`: a kirajzolt háló; `update()`: képkockánként léptet
  */
-export function createTrails(scene: THREE.Scene) {
+export function createTrails(
+  scene: THREE.Scene,
+  light: Readonly<THREE.Color> = new THREE.Color(1, 1, 1),
+) {
   // A mintákon túl egy sor a csíkok eleje, amely minden képkockán mozog.
   const rows = MAX_SAMPLES + 1;
   const positions = new Float32Array(rows * ROW * 3);
@@ -59,6 +61,8 @@ export function createTrails(scene: THREE.Scene) {
       side: THREE.DoubleSide,
     }),
   );
+  // The shared object, so the material follows every change of the light.
+  mesh.material.color = light as THREE.Color;
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
   scene.add(mesh);
@@ -89,7 +93,8 @@ export function createTrails(scene: THREE.Scene) {
   /** Egy minta kiírása a háló megadott sorába. */
   function writeRow(sample: Sample, row: number) {
     const life = Math.min(1, (time - sample.time) / LIFETIME);
-    const width = START_WIDTH + (END_WIDTH - START_WIDTH) * life;
+    const width =
+      TRAIL_START_WIDTH + (TRAIL_END_WIDTH - TRAIL_START_WIDTH) * life;
     for (let i = 0; i < STRANDS; i++) {
       const { x, y, z } = sample.points[i];
       for (let side = 0; side < ACROSS; side++) {
@@ -108,6 +113,9 @@ export function createTrails(scene: THREE.Scene) {
     mesh,
 
     /**
+     * The points are stored in world coordinates and never move again. Each of them therefore
+     * keeps the height that belongs to the terrain at its own place.
+     *
      * @param origins a csíkok kezdőpontja: a két szárnyvég
      * @param right a pálya oldaliránya (egységvektor), erre szélesednek
      * @param delta eltelt idő másodpercben

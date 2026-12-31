@@ -1,0 +1,68 @@
+// Fragment shader of the globe: mixes the land, the ocean and the lakes, shades the slopes
+// of the land, and adds the waves of ocean.glsl, the foam of foam.glsl and the city lights of
+// night.glsl. They and SUN_SHADER of dayNight.ts, which gives the light, are placed before this
+// text.
+// Input: the four maps, the linear lake colour, the direction of the Sun, the direction of the
+// shadows of a day without a Sun, and the strength of the shading.
+// The GPU converts the two sRGB colour maps while reading them,
+// so the mixing is done in linear light.
+uniform sampler2D landMap;
+uniform sampler2D oceanMap;
+uniform sampler2D surfaceMap;
+uniform sampler2D lakesMap;
+uniform vec3 lakeColor;
+// The two parts of the direction of the shadows: along north and along up x north.
+uniform vec2 shadowDirection;
+// Without a Sun: the sine and cosine of the angle between the light and straight up.
+uniform vec2 lightAngle;
+uniform float reliefStrength;
+varying vec2 vMapUv;
+varying vec3 vSlopeNormal;
+varying vec3 vPosition;
+
+// Returns the direction of the shadows along the surface. Input: straight up.
+vec3 directionToShadow(vec3 up) {
+  if (hasSun()) {
+    vec3 toSun = sunDirection - up * dot(up, sunDirection);
+    // Full strength from 30 degrees away from overhead; right under the Sun it has no direction.
+    return -toSun / max(length(toSun), 0.5);
+  }
+  vec3 north = vec3(0.0, 1.0, 0.0) - up * up.y;
+  // A pole has no north. The direction fades out there instead of dividing by zero.
+  north /= max(length(north), 0.001);
+  return north * shadowDirection.x + cross(up, north) * shadowDirection.y;
+}
+
+void main() {
+  vec3 land = texture2D(landMap, vMapUv).rgb;
+  vec3 ocean = texture2D(oceanMap, vMapUv).rgb;
+  // Red: 0 is ocean, 1 is land. Green: the distance from the shore on the ocean; 1 is open
+  // water. Lakes count as land in both.
+  vec2 surface = texture2D(surfaceMap, vMapUv).rg;
+  float landCover = surface.r;
+  // A partial cover is a small lake or a shore, so there is no threshold.
+  float lakeCover = texture2D(lakesMap, vMapUv).r;
+
+  vec3 up = normalize(vPosition);
+  vec3 toShadow = directionToShadow(up);
+  vec3 lake = lakeColor;
+  vec3 toLight = hasSun()
+    ? sunDirection
+    : up * lightAngle.y - toShadow * lightAngle.x;
+  addWaves(ocean, lake, vPosition, up, toShadow, toLight);
+  // Only the ocean gets foam, so the mixing keeps it away from the land and the lakes.
+  ocean = addFoam(ocean, vPosition, up, surface.g);
+
+  vec3 color = mix(mix(ocean, land, landCover), lake, lakeCover);
+  // The coarse grid also raises some water at the shores; water is never shaded.
+  float dryLand = landCover * (1.0 - lakeCover);
+  // How much the ground leans towards the light: 0 on flat ground, positive on the lit side
+  // of a mountain and negative on the other side.
+  float slopeToLight = -dot(normalize(vSlopeNormal), toShadow);
+  color *= max(1.0 + reliefStrength * dryLand * slopeToLight, 0.0);
+  // The lights shine by themselves, so neither the slope nor the Sun darkens them.
+  color = addCityLights(color * sunlight(up), vMapUv, up, dryLand);
+  gl_FragColor = vec4(color, 1.0);
+  // Three.js converts the linear colour to the colour space of the screen.
+  #include <colorspace_fragment>
+}

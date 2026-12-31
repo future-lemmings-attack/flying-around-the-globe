@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -13,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { test } from "vitest";
+import playwrightConfig from "../playwright.config.ts";
 
 const { parseConfigFileTextToJson } = ts;
 const url = (path: string) => new URL(`../${path}`, import.meta.url);
@@ -78,13 +80,18 @@ function deploymentAllowed({
 }
 
 /**
- * Futtatja a deploy.yml egyik `run` blokkját, hamis npx és gh parancsokkal.
+ * Futtatja egy workflow egyik `run` blokkját, hamis npx és gh parancsokkal.
  * @param step a lépés neve a workflow-ban
  * @param env a lépés környezeti változói
+ * @param workflow a workflow szövege; alapból a deploy.yml
  * @returns kilépési kód, kimenet, a hívott parancsok és a lépés kimeneti változói
  */
-function runStep(step: string, env: Record<string, string>) {
-  const block = deployWorkflow()
+function runStep(
+  step: string,
+  env: Record<string, string>,
+  workflow = deployWorkflow(),
+) {
+  const block = workflow
     .split(`- name: ${step}\n`)[1]
     ?.match(/ {8}run: \|\n((?: {10}.*\n|\n)+)/)?.[1];
   assert.ok(block, `step "${step}" must have a run block`);
@@ -259,10 +266,9 @@ test("AC8: wrangler serves dist as static assets on workers.dev", () => {
   assert.equal(error, undefined);
   assert.equal(config.name, "flying-around-the-globe");
   assert.match(config.compatibility_date, /^\d{4}-\d{2}-\d{2}$/);
-  assert.deepEqual(config.assets, { directory: "./dist" });
+  // KAN-58: the Worker serves /earth/* and hands the rest to the static files.
+  assert.equal(config.assets.directory, "./dist");
   assert.equal(config.workers_dev, true);
-  assert.deepEqual(config.previews, {});
-  assert.equal(config.main, undefined);
   // A Worker a gyökérről szolgál ki, nem kell külön alapútvonal.
   assert.doesNotMatch(read("package.json"), /--base/);
 });
@@ -287,5 +293,388 @@ test("AC10: developer docs describe the Cloudflare deployment", () => {
   for (const name of Object.keys(credentials)) assert.ok(docs.includes(name));
   for (const file of ["docs/ci.md", "README.md"]) {
     assert.doesNotMatch(read(file), /vercel|github\s+pages/i);
+  }
+});
+
+// --- KAN-30: a kiadási build elkülönítése ---
+
+const ciWorkflow = () => read(".github/workflows/ci.yml");
+const root = fileURLToPath(url("."));
+const switchName = "EARTH_RELEASE_ENABLED";
+const releaseValues = {
+  VITE_EARTH_ASSET_SOURCE: "remote",
+  VITE_EARTH_ASSET_BASE_URL: "/earth",
+  VITE_EARTH_RESOLUTION: "4k",
+  VITE_EARTH_DEBUG: "false",
+};
+
+/** A ci.yml egyik jobjának szövege, a következő jobig. */
+function ciJob(name: string) {
+  const job = ciWorkflow()
+    .split(`\n  ${name}:\n`)[1]
+    ?.split(/\n {2}\S/)[0];
+  assert.ok(job, `CI must contain the ${name} job`);
+  return `${job}\n`;
+}
+
+/** A checks job lépéseinek szövege, a futás sorrendjében. */
+const checkSteps = () =>
+  ciJob("checks")
+    .split(/^ {6}- /m)
+    .slice(1);
+
+/** Egy `run: <parancs>` alakú lépés sorszáma a checks jobban. */
+function stepIndex(command: string) {
+  const index = checkSteps().findIndex((step) =>
+    step.split("\n").some((line) => line.trim() === `run: ${command}`),
+  );
+  assert.notEqual(index, -1, `checks must run "${command}"`);
+  return index;
+}
+
+/** Az esemény, amelyre a build változóit kiszámoljuk. */
+interface Run {
+  event: "pull_request" | "push" | "workflow_dispatch";
+  branch: string;
+  /** a repóváltozó értéke; undefined, ha nincs létrehozva */
+  enabled?: string;
+}
+
+/**
+ * Végigjátssza a checks jobot a buildig: kiértékeli a feltételeket, és lefuttatja
+ * az azonosítóval rendelkező lépések parancsait.
+ * @param run a szimulált esemény és a kapcsoló értéke
+ * @returns a build lépés saját env változói, a GitHub saját változóival együtt
+ */
+function buildEnv({ event, branch, enabled }: Run): Record<string, string> {
+  const isPull = event === "pull_request";
+  const github = {
+    event_name: event,
+    ref: isPull ? "refs/pull/12/merge" : `refs/heads/${branch}`,
+    base_ref: isPull ? branch : "",
+  };
+  const vars = enabled === undefined ? {} : { [switchName]: enabled };
+  const steps: Record<string, { outputs: Record<string, string> }> = {};
+  const evaluate = (code: string): unknown =>
+    runInNewContext(code, { github, vars, steps });
+
+  const all = checkSteps();
+  const build = stepIndex("npm run build");
+  for (const step of all.slice(0, build)) {
+    const id = step.match(/^ {8}id: (\S+)$/m)?.[1];
+    if (!id) continue;
+    const name = step.match(/^name: (.+)$/m)?.[1];
+    const condition = step.match(/^ {8}if: (?:\$\{\{)?(.+?)(?:\}\})?$/m)?.[1];
+    assert.ok(name && condition, `step "${id}" needs a name and a condition`);
+    steps[id] = { outputs: {} };
+    if (!evaluate(condition)) continue;
+    const { status, log, output } = runStep(name, {}, ciWorkflow());
+    assert.equal(status, 0, log);
+    for (const line of output.trim().split("\n")) {
+      const [key, ...value] = line.split("=");
+      steps[id].outputs[key] = value.join("=");
+    }
+  }
+
+  const block = all[build].match(/^ {8}env:\n((?: {10}.*\n)+)/m)?.[1] ?? "";
+  const env = [...block.matchAll(/^ {10}(\w+): (.*)$/gm)].map(
+    ([, key, value]) => [
+      key,
+      value
+        .replace(/^(["'])(.*)\1$/, "$2")
+        .replace(/\$\{\{(.+?)\}\}/g, (_, code) => String(evaluate(code) ?? "")),
+    ],
+  );
+  return {
+    ...Object.fromEntries(env),
+    GITHUB_EVENT_NAME: event,
+    GITHUB_REF: github.ref,
+  };
+}
+
+/**
+ * Lefuttat egy Vite-parancsot a valódi projektben, egy szimulált CI-környezetben.
+ * @param args a Vite argumentumai
+ * @param env a szimulált környezet, például a buildEnv() eredménye
+ * @returns a kilépési kód és a kimenet; elinduló szervernél a kód null
+ */
+function runVite(args: string[], env: Record<string, string>) {
+  const inherited = { ...process.env };
+  for (const name of [
+    ...Object.keys(releaseValues),
+    ...[switchName, "EARTH_LOCAL_DIR", "NODE_ENV", "VITEST"],
+  ])
+    delete inherited[name];
+  const result = spawnSync(
+    process.execPath,
+    // --bypass-lock: a többi tesztfájl párhuzamosan ugyanezt a projektet futtatja.
+    [join(root, "node_modules/vite/bin/vite.js"), ...args, "--bypass-lock"],
+    {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...inherited, ...env },
+      timeout: 60_000,
+    },
+  );
+  return { status: result.status, log: result.stdout + result.stderr };
+}
+
+/** Ideiglenes mappába buildel, és átadja az eredményt meg a mappát. */
+function withBuild(
+  env: Record<string, string>,
+  check: (result: ReturnType<typeof runVite>, folder: string) => void,
+) {
+  const folder = mkdtempSync(join(tmpdir(), "kan30-build-"));
+  try {
+    const args = ["build", "--outDir", folder, "--emptyOutDir"];
+    check(runVite(args, env), folder);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+const pulls = ["develop", "main"].map(
+  (branch) => ({ event: "pull_request", branch }) as const,
+);
+const mainPush = { event: "push", branch: "main" } as const;
+const switchStates = [undefined, "", "false", "true"];
+
+test("KAN-30 AC1: an invalid lock stops CI before the build and the deploy", () => {
+  const install = stepIndex("npm ci");
+  assert.equal(stepIndex("npm run check:earth:lock"), install + 1);
+  assert.ok(install + 1 < stepIndex("npm run build"));
+  assert.doesNotMatch(
+    ciJob("checks"),
+    /continue-on-error|check:earth:lock.*\|/,
+  );
+
+  const folder = mkdtempSync(join(tmpdir(), "kan30-lock-"));
+  try {
+    writeFileSync(join(folder, "earth-assets.lock.json"), "{}");
+    const command = JSON.parse(read("package.json")).scripts[
+      "check:earth:lock"
+    ].replace("scripts/", join(root, "scripts/"));
+    const { status } = spawnSync("bash", ["-c", command], { cwd: folder });
+    assert.equal(status, 1);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+
+  assert.match(ciJob("smoke"), /^ {4}needs: checks$/m);
+  for (const run of [mainPush, ...pulls])
+    assert.equal(deploymentAllowed({ ...run, checks: "failure" }), false);
+});
+
+test("KAN-30 AC2: the existing checks and the PR smoke test are kept", () => {
+  const commands = [
+    "npm run lint",
+    "npm run format:check",
+    "npm test",
+    "npm run build",
+    'node scripts/check-coverage-ratchet.mjs "$BASE_SHA"',
+  ].map(stepIndex);
+  assert.deepEqual(
+    commands,
+    [...commands].sort((a, b) => a - b),
+  );
+  assert.match(ciJob("checks"), /npm run test:coverage 2>&1/);
+
+  const smoke = ciJob("smoke");
+  assert.match(smoke, /- run: npm run test:smoke -- --shard=/);
+  const condition = smoke.match(/^ {4}if: (.+)$/m)?.[1];
+  assert.ok(condition);
+  const runs = (event_name: string, base_ref: string) =>
+    runInNewContext(condition, { github: { event_name, base_ref } });
+  assert.equal(runs("pull_request", "develop"), true);
+  assert.equal(runs("pull_request", "main"), true);
+  assert.equal(runs("push", ""), false);
+});
+
+test("KAN-30 AC3: develop pushes and pull requests never get the remote source", () => {
+  for (const run of [{ event: "push", branch: "develop" } as const, ...pulls])
+    for (const enabled of switchStates) {
+      const env = buildEnv({ ...run, enabled });
+      const label = `${run.event} ${run.branch} ${enabled}`;
+      assert.equal(env.VITE_EARTH_ASSET_SOURCE, "local", label);
+      assert.equal(env.VITE_EARTH_ASSET_BASE_URL, "", label);
+    }
+});
+
+test("KAN-30 AC4: a pull request uses the sample and rejects a remote source", () => {
+  assert.match(read("playwright.config.ts"), /--mode smoke/);
+  for (const pull of pulls) {
+    const env = {
+      ...buildEnv({ ...pull, enabled: "true" }),
+      VITE_EARTH_ASSET_SOURCE: "remote",
+    };
+    withBuild(env, ({ status, log }, folder) => {
+      assert.equal(status, 1, log);
+      assert.match(log, /VITE_EARTH_ASSET_SOURCE/);
+      assert.match(log, /EARTH_RELEASE_ENABLED/);
+      assert.deepEqual(readdirSync(folder), []);
+    });
+    const smoke = runVite(["--mode", "smoke", "--port", "0"], env);
+    assert.equal(smoke.status, 1, smoke.log);
+    assert.match(smoke.log, /VITE_EARTH_ASSET_SOURCE/);
+  }
+}, 120_000);
+
+test("KAN-30 AC5: a main push keeps earth.png while the switch is off", () => {
+  for (const enabled of [undefined, "false"]) {
+    const env = buildEnv({ ...mainPush, enabled });
+    assert.equal(env.VITE_EARTH_ASSET_SOURCE, "local");
+    withBuild(env, ({ status, log }, folder) => {
+      assert.equal(status, 0, log);
+      const built = readFileSync(join(folder, "earth.png"));
+      assert.ok(built.equals(readFileSync(url("public/earth.png"))));
+    });
+  }
+}, 120_000);
+
+test("KAN-30 AC6: only an enabled main push builds with the release values", () => {
+  const env = buildEnv({ ...mainPush, enabled: "true" });
+  for (const [name, value] of Object.entries(releaseValues))
+    assert.equal(env[name], value, name);
+  // Az értékeket a checkSource() is elfogadja.
+  withBuild(env, ({ status, log }) => assert.equal(status, 0, log));
+
+  for (const enabled of [undefined, "", "false", "1", "yes"])
+    assert.equal(
+      buildEnv({ ...mainPush, enabled }).VITE_EARTH_ASSET_SOURCE,
+      "local",
+    );
+  // Később felvett kézi indításnál a ref is main, ezért az esemény is számít.
+  const manual = { event: "workflow_dispatch", branch: "main" } as const;
+  assert.equal(
+    buildEnv({ ...manual, enabled: "true" }).VITE_EARTH_ASSET_SOURCE,
+    "local",
+  );
+  // A változókat csak a build lépés kapja meg, a tesztek nem.
+  const steps = checkSteps();
+  const build = steps.splice(stepIndex("npm run build"), 1)[0];
+  assert.match(build, /VITE_EARTH_ASSET_SOURCE/);
+  const others = [ciWorkflow().split("\njobs:\n")[0], ...steps];
+  for (const text of [...others, ciJob("smoke"), deployJob()])
+    assert.doesNotMatch(text, /VITE_EARTH/);
+}, 120_000);
+
+test("KAN-30 AC7: the switch is only read and is documented as off", () => {
+  for (const file of readdirSync(url(".github/workflows"))) {
+    const text = read(`.github/workflows/${file}`);
+    const rest = text
+      .replaceAll(`${switchName}: \${{ vars.${switchName} }}`, "")
+      .replaceAll(`vars.${switchName} == 'true'`, "");
+    assert.ok(!rest.includes(switchName), file);
+    assert.doesNotMatch(text, /gh variable/, file);
+  }
+  assert.ok(ciWorkflow().includes(`vars.${switchName} == 'true'`));
+  const section = read("docs/ci.md").split("\n### Earth release switch\n")[1];
+  assert.ok(section, "docs/ci.md must describe the switch");
+  assert.match(section, /EARTH_RELEASE_ENABLED/);
+  assert.match(section, /off until the Worker/i);
+});
+
+test("KAN-30 AC8: every run creates exactly one dist package", () => {
+  const count = (text: string, pattern: RegExp) =>
+    [...text.matchAll(pattern)].length;
+  const build = /npm run build|vite build/g;
+  assert.equal(count(ciWorkflow(), build), 1);
+  assert.equal(count(ciWorkflow(), /upload-artifact@/g), 1);
+  assert.equal(count(deployWorkflow(), build), 0);
+  assert.equal(count(deployWorkflow(), /upload-artifact@/g), 0);
+  // A build feltétel nélkül fut, így minden futásban elkészül a csomag.
+  const step = checkSteps()[stepIndex("npm run build")];
+  assert.doesNotMatch(step, /^ {8}if:/m);
+});
+
+test("KAN-30 AC9: the deploy publishes the checked dist without a rebuild", () => {
+  const upload = checkSteps().findIndex((s) => s.includes("upload-artifact@"));
+  assert.equal(upload, stepIndex("npm run build") + 1);
+  const steps = deployWorkflow().split(/^ {6}- /m);
+  const download = steps.findIndex((s) => s.includes("download-artifact@"));
+  const deploy = steps.findIndex((s) => s.startsWith("name: Deploy to"));
+  assert.match(steps[download], /name: dist\n\s+path: dist\n/);
+  assert.ok(download < deploy);
+  assert.doesNotMatch(deployWorkflow(), /npm (ci|install|run)|VITE_/);
+});
+
+test("KAN-30 AC10: the build and the tests get no credentials", () => {
+  const shared = ciWorkflow().split("\njobs:\n")[0];
+  for (const text of [shared, ciJob("checks"), ciJob("smoke")])
+    assert.doesNotMatch(text, /secrets|CLOUDFLARE|R2_|ACCESS_KEY/i);
+});
+
+test("KAN-30 AC12: the docs describe the event matrix and who does what", () => {
+  const ci = read("docs/ci.md");
+  for (const text of [
+    "npm run check:earth:lock",
+    ...Object.keys(releaseValues),
+  ])
+    assert.ok(ci.includes(text), text);
+  assert.match(ci, /^### Build and deploy responsibilities$/m);
+  const source = read("docs/earth-assets.md")
+    .split("\n### Asset source\n")[1]
+    ?.split("\n#")[0];
+  for (const text of ["GITHUB_EVENT_NAME", "GITHUB_REF", switchName])
+    assert.ok(source?.includes(text), text);
+});
+
+// --- KAN-002: a böngészős tesztek shardolása ---
+
+/** A smoke job mátrixának shard sorszámai; üres lista, ha nincs mátrix. */
+function smokeShards(): number[] {
+  const list = ciJob("smoke").match(/^ {8}shard: \[([\d, ]+)\]$/m)?.[1];
+  return list ? list.split(",").map(Number) : [];
+}
+
+test("KAN-002 AC1: the smoke job runs as four independent shards", () => {
+  const smoke = ciJob("smoke");
+  assert.deepEqual(smokeShards(), [1, 2, 3, 4]);
+  assert.match(smoke, /^ {6}fail-fast: false$/m);
+  assert.match(
+    smoke,
+    /^ {4}name: browser-smoke \(\$\{\{ matrix\.shard \}\}\)$/m,
+  );
+});
+
+test("KAN-002 AC2: every shard of the matrix is run, none is left out", () => {
+  const total = ciJob("smoke").match(
+    /- run: npm run test:smoke -- --shard=\$\{\{ matrix\.shard \}\}\/(\d+)$/m,
+  )?.[1];
+  const shards = smokeShards();
+  assert.equal(Number(total), shards.length);
+  assert.deepEqual(
+    shards,
+    shards.map((_, index) => index + 1),
+  );
+});
+
+test("KAN-002 AC3: a stuck shard is stopped after 30 minutes", () => {
+  assert.match(ciJob("smoke"), /^ {4}timeout-minutes: 30$/m);
+});
+
+test("KAN-002 AC4: the tests are distributed one by one, not by file", () => {
+  assert.equal(playwrightConfig.fullyParallel, true);
+});
+
+test("KAN-002 AC5: the gates of the smoke and the deploy job are unchanged", () => {
+  const smoke = ciJob("smoke");
+  assert.match(smoke, /^ {4}needs: checks$/m);
+  assert.match(
+    smoke,
+    /^ {4}if: github\.event_name == 'pull_request' && \(github\.base_ref == 'main' \|\| github\.base_ref == 'develop'\)$/m,
+  );
+  const pull = { event: "pull_request", branch: "develop" } as const;
+  assert.equal(deploymentAllowed(pull), true);
+  assert.equal(deploymentAllowed({ ...pull, smoke: "failure" }), false);
+});
+
+test("KAN-002: the builds started by the browser tests can run at the same time", () => {
+  // Vite refuses a second build of the project unless the lock is bypassed.
+  const count = (text: string, part: string) => text.split(part).length - 1;
+  for (const name of readdirSync(url("e2e/"))) {
+    if (!name.endsWith(".e2e.ts")) continue;
+    const text = read(`e2e/${name}`);
+    assert.equal(count(text, '"--bypass-lock"'), count(text, '"build"'), name);
   }
 });

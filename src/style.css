@@ -33,6 +33,323 @@ canvas {
 #error[hidden] {
   display: none;
 }
+/* Betöltőképernyő (KAN-35): az első kész képkockáig a teljes képernyőt takarja. */
+#loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 1rem;
+  /* Felül a „Change quality” gomb (KAN-34) helye marad szabadon. */
+  padding: 4.5rem 1rem 1rem;
+  overflow: auto;
+  background: #102b3b;
+  color: white;
+  font:
+    18px system-ui,
+    sans-serif;
+  text-align: center;
+}
+#loading[hidden] {
+  display: none;
+}
+#loading h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+#loading svg {
+  width: min(14rem, 45vmin);
+}
+/* Alacsony ablakban kisebb rajzzal az újrapróbálás gombja is kifér. */
+@media (max-height: 520px) {
+  #loading {
+    gap: 0.5rem;
+  }
+  #loading svg {
+    width: 25vmin;
+  }
+}
+#loading .globe {
+  fill: #1c6ea4;
+}
+#loading .grid {
+  fill: none;
+  stroke: #8fd0f5;
+  opacity: 0.6;
+}
+#loading-plane {
+  fill: white;
+  /* A viewBox (0,0) pontja a földgömb közepe. */
+  transform-origin: 0 0;
+}
+#loading p {
+  margin: 0;
+}
+#loading-stage,
+#loading-files {
+  display: block;
+  /* A sor helye üresen is megmarad, így a rajz nem ugrik el. */
+  min-height: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+/* Csökkentett mozgásnál és letöltési hiba után (KAN-36) a gép áll. */
+@media (prefers-reduced-motion: no-preference) {
+  #loading:not(.failed) #loading-plane {
+    animation: loading-orbit 6s linear infinite;
+  }
+}
+@keyframes loading-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Minőségválasztó (KAN-32): indításig a teljes képernyőt takarja. */
+#quality {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  /* A safe miatt a tartalom teteje alacsony ablakban is elérhető görgetéssel. */
+  align-content: safe center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 1rem;
+  overflow: auto;
+  background: #102b3b;
+  color: white;
+  font:
+    18px system-ui,
+    sans-serif;
+}
+#quality[hidden] {
+  display: none;
+}
+#quality h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+/* A sor helye az üzenet eltűnése után is megmarad, így a lista nem ugrik el. */
+#quality [role="status"] {
+  min-height: 1.5em;
+  margin: 0;
+  opacity: 0.8;
+}
+#quality label {
+  /* A több soros felirat a rádiógomb mellett marad. */
+  display: flex;
+  align-items: flex-start;
+  padding: 0.6rem 0;
+  cursor: pointer;
+}
+#quality label:has(input:disabled) {
+  cursor: default;
+  opacity: 0.55;
+}
+#quality input {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex-shrink: 0;
+  margin: 0 0.6rem 0 0;
+  accent-color: #5df06e;
+}
+#quality p {
+  margin: 0.4rem 0;
+}
+/* Vezérlési útmutató (KAN-33): a művelet a vezérlő mellett áll. */
+#quality h2 {
+  margin: 0.75rem 0 0;
+  font-size: 1.1rem;
+}
+#quality dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 1rem;
+  margin: 0.4rem 0;
+}
+#quality dd {
+  margin: 0;
+}
+#loading button,
+#quality button {
+  margin-top: 0.75rem;
+  padding: 0.8rem 1.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #5df06e;
+  color: #051d31;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+#loading button:disabled,
+#quality button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+#loading :focus-visible,
+#quality :focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+/* Mentett automatikus mód mérése (KAN-34): a próba jelenetét eltakarja. */
+#measuring {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 1rem;
+  background: #102b3b;
+  color: white;
+  font:
+    18px system-ui,
+    sans-serif;
+  text-align: center;
+}
+#measuring[hidden] {
+  display: none;
+}
+/* Minőség módosítása (KAN-34): a jobb felső sarokban kis kijelzőn sem takarja a
+   sebességmérőt és az iránytűt. */
+#change-quality,
+#destination-open {
+  position: fixed;
+  top: 1rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid white;
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 70%);
+  color: white;
+  font:
+    600 16px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+#change-quality {
+  right: 1rem;
+}
+#change-quality[hidden],
+#destination-open[hidden] {
+  display: none;
+}
+#change-quality:focus-visible,
+#destination-open:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+/* Felbontás váltása repülés közben (KAN-51): a panel a gomb alatt nyílik. */
+#quality-panel {
+  position: fixed;
+  top: 4.5rem;
+  right: 1rem;
+  display: grid;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: min(20rem, 100vw - 2rem);
+  max-height: calc(100dvh - 5.5rem);
+  padding: 0.75rem;
+  overflow-y: auto;
+  border: 1px solid white;
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 92%);
+  color: white;
+  font:
+    16px system-ui,
+    sans-serif;
+}
+#quality-panel[hidden] {
+  display: none;
+}
+#quality-panel div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+#quality-panel button {
+  min-height: 44px;
+  padding: 0.4rem;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+#quality-panel button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+#quality-panel [aria-current="true"] {
+  background: rgb(255 255 255 / 20%);
+  font-weight: 700;
+}
+#quality-panel small {
+  display: block;
+  font-weight: 400;
+}
+#quality-panel :focus-visible {
+  outline: 3px solid white;
+  outline-offset: -1px;
+}
+#quality-panel p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#quality-panel p:empty {
+  display: none;
+}
+/* Automatikus minőség (KAN-52): a minőségpanel helyén, amely nyitva eltakarja. */
+#quality-notice {
+  position: fixed;
+  top: 4.5rem;
+  right: 1rem;
+  box-sizing: border-box;
+  width: min(18rem, 100vw - 2rem);
+  padding: 0.6rem;
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 85%);
+  color: white;
+  font:
+    16px system-ui,
+    sans-serif;
+}
+/* Nem display: none, különben a képernyőolvasó nem venné észre az új szöveget. */
+#quality-notice:has(p:empty) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Telefonon az iránytű és a funkciógombok oszlopa mellé kerül, ha nem fér föléjük. */
+@media (max-height: 480px) {
+  #hud:has(#action-buttons:not([hidden])) #quality-notice {
+    right: calc(5.5vmin + max(var(--button-size), 18vmin) + var(--button-gap));
+    width: 15rem;
+  }
+}
+#quality-notice p {
+  margin: 0;
+}
+#quality-offer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+#quality-offer[hidden] {
+  display: none;
+}
+#quality-notice button {
+  min-height: 44px;
+  padding: 0.3rem;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+#quality-notice :focus-visible {
+  outline: 3px solid white;
+  outline-offset: -1px;
+}
 /* Sebességmutató HUD (KAN-26): bal oldalt, függőlegesen középen. */
 #speed {
   position: fixed;
@@ -109,4 +426,492 @@ canvas {
 }
 #compass-glass {
   fill: url("#compass-glass-light");
+}
+/* Virtuális joystick (KAN-43): bal alsó sarok, az iránytűvel azonos távolságra. */
+#joystick {
+  position: fixed;
+  left: 5.5vmin;
+  bottom: 5.5vmin;
+  width: var(--joystick-size);
+  aspect-ratio: 1;
+  border: 2px solid rgb(255 255 255 / 70%);
+  border-radius: 50%;
+  background: rgb(5 29 49 / 40%);
+  /* A húzás nem görgethet és nem nagyíthat, a hosszú érintés nem jelölhet ki. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#joystick[hidden] {
+  display: none;
+}
+/* A középen álló gomb; az ujjat a JavaScript eltolása követi. */
+#joystick-knob {
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 70%);
+  pointer-events: none;
+}
+/* A közös rajzok tárolója: nem foglal helyet (display: none mellett a hivatkozott
+   rajz sem jelenne meg). */
+#icons {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+/* Az útmutató rajzai. */
+#quality dt svg {
+  display: block;
+  width: 1.4rem;
+  height: 1.4rem;
+}
+/* Funkciógombok (KAN-44): oszlop a jobb alsó sarokban. A méreteket az iránytű helye is
+   használja. */
+#hud {
+  --button-size: clamp(48px, 15vmin, 64px);
+  --button-gap: 8px;
+  --joystick-size: clamp(112px, 34vmin, 160px);
+}
+#action-buttons {
+  position: fixed;
+  right: 5.5vmin;
+  bottom: 5.5vmin;
+  display: grid;
+  gap: var(--button-gap);
+}
+#action-buttons[hidden] {
+  display: none;
+}
+#action-buttons [data-key] {
+  display: grid;
+  place-items: center;
+  width: var(--button-size);
+  height: var(--button-size);
+  border: 2px solid rgb(255 255 255 / 70%);
+  border-radius: 50%;
+  background: rgb(5 29 49 / 40%);
+  color: white;
+  /* Az érintés nem görgethet, nem nagyíthat és nem jelölhet ki. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#action-buttons [data-key].pressed {
+  background: rgb(255 255 255 / 70%);
+  color: #051d31;
+}
+#action-buttons svg {
+  width: 60%;
+  height: 60%;
+  pointer-events: none;
+}
+/* Látható gomboknál az iránytű föléjük kerül, a mérete nem változik. */
+#hud:has(#action-buttons:not([hidden])) #compass {
+  bottom: calc(5.5vmin + 3 * (var(--button-size) + var(--button-gap)));
+}
+/* Városnevek (KAN-57): a helyüket a src/cityNameLayer.ts számolja. */
+#city-names {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: white;
+  font:
+    600 13px system-ui,
+    sans-serif;
+  pointer-events: none;
+  user-select: none;
+}
+#city-names span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* A világos felhők és sivatagok fölött is olvasható. */
+  text-shadow:
+    0 0 3px black,
+    0 0 3px black,
+    0 0 6px black;
+  white-space: nowrap;
+}
+#city-names [hidden] {
+  display: none;
+}
+/* A város pontja a szövegtől 8 képpontra (DOT_GAP). */
+#city-names span::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -8px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid black;
+  border-radius: 50%;
+  background: white;
+  transform: translate(-50%, -50%);
+}
+#city-names .dot-right::before {
+  left: calc(100% + 8px);
+}
+/* A célt a gombostű jelöli. */
+#city-names .destination {
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.3rem;
+  background: rgb(5 29 49 / 75%);
+  font-size: 16px;
+  text-shadow: none;
+}
+#city-names .destination::before {
+  content: none;
+}
+/* Célváros (KAN-56): a gomb a bal felső sarokban. */
+#destination-open {
+  left: 1rem;
+}
+/* Nyíl a célvároshoz és a megérkezés üzenete: felül középen, a két felső gomb között. */
+#guide,
+#arrival {
+  position: fixed;
+  top: 0.5rem;
+  left: 50%;
+  /* Enélkül a left miatt az ablak felénél nem lehetne szélesebb. */
+  width: max-content;
+  max-width: min(26rem, 100vw - 24rem);
+  margin: 0;
+  transform: translateX(-50%);
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 70%);
+  color: white;
+  font:
+    600 16px system-ui,
+    sans-serif;
+  pointer-events: none;
+  user-select: none;
+}
+#guide {
+  display: grid;
+  /* A nyíl a szélső oszlopok miatt pontosan középen áll, a törlőgomb mellette. */
+  grid-template-columns: 1fr 44px 1fr;
+  padding-bottom: 0.4rem;
+}
+#guide[hidden],
+#arrival:empty {
+  display: none;
+}
+#guide-arrow {
+  grid-column: 2;
+  width: 44px;
+  height: 44px;
+}
+#guide-arrow path {
+  fill: #ff4d5e;
+  stroke: white;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+#guide-remove {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#guide-remove:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -3px;
+}
+#guide p {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: 0.35em;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0.75rem;
+  white-space: nowrap;
+}
+/* A hosszú név vége kimarad, a távolság mindig látszik. */
+#guide-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#guide-distance {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+#guide-distance::before {
+  content: "· ";
+}
+#arrival {
+  padding: 0.7rem 1rem;
+  text-align: center;
+}
+/* Keskeny, álló ablakban a gombok alá kerül. */
+@media (max-width: 600px) and (min-height: 480px) {
+  #guide,
+  #arrival {
+    top: 8rem;
+    max-width: calc(100vw - 2rem);
+  }
+}
+/* A panel a gomb alatt nyílik, és csak a lista görgethető. */
+#destination {
+  position: fixed;
+  top: 4.5rem;
+  left: 4.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(20rem, 100vw - 5.5rem);
+  max-height: calc(100dvh - 5.5rem);
+  padding: 0.75rem;
+  border: 1px solid white;
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 92%);
+  color: white;
+  font:
+    16px system-ui,
+    sans-serif;
+}
+#destination[hidden] {
+  display: none;
+}
+#destination input,
+#destination button {
+  padding: 0.6rem;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: white;
+  /* Legalább 16 képpontos betűnél a telefon nem nagyít rá a mezőre. */
+  font: inherit;
+}
+#destination button {
+  cursor: pointer;
+}
+#destination :focus-visible {
+  outline: 3px solid white;
+  outline-offset: -1px;
+}
+/* A rétegek kapcsolói: egymás mellett, ha elférnek; mindegyiknek az egész sora érinthető. */
+#layer-toggles {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+}
+#layer-toggles label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+#layer-toggles input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+  accent-color: #5df06e;
+}
+#destination-status,
+#rivers-status {
+  margin: 0;
+}
+#destination-status:empty,
+#rivers-status:empty {
+  display: none;
+}
+#destination-list {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+#destination-list button {
+  width: 100%;
+  border-color: transparent;
+  text-align: left;
+}
+#destination-list button:hover,
+#destination-list [aria-current="true"] {
+  background: rgb(255 255 255 / 20%);
+}
+#destination-list [aria-current="true"] {
+  font-weight: 700;
+}
+/* Napszak (KAN-54): kerek gomb a „Destination” alatt, a panelje tőle jobbra nyílik. */
+#day-night-open {
+  position: fixed;
+  top: 4.5rem;
+  left: 1rem;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid white;
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 70%);
+  color: white;
+  cursor: pointer;
+}
+#day-night-open svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+#day-night-open:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+#day-night {
+  position: fixed;
+  top: 4.5rem;
+  left: 4.5rem;
+  display: grid;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  width: min(18rem, 100vw - 5.5rem);
+  max-height: calc(100dvh - 5.5rem);
+  padding: 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid white;
+  border-radius: 0.5rem;
+  background: rgb(5 29 49 / 92%);
+  color: white;
+  font:
+    16px system-ui,
+    sans-serif;
+}
+#day-night[hidden] {
+  display: none;
+}
+#day-night label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+#day-night label[hidden],
+#city-lights-status:empty {
+  display: none;
+}
+#day-night label[for] {
+  min-height: 0;
+  cursor: default;
+}
+#day-night input {
+  margin: 0;
+  accent-color: #5df06e;
+}
+#day-night input[type="radio"],
+#day-night input[type="checkbox"] {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+#day-night input[type="range"] {
+  width: 100%;
+  height: 44px;
+}
+#day-night input:disabled {
+  opacity: 0.55;
+}
+#day-night :focus-visible {
+  outline: 3px solid white;
+  outline-offset: -1px;
+}
+#day-night p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+/* Keskeny kijelzőn a két felső gomb nem fér el egymás mellett. */
+@media (max-width: 480px) {
+  #destination-open {
+    top: 4.5rem;
+  }
+  /* A Destination gomb is szabadon marad. */
+  #quality-panel {
+    top: 8rem;
+    max-height: calc(100dvh - 9rem);
+  }
+  #guide,
+  #arrival,
+  #quality-notice {
+    top: 8rem;
+  }
+  #destination {
+    top: 8rem;
+    left: 1rem;
+    width: min(20rem, 100vw - 2rem);
+    max-height: calc(100dvh - 9rem);
+  }
+  #day-night-open {
+    left: 10.25rem;
+  }
+  #day-night {
+    top: 8rem;
+    left: 1rem;
+    max-height: calc(100dvh - 9rem);
+  }
+}
+/* Alacsony fekvő ablak látható funkciógomboknál (KAN-45), például telefonon a böngésző
+   sávjai mellett. A jobb oszlopban csak az iránytű és a gombok maradnak, a többi elem
+   átkerül mellőlük; a gombok nem lesznek kisebbek. */
+@media (min-width: 560px) and (max-height: 319.98px) {
+  /* A „Destination” gomb mellé. */
+  #hud:has(#action-buttons:not([hidden])) ~ #change-quality {
+    right: auto;
+    left: 10.25rem;
+  }
+  /* Alulra, a joystick mellé. */
+  #hud:has(#action-buttons:not([hidden])) #speed {
+    top: auto;
+    bottom: 5.5vmin;
+    left: calc(5.5vmin + var(--joystick-size) + 0.5rem);
+    transform: none;
+  }
+  /* A gomboszlop mellé; balra legfeljebb a gép jobb széléig és a „Change quality”
+     gombig ér. */
+  #hud:has(#action-buttons:not([hidden])) :is(#guide, #arrival) {
+    --column: calc(5.5vmin + var(--button-size) + var(--button-gap));
+    right: var(--column);
+    left: auto;
+    max-width: min(
+      50vw - 15vmin - var(--column),
+      100vw - 21.5rem - var(--column)
+    );
+    transform: none;
+  }
+  /* A lista a kereső és a kapcsolók alatt nem férne el, ezért az egész panel görög. */
+  #hud:has(#action-buttons:not([hidden])) #destination {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #hud:has(#action-buttons:not([hidden])) #destination-list {
+    flex: none;
+    overflow-y: visible;
+  }
+}
+/* Nagyon alacsony érintős ablakban a joystick a „Destination” gomb alá ér, ezért a
+   napszak gombja és panelje mellé kerül. */
+@media (min-width: 560px) and (max-height: 249.98px) {
+  #hud:has(#action-buttons:not([hidden])) #day-night-open {
+    left: calc(5.5vmin + var(--joystick-size) + 0.5rem);
+  }
+  #hud:has(#action-buttons:not([hidden])) #day-night {
+    left: calc(5.5vmin + var(--joystick-size) + 44px + 1rem);
+  }
 }

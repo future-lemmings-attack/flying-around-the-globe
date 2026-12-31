@@ -1,5 +1,6 @@
 import { advanceFlight, updateSpeed } from "./flight.ts";
 import type { Controls, Flight } from "./flight.ts";
+import { LOOP_RADIUS } from "./scale.ts";
 
 // Átfordulás és műrepülő manőverek. Csak a látvány szögeit és eltolását
 // számolja: a repülés helyzetét, irányát és a kamerát nem módosítja.
@@ -8,8 +9,6 @@ import type { Controls, Flight } from "./flight.ts";
 const FLIP_DURATION = 0.5;
 /** A hurok és az orsó hossza másodpercben. */
 const MANEUVER_DURATION = { loop: 2.2, roll: 1.4 };
-/** A hurok sugara a jelenet egységében. */
-const LOOP_RADIUS = 0.3;
 
 export type ManeuverName = keyof typeof MANEUVER_DURATION;
 

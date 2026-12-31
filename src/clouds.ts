@@ -1,27 +1,44 @@
 import * as THREE from "three";
+import { SUN_SHADER } from "./earth/dayNight.ts";
 import type { Cloud } from "./flight.ts";
+import {
+  CLOUD_GROUP_SPREAD,
+  CLOUD_HEIGHT,
+  CLOUD_MIN_DISTANCE,
+  CLOUD_WIDTH,
+} from "./scale.ts";
 
 const CLOUD_GROUP_COUNT = 11;
 const MIN_CLOUDS_PER_GROUP = 18;
 const MAX_CLOUDS_PER_GROUP = 28;
-const CLOUD_DRIFT_SPEED = 0.005;
+const CLOUD_DRIFT_SPEED = 0.0017;
 const CLOUD_RESPAWN_THRESHOLD = 23;
 
 /** Ennyi másodperc alatt úszik be egy pótlásként megjelenő csoport. */
 const APPEAR_SECONDS = 4;
 
 // A felhők csak a kép közepe körül léteznek. Szögtávolságok onnan mérve (rad);
-// 16:9-es képernyőn a sarok kb. 0,24, 32:9-esen kb. 0,43 radiánra van.
+// a képernyő sarka legfeljebb 0,485 radiánra van, mert a látómező 16:9 fölött nem
+// szélesedik (camera.ts). Egy csoport a felhőivel és az árnyékaival kb. 0,16 radiánt nyúlik ki.
 /** Ennél messzebb kerülve egy csoport a terület túloldalára kerül át. */
-const REGION_EXIT = 0.66;
-/** Ebben a sávban, a képernyőn kívül lépnek be az áthelyezett csoportok. */
-const REGION_ENTRY = { min: 0.5, max: 0.58 };
+const REGION_EXIT = 0.79;
+/** Ebben a sávban, ahol a felhők már átlátszók, lépnek be az áthelyezett csoportok. */
+const REGION_ENTRY = { min: 0.67, max: 0.73 };
+/**
+ * The clouds fade out in this band (rad). The tilted camera sees farther ahead than the
+ * region, so without it whole groups would appear and disappear on the screen.
+ */
+const REGION_FADE = { min: 0.42, max: 0.6 };
 
 const vertexShader = `
+  ${SUN_SHADER}
   varying vec2 vUv;
+  // The light of the Sun; a cloud is small, so its corners are enough.
+  varying vec3 vLight;
 
   void main() {
     vUv = uv;
+    vLight = sunlight(normalize((modelMatrix * vec4(position, 1.0)).xyz));
 
     gl_Position = projectionMatrix
       * modelViewMatrix
@@ -35,6 +52,7 @@ const fragmentShader = `
   uniform float uOpacity;
 
   varying vec2 vUv;
+  varying vec3 vLight;
 
   // Véletlenszerű zaj.
   float random(vec2 st) {
@@ -138,6 +156,9 @@ const fragmentShader = `
     0.75
     );
 
+    // These colours are sRGB, but the light is linear.
+    cloudColor *= pow(vLight, vec3(1.0 / 2.2));
+
     gl_FragColor = vec4(cloudColor, alpha);
   }
 `;
@@ -152,6 +173,7 @@ function randomGenerator(seed: number) {
 export interface CloudSystem {
   clouds: Cloud[];
   mesh: THREE.Group;
+  meshes: readonly THREE.Mesh[];
   update: (time: number, delta: number, center?: THREE.Vector3) => void;
 }
 
@@ -162,6 +184,7 @@ export interface CloudSystem {
  * @param radius a Föld sugara világegységben
  * @param altitude a felhők magassága a felszín felett
  * @param center a kép közepének kezdeti iránya a gömb közepétől
+ * @param sunDirection the shared direction of the Sun; without it, it is day everywhere
  * @returns a felhők állapota, a gyökércsoport és a képkockánkénti `update()`,
  *   amelynek a kép közepének aktuális irányát kell átadni
  */
@@ -170,6 +193,7 @@ export function createClouds(
   radius: number,
   altitude: number,
   center: THREE.Vector3,
+  sunDirection: Readonly<THREE.Vector3> = new THREE.Vector3(),
 ): CloudSystem {
   const random = randomGenerator(34);
 
@@ -251,7 +275,6 @@ export function createClouds(
       MIN_CLOUDS_PER_GROUP +
       Math.floor(random() * (MAX_CLOUDS_PER_GROUP - MIN_CLOUDS_PER_GROUP + 1));
 
-    const MIN_DISTANCE = 0.045;
     const MAX_ATTEMPTS = 30;
 
     const groupDirections: THREE.Vector3[] = [];
@@ -263,7 +286,7 @@ export function createClouds(
 
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         const angle = random() * Math.PI * 2;
-        const distance = Math.pow(random(), 1.3) * 0.4;
+        const distance = Math.pow(random(), 1.3) * CLOUD_GROUP_SPREAD;
 
         const irregularityX = 0.65 + random() * 0.7;
         const irregularityY = 0.65 + random() * 0.7;
@@ -279,7 +302,8 @@ export function createClouds(
           .normalize();
 
         const hasEnoughSpace = groupDirections.every(
-          (existing) => existing.distanceTo(candidate) >= MIN_DISTANCE / radius,
+          (existing) =>
+            existing.distanceTo(candidate) >= CLOUD_MIN_DISTANCE / radius,
         );
 
         if (hasEnoughSpace) {
@@ -296,8 +320,8 @@ export function createClouds(
 
       groupDirections.push(direction);
 
-      const width = (0.22 + random() * 0.22) * 1.8;
-      const height = (0.18 + random() * 0.28) * 1.8;
+      const width = between(CLOUD_WIDTH);
+      const height = between(CLOUD_HEIGHT);
 
       const material = new THREE.ShaderMaterial({
         vertexShader,
@@ -306,6 +330,7 @@ export function createClouds(
           uTime: { value: random() * 100 },
           uSeed: { value: random() * 100 },
           uOpacity: { value: opacity },
+          sunDirection: { value: sunDirection },
         },
         transparent: true,
         depthWrite: false,
@@ -399,6 +424,7 @@ export function createClouds(
   return {
     clouds,
     mesh,
+    meshes: cloudMeshes,
 
     update(time: number, delta: number, center = view) {
       view.copy(center).normalize();
@@ -476,7 +502,15 @@ export function createClouds(
           }
         }
 
-        material.uniforms.uOpacity.value = cloud.opacity;
+        // Only the drawn opacity fades at the edge; the shadow copies it from here.
+        material.uniforms.uOpacity.value =
+          cloud.opacity *
+          (1 -
+            THREE.MathUtils.smoothstep(
+              cloud.position.angleTo(view),
+              REGION_FADE.min,
+              REGION_FADE.max,
+            ));
       });
     },
   };

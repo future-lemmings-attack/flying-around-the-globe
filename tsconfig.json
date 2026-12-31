@@ -11,5 +11,14 @@
     "types": ["node", "vite/client"],
     "lib": ["ES2022", "DOM"]
   },
-  "include": ["src", "tests", "e2e", "playwright.config.ts"]
+  "include": [
+    "src",
+    "tests",
+    "e2e",
+    "playwright.config.ts",
+    "playwright.perf.config.ts",
+    "vite.config.ts",
+    "scripts",
+    "worker"
+  ]
 }

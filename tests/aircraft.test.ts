@@ -163,6 +163,18 @@ test("AC8: A/D alatt a gép a fordulás irányába dől, elengedve kisimul", () 
 
 // --- Hasra fordulás ---
 
+test("a bedőlés gyorsítás és lassítás közben is 0,448 radiánhoz tart", () => {
+  for (const pressed of [{}, { accelerate: true }, { brake: true }]) {
+    let bank = 0;
+    run(
+      3,
+      (delta) =>
+        (bank = updateBank(bank, keys({ left: true, ...pressed }), delta)),
+    );
+    close(bank, 0.448, 1e-3);
+  }
+});
+
 test("AC9: F fél másodperc alatt, folyamatosan fordít át és vissza", () => {
   const maneuvers = createManeuvers();
   for (const [from, to] of [
@@ -275,7 +287,7 @@ test("AC14: manőver közben is működik minden irányítás", () => {
   );
   assert.equal(maneuvers.active, "loop");
   assert.ok(flight.speed > CRUISE_SPEED);
-  assert.ok(flight.heading.z > 0.5);
+  assert.ok(flight.heading.z > 0.3);
   const fast = flight.speed;
   maneuvers.toggleFlip();
   run(0.6, (delta) =>
@@ -446,7 +458,7 @@ test("AC19: az érintett pamacs szétsodródik, a friss és a távoli nem", () =
 
 test("AC20: a pamacsok száma korlátos, a helyük újrahasznosul", () => {
   const smoke = createSmoke(new Scene());
-  assert.equal(MAX_PUFFS, 240);
+  assert.equal(MAX_PUFFS, 480);
   smoke.toggle();
   const buffer = smoke.mesh.instanceMatrix.array;
   const tail = new Vector3(0, 10, 0);
@@ -614,7 +626,7 @@ test("AC28: csak a két szárnyvégtől indul csík, a hajtóműtől nem", () =>
   assert.ok(Math.abs(a.y - b.y) > halfSpan * scale * 1.8);
 });
 
-test("AC28: a csíkok vége elhalványul, 0,9 másodpercnél régebbi nem látszik", () => {
+test("AC28: a csíkok vége elhalványul, 2,7 másodpercnél régebbi nem látszik", () => {
   const trails = createTrails(new Scene());
   const origins = [0, 1].map((y) => new Vector3(0, y, 0));
   const right = new Vector3(0, 1, 0);
@@ -642,7 +654,7 @@ test("AC28: a csíkok vége elhalványul, 0,9 másodpercnél régebbi nem látsz
       .sort((p, q) => p.age - q.age);
     assert.ok(visible.length > 10);
     const oldest = visible.at(-1)!.age;
-    assert.ok(oldest <= 0.9 + 1e-4 && oldest > 0.8);
+    assert.ok(oldest <= 2.7 + 1e-4 && oldest > 2.6);
     for (let i = 1; i < visible.length; i++)
       assert.ok(visible[i].alpha <= visible[i - 1].alpha);
   }

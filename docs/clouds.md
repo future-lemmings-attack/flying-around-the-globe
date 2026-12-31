@@ -9,12 +9,13 @@ removed clouds.
 
 ## Files
 
-| File                                             | Role                                                                                               |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `src/clouds.ts`                                  | `createClouds()`: groups, meshes, shaders, drift, fade-out, respawn                                |
-| `src/flight.ts`                                  | `Cloud` type; `dissipateClouds()`: detects contact with the plane and sets the cloud in motion     |
-| `src/main.ts`                                    | `start()`: creates the system with `RADIUS = 10`, `ALTITUDE = 0.14`; the animation loop updates it |
-| `tests/cloud*.test.ts`, `e2e/cloud-shape.e2e.ts` | tests                                                                                              |
+| File                                             | Role                                                                                           |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `src/clouds.ts`                                  | `createClouds()`: groups, meshes, shaders, drift, fade-out, respawn                            |
+| `src/flight.ts`                                  | `Cloud` type; `dissipateClouds()`: detects contact with the plane and sets the cloud in motion |
+| `src/main.ts`                                    | `start()`: creates the system; the animation loop updates it                                   |
+| `src/scale.ts`                                   | `RADIUS`, `ALTITUDE`, cloud sizes and spread, contact angle; see [scale.md](scale.md)          |
+| `tests/cloud*.test.ts`, `e2e/cloud-shape.e2e.ts` | tests                                                                                          |
 
 ## Life cycle of a cloud
 
@@ -32,9 +33,9 @@ second this takes about 1.2 s.
 
 On every frame, after the plane has moved, the animation loop calls:
 
-1. `dissipateClouds(clouds, flight.position, 0.025, flight.heading)`;
+1. `dissipateClouds(clouds, flight.position, DISSIPATE_ANGLE, flight.heading)`;
 2. `cloudSystem.update(time / 1000, delta, flight.position)`, with the times in
-   seconds. The camera stays above the plane, so `flight.position` is the middle of
+   seconds. The camera looks at the plane, so `flight.position` is the middle of
    the screen.
 
 A cloud that is hit therefore starts moving in the same frame.
@@ -62,8 +63,8 @@ only one of them.
   random angle.
 - Each group has 18 to 28 clouds. With the current seed this gives 240 clouds.
 - Clouds are scattered around the group centre, denser towards the middle and
-  at most 0.54 units away.
-- Clouds in a group keep a minimum distance of 0.045 units. Each one gets 30
+  at most 0.675 units away.
+- Clouds in a group keep a minimum distance of 0.05625 units. Each one gets 30
   attempts to find a free place; if all fail, it is put at the group centre.
 
 Random values come from `randomGenerator(34)`, a generator with a fixed seed, so
@@ -73,23 +74,27 @@ the initial layout is the same on every page load. Adding or removing a
 ## The region around the camera
 
 All distances are angles at the centre of the globe, measured from the middle of
-the screen. The corner of a 16:9 screen is at about 0.24 rad, that of a 32:9
-screen at about 0.43 rad.
+the screen. The camera is tilted, so it sees farther ahead than behind: the lower corners of a 16:9
+screen are at about 0.36 rad, and at the top the view reaches the horizon in the corners, see
+[scale.md](scale.md). Clouds up to the horizon would need about three times as many meshes. Instead
+they fade out before the edge of the region.
 
-| Constant       | Value        | Meaning                                                 |
-| -------------- | ------------ | ------------------------------------------------------- |
-| `REGION_ENTRY` | 0.5–0.58 rad | where replacement and recycled group centres are placed |
-| `REGION_EXIT`  | 0.66 rad     | beyond this, a group leaves the region                  |
+| Constant       | Value         | Meaning                                                 |
+| -------------- | ------------- | ------------------------------------------------------- |
+| `REGION_FADE`  | 0.42–0.6 rad  | where the clouds and their shadows fade out             |
+| `REGION_ENTRY` | 0.67–0.73 rad | where replacement and recycled group centres are placed |
+| `REGION_EXIT`  | 0.79 rad      | beyond this, a group leaves the region                  |
 
 `recycleGroups()` moves each group that left the region, with its remaining clouds,
-to the opposite side, which is ahead of the plane in flight. Both edges are off
-screen, so nobody sees a group jump. If you change the camera height or field of
-view, keep `REGION_ENTRY` outside the corner of the screen. Empty groups that leave
-the region are deleted.
+to the opposite side, which is ahead of the plane in flight. A cloud is transparent from 0.6 rad, and a group entering at
+0.67 rad or more is nearly all beyond that, so nobody sees it jump. The fade is written only into the
+`uOpacity` uniform, from where the shadow copies it; `cloud.opacity` stays the state of the cloud
+itself. If you change the camera or the spread of the groups, keep the end of `REGION_FADE` below
+`REGION_ENTRY` by the reach of the clouds in a group. Empty groups that leave the region are deleted.
 
 ## Drift
 
-All groups turn around one fixed, tilted axis at 0.005 rad/s, about 21 minutes
+All groups turn around one fixed, tilted axis at 0.0017 rad/s, about an hour
 for a full circle. `update()` then copies the world position of each grouped
 mesh back to `cloud.position`, so that contact detection uses what is on the
 screen.
@@ -97,12 +102,14 @@ screen.
 ## Contact with the plane: `dissipateClouds()`
 
 A cloud is hit when the angle between its direction and the direction of the
-plane is at most `radius`. The 0.025 rad used in `main.ts` is about 0.25 units
+plane is at most `radius`. The 0.03 rad (`DISSIPATE_ANGLE`) is about 0.32 units
 at cloud altitude. Only the centre of the cloud counts, not its drawn size.
+The plane flies at the height of the clouds, so it can also cut the edge of a large cloud
+without pushing it away.
 Clouds that are already drifting or removed are skipped. The function returns
 `true` if it hit at least one cloud.
 
-The cloud gets a speed of 0.5 units/s. The direction combines the heading of the
+The cloud gets a speed of 0.3 units/s (`CLOUD_PUSH_SPEED`). The direction combines the heading of the
 plane with a sideways push, half as strong, away from the plane.
 
 > **Known mismatch:** the comment in the code says the push is opposite to the
@@ -110,14 +117,14 @@ plane with a sideways push, half as strong, away from the plane.
 > pushed forward, along the heading. This section describes what the code does.
 
 While drifting, the velocity is kept tangent to the globe and decays by
-`e^(−0.8·delta)`. The cloud travels roughly 0.4 units before it disappears.
+`e^(−0.8·delta)`. The cloud travels roughly 0.23 units before it disappears.
 
 ## Respawn
 
 Every removed cloud increases a counter. When it reaches
 `CLOUD_RESPAWN_THRESHOLD` (23, the average group size), 23 is subtracted and one
-new group of 18 to 28 clouds is created in the `REGION_ENTRY` band, outside the
-screen for the camera and aspect ratios described above. The number of visible
+new group of 18 to 28 clouds is created in the `REGION_ENTRY` band, where the
+clouds are transparent. The number of visible
 clouds therefore stays roughly constant.
 
 - The new group fades in over 4 s (`APPEAR_SECONDS`).
@@ -126,18 +133,25 @@ clouds therefore stays roughly constant.
 
 ## Appearance
 
-Each cloud is a 1×1 plane, scaled to 0.40–0.79 by 0.32–0.83 units, that lies flat
+Each cloud is a 1×1 plane, scaled to 0.50–0.99 by 0.41–1.04 units, that lies flat
 above the surface. There is no texture: the fragment shader draws the soft,
 irregular outline and the white to blue-grey colours from layered noise.
 
-| Uniform    | Meaning                                                  |
-| ---------- | -------------------------------------------------------- |
-| `uTime`    | elapsed time in seconds; slowly moves the noise          |
-| `uSeed`    | random per cloud, so that each one has a different shape |
-| `uOpacity` | `cloud.opacity`, updated on every frame                  |
+| Uniform        | Meaning                                                  |
+| -------------- | -------------------------------------------------------- |
+| `uTime`        | elapsed time in seconds; slowly moves the noise          |
+| `uSeed`        | random per cloud, so that each one has a different shape |
+| `uOpacity`     | `cloud.opacity`, updated on every frame                  |
+| `sunDirection` | the shared direction of the [Sun](day-night.md)          |
 
 Clouds are transparent and do not write depth, so overlapping clouds do not cut
 each other off.
+
+Cloud shadows are maintained by `src/cloudShadow.ts` and use the shared offset
+calculation in `src/shadows.ts`. The shadow position follows the cloud height
+and the [Sun](day-night.md); lifecycle visibility and mesh
+recycling remain synchronized with the cloud system. The shadows are not drawn
+on the body of the plane; see [Surface shadows](shadows.md).
 
 ## Performance
 
@@ -164,7 +178,7 @@ clouds on the screen, and it is why the browser tests wait up to 20 s in
 | ---------------------------------------------- | ------ | ------------------------------------- |
 | `CLOUD_GROUP_COUNT`                            | 11     | number of groups at the start         |
 | `MIN_CLOUDS_PER_GROUP`, `MAX_CLOUDS_PER_GROUP` | 18, 28 | clouds per group                      |
-| `CLOUD_DRIFT_SPEED`                            | 0.005  | rotation of the groups in rad/s       |
+| `CLOUD_DRIFT_SPEED`                            | 0.0017 | rotation of the groups in rad/s       |
 | `CLOUD_RESPAWN_THRESHOLD`                      | 23     | removed clouds needed for a new group |
 
 If you change the group size, set the respawn threshold to the new average.
@@ -179,3 +193,6 @@ Otherwise the number of clouds will slowly grow or shrink.
 - `tests/flight.test.ts`: contact detection and the direction of the push.
 - `e2e/cloud-shape.e2e.ts`: the drawn WebGL image of a cloud fades and
   disappears.
+- `tests/cloud-shadow.test.ts`: surface height and visibility of a cloud shadow,
+  invalid surface radius, disposal and the stencil test.
+- `e2e/cloud-shadow-fix.e2e.ts`: cloud shadows are not drawn on the plane.
