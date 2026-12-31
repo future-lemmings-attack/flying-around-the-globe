@@ -380,6 +380,8 @@ test.describe("the build without the Earth package", () => {
       [
         ...[join(root, "node_modules/vite/bin/vite.js"), "build"],
         ...["--outDir", dist, "--emptyOutDir"],
+        // Every worker builds for itself, and Vite allows one build per project.
+        "--bypass-lock",
       ],
       { cwd: root, env: { ...env, VITE_EARTH_ASSET_SOURCE: "local" } },
     );

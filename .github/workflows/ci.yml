@@ -85,11 +85,20 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/check-coverage-ratchet.mjs "$BASE_SHA"
 
+  # The browser tests take about 26 minutes on one runner, so four runners share
+  # them. A stuck shard is stopped after 30 minutes. --shard=n/4 below must match
+  # the size of the matrix, or tests are left out without any error.
   smoke:
-    name: browser-smoke
+    name: browser-smoke (${{ matrix.shard }})
     needs: checks
     if: github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == 'develop')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Every shard finishes, so one run shows all failures.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -98,7 +107,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:smoke
+      - run: npm run test:smoke -- --shard=${{ matrix.shard }}/4
 
   # Deploys the dist artifact of the checks job: main pushes to production,
   # internal pull requests to a preview. Forks and Dependabot get no secrets,

@@ -4,6 +4,9 @@ export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.e2e.ts",
   timeout: 180_000,
+  // The CI shards share the single tests and not whole files, otherwise the shard
+  // of the largest file would take far longer than the others.
+  fullyParallel: true,
   // A CI szoftveres WebGL-je csak néhány képkockát rajzol másodpercenként, a
   // szimuláció pedig képkockánként legfeljebb 0,05 s-ot lép, ezért az
   // alapértelmezett 5 s kevés a repülő mozgására váró ellenőrzéseknek. Egy hurok
