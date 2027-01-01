@@ -71,7 +71,10 @@ test("AC5: missing signals do not matter, weak ones limit to 2K", async () => {
     { cores: 2 },
     { memory: 2 },
     { saveData: true },
-    { effectiveType: "3g" },
+    { memory: 3 },
+    { effectiveType: "2g" },
+    { effectiveType: "slow-2g" },
+    { effectiveType: "unknown" },
   ]) {
     const all = { ...desktop, ...signals };
     assert.equal(recommendResolution(fast, all), "2k", JSON.stringify(signals));
@@ -234,4 +237,27 @@ test("KAN-52: the neighbours of the levels", async () => {
   assert.equal(neighbourLevel("2k", 1), "4k");
   assert.equal(neighbourLevel("1k", -1), undefined);
   assert.equal(neighbourLevel("4k", 1), undefined);
+});
+
+test("G-18: 3G permits automatic 4K within device and probe limits", async () => {
+  const { highestRecommended, recommendResolution } = await quality();
+  const mobile = {
+    ...desktop,
+    effectiveType: "3g",
+    cores: 3,
+    memory: 4,
+    shorterSide: 600,
+  };
+  assert.equal(highestRecommended(mobile), "4k");
+  assert.equal(recommendResolution(fast, mobile), "4k");
+  assert.equal(recommendResolution(fast.slice(1), mobile), "2k");
+  for (const limit of [
+    { saveData: true },
+    { maxTextureSize: 4095 },
+    { configured: "2k" },
+    { cores: 2 },
+    { memory: 3 },
+    { shorterSide: 599 },
+  ])
+    assert.equal(highestRecommended({ ...mobile, ...limit }), "2k");
 });

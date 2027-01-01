@@ -350,3 +350,59 @@ the runs without an interruption count: four with and four without the diagnosti
 The diagnostics cannot make the game faster, so the differences are the noise of the computer:
 two runs of the same kind differ more. The overhead is therefore too small to be measured this
 way.
+
+## G-18 — 4K on 3G, 2027-01-01
+
+The comparison uses game `b2452c3` and generator `825e7ce` before and after the local G-18 changes. The reference is the locked v1.3.0 release with rivers, cities and night assets. Chrome 161 ran in the foreground on a Radeon 680M with 16 logical processors, a 1100 × 680 viewport and pixel ratio 1. Diagnostics were on. Each run used a fresh context with cache disabled. Chromium throttled the local Vite origin to 200,000 B/s down, 93,750 B/s up and 100 ms latency. The harness independently set and checked `navigator.connection.effectiveType` as `3g`. Frame times came from the actual display.
+
+The old game used manual 4K because automatic quality capped 3G at 2K. Transfer counts sum Chromium Network.loadingFinished encoded bytes from navigation through the startup report, including application modules. The timer starts at the first Earth request and ends at control. This local development transfer budget applies only to this setup.
+
+| Build and selection | Run | Rendered | Transfer (bytes) | Time to control (ms) | Flight median (ms) | Flight p95 (ms) |
+| ------------------- | --- | -------- | ---------------: | -------------------: | -----------------: | --------------: |
+| Reference, manual   | 1   | 4K       |       11,888,229 |             22,217.6 |               16.7 |            16.7 |
+| Reference, manual   | 2   | 4K       |       11,888,086 |             22,112.2 |               16.7 |            16.8 |
+| Reference, manual   | 3   | 4K       |       11,888,086 |             22,135.7 |               16.7 |            16.7 |
+| Reference median    |     | 4K       |       11,888,086 |             22,135.7 |               16.7 |            16.7 |
+
+Compare the median of three valid runs for each metric. The five Earth files must fit the measured 4,300,449 bytes in every run because the artwork is unchanged. For the whole development page, round the largest transfer up to the next 100 kB (11,900,000 bytes) to allow small module and header changes. Round the slowest start up to the next half second (22,500 ms) to allow scheduling variation over the observed 105.4 ms spread. Frame medians were stable and p95 varied by 0.1 ms. Round each up to 17 ms for a 60 Hz display.
+
+Both manifests have SHA-256 `2b6659ea05d1fa3b5fac49e705900de44579ba6c73a1707adc55b5e411750935`. The candidate used the default resolution list and explicitly enabled the same optional layers. The package checker verified all 22 entries. Startup requested only `4k/{land.webp,ocean.webp,surface.png,lakes.png}` and `terrain.bin`. Together they accounted for 4,301,949 bytes in Resource Timing including estimated headers. After control, rivers, cities, waves and noise accounted for another 2,015,275 bytes on that basis. No night texture was requested. No startup used an intermediate map level.
+
+Flight columns use the corresponding run of the benchmark's 4K moving-water case, measured separately from startup. The local browser harness ran `measureFlight("4k", true)` three times and applied `frameStatistics` to each sample array. Each flight started at 22° S, 44° E heading north in constant daylight with rivers and city labels, warmed up for 3 seconds and sampled for 10 seconds. Automatic selection was checked separately in the main game via startup reports and the active quality panel.
+
+### Concurrent workload
+
+During the first candidate series, four software-rendered browser workers and full-resolution generator jobs shared the machine. All three starts chose 4K. Time to control exceeded the budget. The longest Earth request took 21,621 ms or less, close to the reference maximum of 21,616 ms. The extra delay came after download. Keep this series separate from the repeat with the competing tests stopped.
+
+| Automatic run | Transfer (bytes) | Time to control (ms) | Flight median (ms) | Flight p95 (ms) |
+| ------------- | ---------------: | -------------------: | -----------------: | --------------: |
+| 1             |       11,888,533 |             23,021.2 |               16.7 |            16.8 |
+| 2             |       11,888,390 |             22,841.1 |               16.7 |            16.8 |
+| 3             |       11,888,390 |             22,690.3 |               16.7 |            16.8 |
+| Median        |       11,888,390 |             22,841.1 |               16.7 |            16.8 |
+
+### Visual comparison
+
+These separate 4K captures hold animation time fixed at the starting position so the two renders use the same camera and light. Flight altitude is 0.52 scene units above the surface. The close camera uses the normal 25° tilt and 42° vertical field of view. For the globe comparison the harness moved a copy of the camera to radius 32 looking at the origin. Both PNG pairs match byte for byte. The coastlines, rivers and terrain around Madagascar align and no new seams are visible.
+
+| View         | Reference                                                   | Candidate                                                    |
+| ------------ | ----------------------------------------------------------- | ------------------------------------------------------------ |
+| Globe        | [Reference globe](performance/G-18/baseline-globe.png)      | [Candidate globe](performance/G-18/candidate-globe.png)      |
+| Close flight | [Reference close view](performance/G-18/baseline-close.png) | [Candidate close view](performance/G-18/candidate-close.png) |
+
+### Isolated repeat
+
+The display ran at 144 Hz during the repeat. To compare like with like, the unmodified game from a local archive of `b2452c3` also ran at 144 Hz against the original package. The same browser, network settings, resolution, viewport and route applied. The different Vite roots can affect development module bytes. The budgets set above remain unchanged.
+
+| Build and selection  | Run    | Rendered | Transfer (bytes) | Time to control (ms) | Flight median (ms) | Flight p95 (ms) |
+| -------------------- | ------ | -------- | ---------------: | -------------------: | -----------------: | --------------: |
+| Reference, manual    | 1      | 4K       |       11,888,761 |             22,176.3 |                6.9 |             7.0 |
+| Reference, manual    | 2      | 4K       |       11,888,618 |             22,071.1 |                6.9 |             7.0 |
+| Reference, manual    | 3      | 4K       |       11,888,618 |             22,066.8 |                6.9 |             7.0 |
+| Reference, manual    | Median | 4K       |       11,888,618 |             22,071.1 |                6.9 |             7.0 |
+| Candidate, automatic | 1      | 4K       |       11,888,533 |             22,164.9 |                6.9 |             7.0 |
+| Candidate, automatic | 2      | 4K       |       11,888,390 |             22,064.1 |                6.9 |             7.0 |
+| Candidate, automatic | 3      | 4K       |       11,888,390 |             22,067.8 |                6.9 |             7.0 |
+| Candidate, automatic | Median | 4K       |       11,888,390 |             22,067.8 |                6.9 |             7.0 |
+
+All five checks passed on the isolated repeat. Each start used exactly 4,300,449 Earth bytes. The candidate medians stayed within 11,900,000 total bytes, 22,500 ms to control and 17 ms for each frame statistic. Time to control changed by -3.3 ms against the matching reference. Both versions ran at the display cadence. No cold start failed or fell back to a lower resolution. These measurements cover one computer with simulated 3G.

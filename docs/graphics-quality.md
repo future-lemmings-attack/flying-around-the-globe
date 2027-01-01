@@ -10,7 +10,7 @@ screen, see [The saved mode](#the-saved-mode). The level can also be changed
 
 The chosen level decides which files the [loading screen](loading-screen.md) waits for.
 The globe is drawn from the maps of this level, see [Earth surface](earth-surface.md). The
-builds without the Earth package always draw `earth.png`, so there the level has no effect.
+builds without the Earth package always draw `earth.png`, so there the level has no effect. A capable device can start at 4K on 3G and return to it after a temporary slowdown.
 
 ## Files
 
@@ -76,15 +76,15 @@ The frame times give a level. The first matching row counts:
 The percentile is the nearest rank: element `ceil(0.95 * n)` in ascending order. Then the
 lowest of these limits applies:
 
-| Signal                                           | Highest level          |
-| ------------------------------------------------ | ---------------------- |
-| `MAX_TEXTURE_SIZE` below 4096 / below 2048       | 2K / 1K                |
-| `VITE_EARTH_RESOLUTION`                          | its value; empty is 4K |
-| shorter side of the window below 600 CSS pixels  | 2K                     |
-| `navigator.hardwareConcurrency` of 2 or less     | 2K                     |
-| `navigator.deviceMemory` below 4                 | 2K                     |
-| `navigator.connection.saveData` is on            | 2K                     |
-| `navigator.connection.effectiveType` is not `4g` | 2K                     |
+| Signal                                                                       | Highest level          |
+| ---------------------------------------------------------------------------- | ---------------------- |
+| `MAX_TEXTURE_SIZE` below 4096 / below 2048                                   | 2K / 1K                |
+| `VITE_EARTH_RESOLUTION`                                                      | its value; empty is 4K |
+| shorter side of the window below 600 CSS pixels                              | 2K                     |
+| `navigator.hardwareConcurrency` of 2 or less                                 | 2K                     |
+| `navigator.deviceMemory` below 4                                             | 2K                     |
+| `navigator.connection.saveData` is on                                        | 2K                     |
+| `navigator.connection.effectiveType` reports a value other than `3g` or `4g` | 2K                     |
 
 Not every browser provides the processor, memory and network signals. A missing one has
 no effect.

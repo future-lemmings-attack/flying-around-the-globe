@@ -28,36 +28,52 @@ const maps = (name: string) =>
 
 /**
  * Starts the flight with a saved mode. Every frame seems to take __pace milliseconds, however fast it is drawn; the
- * probe recommends 2K for 25 ms.
+ * probe normally recommends 2K at 25 ms. The 3G case uses 16 ms to exercise the 4K ceiling.
  * Returns the requests of the package, without those of the start.
  */
-async function fly(page: Page, mode: string) {
+async function fly(page: Page, mode: string, on3g = false) {
   const requests: string[] = [];
   page.on("request", (request) => {
     const { pathname } = new URL(request.url());
     if (pathname.startsWith("/earth/")) requests.push(pathname);
   });
-  await page.addInitScript((saved) => {
-    localStorage.setItem("earth-quality", saved);
-    // A strong computer, wherever the test runs.
-    for (const [name, value] of Object.entries({
-      ...{ hardwareConcurrency: 8, deviceMemory: 8, connection: undefined },
-    }))
-      Object.defineProperty(navigator, name, { value });
-    const game = window as unknown as { __pace: number };
-    game.__pace = 25;
-    let now = 0;
-    let drawn = 0;
-    const request = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (callback) =>
-      request((time) => {
-        // Every callback of the same frame gets the same time.
-        if (time !== drawn) now += game.__pace;
-        drawn = time;
-        callback(now);
-      });
-  }, mode);
+  await page.addInitScript(
+    ({ saved, mobile }) => {
+      localStorage.setItem("earth-quality", saved);
+      // A strong computer, wherever the test runs.
+      for (const [name, value] of Object.entries({
+        ...{
+          hardwareConcurrency: 8,
+          deviceMemory: 8,
+          connection: mobile ? { effectiveType: "3g" } : undefined,
+        },
+      }))
+        Object.defineProperty(navigator, name, { value });
+      const game = window as unknown as { __pace: number };
+      game.__pace = mobile ? 16 : 25;
+      let now = 0;
+      let drawn = 0;
+      const request = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) =>
+        request((time) => {
+          // Every callback of the same frame gets the same time.
+          if (time !== drawn) now += game.__pace;
+          drawn = time;
+          callback(now);
+        });
+    },
+    { saved: mode, mobile: on3g },
+  );
+  // Keep the 2 s probe timeout on the same clock as its 60 samples on software WebGL.
+  if (on3g) {
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(1000);
+  }
   await page.goto("/");
+  if (on3g) {
+    await page.clock.runFor(2100);
+    await page.clock.resume();
+  }
   await expect(page.locator("#speed")).toBeVisible();
   await expect.poll(() => requests.length).toBe(10);
   requests.length = 0;
@@ -258,3 +274,17 @@ for (const [width, height] of [
       await expect.poll(() => globe(page)).toBe("2k");
     });
   });
+
+test("G-18: automatic 3G can return to 4K after a slowdown", async ({
+  page,
+}) => {
+  await enlarge(page);
+  await fly(page, "auto", true);
+  expect(await state(page)).toMatchObject({ globe: "4k", automatic: true });
+  await feed(page, 100, 160);
+  await expect.poll(() => globe(page)).toBe("2k");
+  await feed(page, 16, 4100);
+  await accept(page).click();
+  await expect.poll(() => globe(page)).toBe("4k");
+  await draw(page, 1);
+});
