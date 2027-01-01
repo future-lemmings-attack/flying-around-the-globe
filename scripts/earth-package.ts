@@ -12,6 +12,10 @@ const envName = ".env.development.local";
 const hashPattern = /^[0-9a-f]{64}$/;
 const hashFormat = "64 lowercase hexadecimal characters";
 const terrainBytes = 513 * 257 * 2;
+// The optional terrain of 4K. Older packages have neither file.
+const detailFile = "terrain-1024x512.bin";
+const normalFile = "terrain-normal-4096x2048.webp";
+const detailBytes = 1025 * 513 * 2;
 export const resolutions = ["1k", "2k", "4k"];
 export const requiredFiles = [
   ...resolutions.flatMap((resolution) =>
@@ -154,6 +158,28 @@ function validateEntries(files: unknown[]) {
   if (bytes !== terrainBytes) {
     throw new Error(
       `Invalid bytes for terrain.bin in manifest.json: expected ${terrainBytes}, received ${bytes}`,
+    );
+  }
+  validateDetail(entries);
+}
+
+/**
+ * Checks the optional terrain of 4K: the game needs both files or neither.
+ * Input: the entries of the manifest by path.
+ * Returns nothing; throws an error naming the missing or wrong file.
+ */
+function validateDetail(entries: Map<string, Entry>) {
+  const grid = entries.get(detailFile);
+  if (!grid && !entries.has(normalFile)) return;
+  const missing = [detailFile, normalFile].filter((path) => !entries.has(path));
+  if (missing.length > 0) {
+    throw new Error(
+      `Required files missing from manifest.json: ${missing.join(", ")}`,
+    );
+  }
+  if (grid?.bytes !== detailBytes) {
+    throw new Error(
+      `Invalid bytes for ${detailFile} in manifest.json: expected ${detailBytes}, received ${grid?.bytes}`,
     );
   }
 }

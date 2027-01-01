@@ -10,6 +10,8 @@ given place.
 | ----------------------------------- | ----------------------------------------------------------------------------- |
 | `src/earth/terrain.ts`              | `createGlobeGeometry()`, `raiseTerrain()`, `smoothSurface()`, `SurfaceRadius` |
 | `src/earth/assets.ts`               | `decodeTerrain()` checks the length and reads the samples                     |
+| `src/earth/surface.ts`              | `createSwappableSurface()`: the ground that can be replaced                   |
+| `src/earth/terrainDetail.ts`        | `createTerrainDetail()`: downloads and swaps the terrain of 4K                |
 | `src/scale.ts`                      | `TERRAIN_HEIGHT`, `TERRAIN_SMOOTHING`                                         |
 | `src/earth/material.ts`             | `RELIEF_STRENGTH` and the direction of the light                              |
 | `src/earth/shaders/earth.frag.glsl` | `slopeToLight()`: the shading                                                 |
@@ -94,6 +96,25 @@ there is none. A globe without a Sun uses the side opposite to `SHADOW_CONFIG` e
 - Flat ground keeps the colour of the maps.
 - Water is not shaded. The grid is coarse, so it also raises a little water at the shores.
 - North does not exist at a pole, so the shading fades out there.
+
+## Detail terrain of 4K
+
+Every flight starts on `terrain.bin`. While the visible level is 4K, the game downloads two
+optional files after the first frame and after the water: `terrain-1024x512.bin`, a grid of
+1025 × 513 samples, and `terrain-normal-4096x2048.webp`, whose red and green channels hold the
+east and north parts of the normals (128 is 0). They are swapped in together.
+
+- **Mesh:** `createGlobeGeometry(DETAIL_GRID)` and `raiseTerrain()` with `normals: false`, about
+  1.05 million triangles. The vertex normals are not needed, and calculating them would make
+  the swap longer.
+- **Light:** `setTerrainNormals()` makes the shader use the normal map instead of the mesh
+  normals, with `DETAIL_RELIEF_STRENGTH`, because its slopes are much steeper.
+- **Height:** `createSwappableSurface()` gives the shadows, rivers, city names and the pin the
+  new ground at once. The smoothed height of the plane moves in `TERRAIN_BLEND_SECONDS`.
+- **Leaving 4K,** by hand or automatically, cancels the download or restores the base terrain
+  and frees the detail.
+- **Failure:** the base terrain stays. The download is tried again at the next change to 4K;
+  there is no timed retry.
 
 ## Tuning
 

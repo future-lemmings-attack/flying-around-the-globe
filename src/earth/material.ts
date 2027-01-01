@@ -29,6 +29,12 @@ export const LAKE_COLOR = 0x2f7fb5;
  */
 export const RELIEF_STRENGTH = 1.8;
 
+/**
+ * The same for the normal map of the 4K terrain. Its slopes are far steeper than those of
+ * the coarse mesh, so it needs less.
+ */
+export const DETAIL_RELIEF_STRENGTH = 0.9;
+
 /** Steepness of the waves; 1 keeps the slopes of the textures, which is a rough sea. */
 export const WAVE_STEEPNESS = 0.2;
 
@@ -64,6 +70,28 @@ function createFlatWater(): Texture {
   const texture = new DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
   texture.needsUpdate = true;
   return texture;
+}
+
+/** The one-pixel textures that the materials hold until the real maps arrive. */
+const placeholders = new WeakMap<ShaderMaterial, Texture>();
+
+/**
+ * Switches the light of the slopes between the mesh and a normal map.
+ * Input: the material of createEarthMaterial(), and the normal map of the detail terrain,
+ * or undefined to use the normals of the mesh again. The old map is not freed here.
+ */
+export function setTerrainNormals(
+  material: ShaderMaterial,
+  normals: Texture | undefined,
+): void {
+  const { uniforms } = material;
+  if (normals) {
+    // The map goes around the Earth, like the other maps.
+    normals.wrapS = RepeatWrapping;
+    normals.anisotropy = (uniforms.landMap.value as Texture).anisotropy;
+  }
+  uniforms.terrainNormalMap.value = normals ?? placeholders.get(material);
+  uniforms.terrainNormalStrength.value = normals ? 1 : 0;
 }
 
 /** The four maps of one detail level, as the loader returns them. */
@@ -133,7 +161,7 @@ export function createEarthMaterial(
   const azimuth = MathUtils.degToRad(SHADOW_CONFIG.azimuthDegrees);
   const zenith = MathUtils.degToRad(SHADOW_CONFIG.zenithDegrees);
   const flatWater = createFlatWater();
-  return new ShaderMaterial({
+  const material = new ShaderMaterial({
     vertexShader,
     fragmentShader:
       SUN_SHADER + oceanShader + foamShader + nightShader + earthShader,
@@ -150,6 +178,10 @@ export function createEarthMaterial(
         value: new Vector2(Math.cos(azimuth), Math.sin(azimuth)),
       },
       reliefStrength: { value: RELIEF_STRENGTH },
+      // Changed by setTerrainNormals(); the map is not read at strength 0.
+      terrainNormalMap: { value: flatWater },
+      terrainNormalStrength: { value: 0 },
+      detailReliefStrength: { value: DETAIL_RELIEF_STRENGTH },
       // Changed by createOcean(); the shader reads no wave texture at strength 0.
       waveMapA: { value: flatWater },
       waveMapB: { value: flatWater },
@@ -179,6 +211,8 @@ export function createEarthMaterial(
       },
     },
   });
+  placeholders.set(material, flatWater);
+  return material;
 }
 
 /**

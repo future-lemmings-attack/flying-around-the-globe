@@ -101,6 +101,11 @@ export function createCityNameLayer(
       return placed;
     },
 
+    /** Forgets the places on the ground after the terrain has changed. */
+    refresh() {
+      grounds.clear();
+    },
+
     /**
      * Moves the names to their cities. Call it after every drawn frame, because it uses the
      * matrices of the camera that belong to that picture.

@@ -157,7 +157,14 @@ test("AC3: the player accepts or refuses the offered level", async ({
   expect(requests).toEqual([]);
   await accept(page).click();
   await expect.poll(() => globe(page)).toBe("4k");
-  expect(requests.sort()).toEqual(maps("4k"));
+  // 4K also brings its denser terrain, after the maps.
+  await expect
+    .poll(() => requests.sort())
+    .toEqual([
+      ...maps("4k"),
+      "/earth/v1.3.0/terrain-1024x512.bin",
+      "/earth/v1.3.0/terrain-normal-4096x2048.webp",
+    ]);
   await expect(text(page)).toHaveText("");
   expect(await state(page)).toMatchObject({ automatic: true });
 

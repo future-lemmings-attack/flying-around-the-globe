@@ -25,6 +25,8 @@ export interface QualitySwitchOptions {
   upload: (map: Texture) => Promise<void>;
   /** Aborted when the game stops: the running change stops too. */
   signal: AbortSignal;
+  /** Called after every finished change, by the player or by the automatic mode. */
+  onChanged?: (level: EarthResolution) => void;
 }
 
 /** Creates the switch. Returns the visible level and the function that changes it. */
@@ -34,6 +36,7 @@ export function createQualitySwitch({
   load,
   upload,
   signal,
+  onChanged,
   ...start
 }: QualitySwitchOptions) {
   let { maps, resolution } = start;
@@ -84,6 +87,7 @@ export function createQualitySwitch({
       maps = next;
       resolution = level;
       running = undefined;
+      onChanged?.(level);
       return "changed";
     },
   };

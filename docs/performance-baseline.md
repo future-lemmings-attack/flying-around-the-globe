@@ -406,3 +406,16 @@ The display ran at 144 Hz during the repeat. To compare like with like, the unmo
 | Candidate, automatic | Median | 4K       |       11,888,390 |             22,067.8 |                6.9 |             7.0 |
 
 All five checks passed on the isolated repeat. Each start used exactly 4,300,449 Earth bytes. The candidate medians stayed within 11,900,000 total bytes, 22,500 ms to control and 17 ms for each frame statistic. Time to control changed by -3.3 ms against the matching reference. Both versions ran at the display cadence. No cold start failed or fell back to a lower resolution. These measurements cover one computer with simulated 3G.
+
+## Detail terrain of 4K (G-21)
+
+Measured on 1 January 2027 with headless Chromium 161 on the Radeon 680M, 1280 × 720, local dev
+server, manual 4K, three 10-second runs each. The startup did not change.
+
+| Terrain | Triangles | Median ms | P95 ms | Longest frame at the swap ms |
+| ------- | --------: | --------: | -----: | ---------------------------: |
+| Base    |   369,764 |      16.7 |   16.7 |                            - |
+| Detail  | 1,174,348 |      16.7 |   16.8 |                      283-317 |
+
+The G-18 limit of 17 ms for each frame statistic holds. The swap stops the picture for about
+0.3 s once per change to 4K. Slower devices were not measured.

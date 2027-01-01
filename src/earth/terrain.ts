@@ -3,15 +3,22 @@
 import { SphereGeometry, Vector3, type BufferGeometry } from "three";
 import { RADIUS, TERRAIN_HEIGHT, TERRAIN_SMOOTHING } from "../scale.ts";
 
-/** Cells of the grid from west to east and from north to south. */
-const CELLS_AROUND = 512;
-const CELLS_DOWN = 256;
-/** Width of a cell as an angle around the axis of the Earth, in radians. */
-const CELL_ANGLE = (2 * Math.PI) / CELLS_AROUND;
-/** Samples, and also vertices, in a row: the first and the last are both the date line. */
-const COLUMNS = CELLS_AROUND + 1;
-/** Number of samples in terrain.bin and of vertices in the mesh. */
-const SAMPLES = COLUMNS * (CELLS_DOWN + 1);
+/** Cells of a height grid from west to east and from north to south. */
+export interface TerrainGrid {
+  around: number;
+  down: number;
+}
+/** The grid of terrain.bin, with which every flight starts. */
+export const BASE_GRID: TerrainGrid = { around: 512, down: 256 };
+/** The denser grid of terrain-1024x512.bin, used only at 4K. */
+export const DETAIL_GRID: TerrainGrid = { around: 1024, down: 512 };
+
+/**
+ * Number of samples of a grid, which is also the number of vertices of its mesh. A row has
+ * one more than cells, because the first and the last sample are both the date line.
+ */
+export const sampleCount = ({ around, down }: TerrainGrid) =>
+  (around + 1) * (down + 1);
 /** Number of places whose height smoothSurface() averages. */
 const SMOOTHING_POINTS = 64;
 /** Scene units of one step of a 16-bit sample. */
@@ -26,10 +33,11 @@ export type SurfaceRadius = (direction: Vector3) => number;
 
 /**
  * Creates the smooth globe with one vertex for every terrain sample.
+ * Input: the grid of the samples; without it, that of terrain.bin.
  * Returns a sphere with the radius RADIUS, north at +Y.
  */
-export function createGlobeGeometry(): SphereGeometry {
-  return new SphereGeometry(RADIUS, CELLS_AROUND, CELLS_DOWN);
+export function createGlobeGeometry(grid = BASE_GRID): SphereGeometry {
+  return new SphereGeometry(RADIUS, grid.around, grid.down);
 }
 
 /**
@@ -50,17 +58,26 @@ function shareNormal(geometry: BufferGeometry, vertices: number[]) {
 /**
  * Raises the terrain and calculates the normals again.
  * Input: a new geometry of createGlobeGeometry(), which is changed, and the samples of
- * terrain.bin, row by row from north to south, and from west to east in a row.
+ * a height file, row by row from north to south, and from west to east in a row; the grid
+ * of both; and whether the normals are calculated. The detail mesh of 4K skips them,
+ * because its light comes from the normal map and they would lengthen the change.
  * Returns the function that tells the radius of the surface; it keeps the geometry and the
  * samples. Throws if the number of the samples is wrong.
  */
 export function raiseTerrain(
   geometry: BufferGeometry,
   samples: Uint16Array,
+  grid = BASE_GRID,
+  { normals = true } = {},
 ): SurfaceRadius {
-  if (samples.length !== SAMPLES)
+  const { around: cellsAround, down: cellsDown } = grid;
+  const columns = cellsAround + 1;
+  const count = sampleCount(grid);
+  /** Width of a cell as an angle around the axis of the Earth, in radians. */
+  const cellAngle = (2 * Math.PI) / cellsAround;
+  if (samples.length !== count)
     throw new Error(
-      `Expected ${SAMPLES} terrain samples, received ${samples.length}.`,
+      `Expected ${count} terrain samples, received ${samples.length}.`,
     );
 
   /**
@@ -68,14 +85,14 @@ export function raiseTerrain(
    * one, and a pole has only one height, so the mesh is closed with any data.
    */
   const heightAt = (row: number, column: number) => {
-    const pole = row === 0 || row === CELLS_DOWN;
-    const place = pole ? 0 : column % CELLS_AROUND;
-    return samples[row * COLUMNS + place] * UNITS_PER_STEP;
+    const pole = row === 0 || row === cellsDown;
+    const place = pole ? 0 : column % cellsAround;
+    return samples[row * columns + place] * UNITS_PER_STEP;
   };
 
   const positions = geometry.getAttribute("position");
-  for (let i = 0; i < SAMPLES; i++) {
-    const height = heightAt(Math.floor(i / COLUMNS), i % COLUMNS);
+  for (let i = 0; i < count; i++) {
+    const height = heightAt(Math.floor(i / columns), i % columns);
     const scale = 1 + height / RADIUS;
     positions.setXYZ(
       i,
@@ -84,14 +101,16 @@ export function raiseTerrain(
       positions.getZ(i) * scale,
     );
   }
-  geometry.computeVertexNormals();
-  for (let row = 1; row < CELLS_DOWN; row++)
-    shareNormal(geometry, [row * COLUMNS, row * COLUMNS + CELLS_AROUND]);
-  for (const row of [0, CELLS_DOWN])
-    shareNormal(
-      geometry,
-      Array.from({ length: COLUMNS }, (_, column) => row * COLUMNS + column),
-    );
+  if (normals) {
+    geometry.computeVertexNormals();
+    for (let row = 1; row < cellsDown; row++)
+      shareNormal(geometry, [row * columns, row * columns + cellsAround]);
+    for (const row of [0, cellsDown])
+      shareNormal(
+        geometry,
+        Array.from({ length: columns }, (_, column) => row * columns + column),
+      );
+  }
 
   // Reused by every call, so a call allocates nothing.
   const northWest = new Vector3();
@@ -102,30 +121,30 @@ export function raiseTerrain(
 
   return (direction) => {
     const { x, y, z } = direction;
-    const around = (Math.atan2(-z, x) / (2 * Math.PI) + 0.5) * CELLS_AROUND;
-    const column = Math.min(Math.floor(around), CELLS_AROUND - 1);
+    const around = (Math.atan2(-z, x) / (2 * Math.PI) + 0.5) * cellsAround;
+    const column = Math.min(Math.floor(around), cellsAround - 1);
     // The northern and southern edges of a cell are straight lines, not circles of
     // latitude, so in the middle of a cell they are nearer to the pole. The row is
     // therefore calculated at the side of the cell where the same edge arrives.
-    const fromMiddle = (around - column - 0.5) * CELL_ANGLE;
+    const fromMiddle = (around - column - 0.5) * cellAngle;
     const fromPole = Math.atan2(
       Math.hypot(x, z) * Math.cos(fromMiddle),
-      y * Math.cos(CELL_ANGLE / 2),
+      y * Math.cos(cellAngle / 2),
     );
     const row = Math.min(
-      Math.floor((fromPole / Math.PI) * CELLS_DOWN),
-      CELLS_DOWN - 1,
+      Math.floor((fromPole / Math.PI) * cellsDown),
+      cellsDown - 1,
     );
 
-    const first = row * COLUMNS + column;
+    const first = row * columns + column;
     northWest.fromBufferAttribute(positions, first);
-    southEast.fromBufferAttribute(positions, first + COLUMNS + 1);
+    southEast.fromBufferAttribute(positions, first + columns + 1);
     // SphereGeometry cuts a cell from the north-west to the south-east. At the poles only
     // the half that does not shrink to a line exists.
     const isEast =
-      row === CELLS_DOWN - 1 ||
+      row === cellsDown - 1 ||
       (row > 0 && cross.crossVectors(northWest, southEast).dot(direction) > 0);
-    corner.fromBufferAttribute(positions, first + (isEast ? 1 : COLUMNS));
+    corner.fromBufferAttribute(positions, first + (isEast ? 1 : columns));
 
     // The share of each corner at the point where the direction crosses the triangle.
     const cornerShare = cross.crossVectors(northWest, southEast).dot(direction);

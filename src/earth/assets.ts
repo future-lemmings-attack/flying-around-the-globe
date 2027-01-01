@@ -10,10 +10,14 @@ import {
 } from "three";
 import { parseCities, type City } from "./cities.ts";
 import { parseRivers, type River } from "./rivers.ts";
+import { BASE_GRID, DETAIL_GRID, sampleCount } from "./terrain.ts";
 import { version } from "../../earth-assets.lock.json";
 
 /** Number of height samples in terrain.bin: 513 columns and 257 rows. */
-const TERRAIN_SAMPLES = 513 * 257;
+const TERRAIN_SAMPLES = sampleCount(BASE_GRID);
+/** The optional height grid and normal map of 4K, downloaded only during the flight. */
+const DETAIL_FILE = "terrain-1024x512.bin";
+const NORMAL_FILE = "terrain-normal-4096x2048.webp";
 
 /** Longest time without new data of a file, in seconds. A slow download may go on. */
 export const STALL_LIMIT = 20;
@@ -167,16 +171,16 @@ function resolveFolder({
 
 /**
  * Reads the height samples.
- * Input: the content of terrain.bin.
+ * Input: the content of a height file and the number of its samples.
  * Returns the unsigned 16-bit samples, row by row from north to south; throws if the
  * size is wrong.
  */
-function decodeTerrain(data: ArrayBuffer): Uint16Array {
-  const bytes = TERRAIN_SAMPLES * Uint16Array.BYTES_PER_ELEMENT;
+function decodeTerrain(data: ArrayBuffer, count: number): Uint16Array {
+  const bytes = count * Uint16Array.BYTES_PER_ELEMENT;
   if (data.byteLength !== bytes)
     throw new Error(`expected ${bytes} bytes, received ${data.byteLength}`);
   const view = new DataView(data);
-  const samples = new Uint16Array(TERRAIN_SAMPLES);
+  const samples = new Uint16Array(count);
   for (let i = 0; i < samples.length; i++)
     samples[i] = view.getUint16(i * Uint16Array.BYTES_PER_ELEMENT, true);
   return samples;
@@ -281,7 +285,12 @@ async function loadFiles(
       // The decoding has no time limit.
       clearTimeout(timer);
       if (file === "terrain.bin")
-        layer = decodeTerrain(await body.arrayBuffer());
+        layer = decodeTerrain(await body.arrayBuffer(), TERRAIN_SAMPLES);
+      else if (file === DETAIL_FILE)
+        layer = decodeTerrain(
+          await body.arrayBuffer(),
+          sampleCount(DETAIL_GRID),
+        );
       else if (file === CITIES_FILE)
         layer = parseCities(JSON.parse(await body.text()));
       else if (file === RIVERS_FILE)
@@ -358,6 +367,25 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
       );
       const [land, ocean, surface, lakes] = layers as Texture[];
       return { land, ocean, surface, lakes, dispose };
+    },
+
+    /**
+     * Loads the denser terrain of 4K: its height grid and its normal map, both or none.
+     * Call it only during the flight, so that the start does not wait for it.
+     * Input: the progress callback and the cancel signal.
+     * Returns the samples, the normal map, whose pixels are data, and dispose().
+     */
+    async loadTerrainDetail(options: EarthLoadOptions = {}) {
+      const { layers, dispose } = await loadFiles(
+        folder,
+        [
+          [DETAIL_FILE, NoColorSpace],
+          [NORMAL_FILE, NoColorSpace],
+        ],
+        options,
+      );
+      const [samples, normals] = layers as [Uint16Array, Texture];
+      return { samples, normals, dispose };
     },
 
     /**

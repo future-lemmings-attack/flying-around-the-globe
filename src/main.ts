@@ -43,7 +43,7 @@ import { createEarth } from "./earth/createEarth.ts";
 import { createDayNight, createSolarTime } from "./earth/dayNight.ts";
 import { createDestination, PIN_HEAD } from "./earth/destination.ts";
 import { measureFrameTimes } from "./earth/graphicsProbe.ts";
-import { createPictureMaterial } from "./earth/material.ts";
+import { createPictureMaterial, setTerrainNormals } from "./earth/material.ts";
 import { createOcean } from "./earth/ocean.ts";
 import {
   highestRecommended,
@@ -53,11 +53,14 @@ import {
 } from "./earth/quality.ts";
 import { createQualitySwitch } from "./earth/qualitySwitch.ts";
 import { createRiverLayer } from "./earth/rivers.ts";
+import { createSwappableSurface } from "./earth/surface.ts";
 import {
+  createGlobeGeometry,
+  DETAIL_GRID,
   raiseTerrain,
-  smoothSurface,
   type SurfaceRadius,
 } from "./earth/terrain.ts";
+import { createTerrainDetail } from "./earth/terrainDetail.ts";
 import { createRiverSwitch } from "./riverSwitch.ts";
 import { createLoadingScreen } from "./loadingScreen.ts";
 import { createQualityPanel } from "./qualityPanel.ts";
@@ -436,6 +439,8 @@ async function start() {
   let cityLights: ReturnType<typeof createCityLights> | undefined;
   // It starts after the first frame, and only in the automatic mode.
   let automatic: ReturnType<typeof startAutomaticQuality> | undefined;
+  // Created after the ground, because it changes the ground.
+  let terrainDetail: ReturnType<typeof createTerrainDetail> | undefined;
   if ("picture" in loaded) {
     earth = createPictureEarth(loaded.picture, anisotropy, dayNight.direction);
     loaded.dispose();
@@ -455,16 +460,18 @@ async function start() {
         renderer.initTexture(map);
       },
       signal: failure.signal,
+      onChanged: (level) => terrainDetail?.setLevel(level),
     });
   }
 
   loading.show("terrain");
   // earth.png has no heights, so that globe stays smooth.
-  const surfaceRadius: SurfaceRadius =
+  const baseSurface: SurfaceRadius =
     "picture" in loaded
       ? () => RADIUS
       : raiseTerrain(earth.geometry, loaded.terrain);
-  const flightSurface = smoothSurface(surfaceRadius);
+  const surface = createSwappableSurface(baseSurface);
+  const { surfaceRadius, flightRadius } = surface;
   scene.add(earth);
 
   loading.show("takeoff");
@@ -526,6 +533,42 @@ async function start() {
     dayNight.direction,
   );
   scene.add(rivers.group);
+  if (!("picture" in loaded)) {
+    const material = earth.material as THREE.ShaderMaterial;
+    const baseGeometry = earth.geometry;
+    /** Moves everything that stands on the ground to the terrain that is drawn now. */
+    const followGround = (detail: boolean) => {
+      rivers.refresh(detail);
+      destination.refresh();
+      cityNames.refresh();
+    };
+    terrainDetail = createTerrainDetail({
+      load: loader.loadTerrainDetail,
+      upload: async (map) => {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        renderer.initTexture(map);
+      },
+      apply: ({ samples, normals }) => {
+        const geometry = createGlobeGeometry(DETAIL_GRID);
+        surface.use(
+          raiseTerrain(geometry, samples, DETAIL_GRID, { normals: false }),
+        );
+        // Only the copy on the graphics card is freed; it returns with the next drawing.
+        baseGeometry.dispose();
+        earth.geometry = geometry;
+        setTerrainNormals(material, normals);
+        followGround(true);
+      },
+      restore: () => {
+        earth.geometry.dispose();
+        earth.geometry = baseGeometry;
+        setTerrainNormals(material, undefined);
+        surface.use(undefined);
+        followGround(false);
+      },
+      signal: failure.signal,
+    });
+  }
   const cameraPosition = new THREE.Vector3();
   const right = new THREE.Vector3();
   const basis = new THREE.Matrix4();
@@ -554,6 +597,8 @@ async function start() {
         globe: quality?.resolution ?? "earth.png",
         // Whether the game may change this level by itself.
         automatic: automatic?.active ?? false,
+        // "off", "loading", "on" or "failed": the denser terrain of 4K.
+        terrainDetail: terrainDetail?.state ?? "off",
         // "joystick" or "keyboard", detected at startup.
         controlScheme,
         controls: { ...controls },
@@ -643,11 +688,12 @@ async function start() {
   const drawFrame = (time: number) => {
     const delta = frameClock.next(time);
     stepFlight(flight, maneuvers, controls, delta);
+    surface.update(delta);
     compass.update(flight, delta);
     speedometer.update(flight.speed);
     plane.group.position
       .copy(flight.position)
-      .multiplyScalar(flightSurface(flight.position) + FLIGHT_ALTITUDE);
+      .multiplyScalar(flightRadius(flight.position) + FLIGHT_ALTITUDE);
     right.crossVectors(flight.position, flight.heading).normalize();
     basis.makeBasis(right, flight.position, flight.heading);
     plane.group.quaternion.setFromRotationMatrix(basis);
@@ -771,6 +817,11 @@ async function start() {
     ]);
     // The benchmark waits until the textures are in the scene, or have failed.
     if (benchmarking) Object.assign(window, { __waterSettled: water });
+    // The denser terrain is the largest of these downloads, so it comes last. The level
+    // may have changed meanwhile.
+    void water.then(() => {
+      if (quality) terrainDetail?.setLevel(quality.resolution);
+    });
   }
 }
 
