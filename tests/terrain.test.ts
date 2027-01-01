@@ -16,7 +16,11 @@ import {
 import type { BufferGeometry } from "three";
 import { createClouds } from "../src/clouds.ts";
 import { createCloudShadows } from "../src/cloudShadow.ts";
-import { createGlobeGeometry, raiseTerrain } from "../src/earth/terrain.ts";
+import {
+  createGlobeGeometry,
+  DETAIL_GRID,
+  raiseTerrain,
+} from "../src/earth/terrain.ts";
 import { latLonToVector } from "../src/flight.ts";
 import { createManeuvers } from "../src/maneuvers.ts";
 import { createPlane } from "../src/plane.ts";
@@ -289,4 +293,42 @@ test("AC8: the shadows lie 0.08 above a plateau", () => {
   assert.equal(shadows.length, 240);
   for (const { position } of shadows)
     close(position.length(), RADIUS + 0.11 + 0.08, 1e-4);
+});
+
+test("G-21: the detail grid raises its own vertices and answers their height", () => {
+  const columns = 1025;
+  const samples = new Uint16Array(columns * 513);
+  const [row, column] = [201, 601];
+  samples[row * columns + column] = 65_535;
+  const geometry = createGlobeGeometry(DETAIL_GRID);
+  const surfaceRadius = raiseTerrain(geometry, samples, DETAIL_GRID, {
+    normals: false,
+  });
+  const positions = geometry.getAttribute("position");
+  assert.equal(positions.count, columns * 513);
+  const peak = new Vector3().fromBufferAttribute(
+    positions,
+    row * columns + column,
+  );
+  close(peak.length(), RADIUS + FULL);
+  const direction = place(90 - (row * 180) / 512, (column * 360) / 1024 - 180);
+  close(peak.clone().normalize().distanceTo(direction), 0);
+  close(surfaceRadius(direction), RADIUS + FULL, 1e-3);
+  // Halfway to the next vertex the ground is halfway down. The edge is a straight line
+  // and not an arc, so the tolerance is that of AC4.
+  const halfway = direction
+    .clone()
+    .add(place(90 - (row * 180) / 512, ((column + 1) * 360) / 1024 - 180))
+    .normalize();
+  close(surfaceRadius(halfway), RADIUS + FULL / 2, 3e-3);
+});
+
+test("G-21: a sample count that does not fit the grid is refused", () => {
+  assert.throws(() =>
+    raiseTerrain(
+      createGlobeGeometry(DETAIL_GRID),
+      new Uint16Array(513 * 257),
+      DETAIL_GRID,
+    ),
+  );
 });

@@ -1214,3 +1214,82 @@ test("KAN-37 AC7: the test masks are unchanged files of the locked package", () 
   for (const [source, hash] of Object.values(masks))
     assert.equal(files.find(({ path }) => path === source)?.sha256, hash);
 });
+
+const detailFiles = ["terrain-1024x512.bin", "terrain-normal-4096x2048.webp"];
+const detailBytes = 1025 * 513 * 2;
+
+test("G-21: only the detail load requests the two detail files", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const loader = createEarthLoader({ source: "local" });
+  const startup = fakeBrowser();
+  const start = loader.load("4k");
+  startup.respondAll();
+  await start;
+  assert.ok(!startup.files().some((file) => detailFiles.includes(file)));
+
+  const browser = fakeBrowser();
+  const loading = loader.loadTerrainDetail();
+  assert.deepEqual(browser.files(), detailFiles);
+  browser.find(detailFiles[0]).respond(200, new Uint8Array(detailBytes));
+  browser.find(detailFiles[1]).respond();
+  const { samples, normals, dispose } = await loading;
+  assert.equal(samples.length, 1025 * 513);
+  assert.equal(normals.colorSpace, NoColorSpace);
+  dispose();
+  assert.ok(browser.bitmaps.every(({ closed }) => closed === 1));
+});
+
+test("G-21: a missing or damaged detail file rejects and frees the other", async () => {
+  const { createEarthLoader, EarthAssetError } = await loaderModule();
+  const loader = createEarthLoader({ source: "local" });
+  for (const [status, body] of [
+    [404, "missing"],
+    [200, "short"],
+  ] as const) {
+    const browser = fakeBrowser();
+    const failure = rejection(loader.loadTerrainDetail());
+    browser.find(detailFiles[1]).respond();
+    await settle();
+    browser.find(detailFiles[0]).respond(status, body);
+    const error = await failure;
+    assert.ok(error instanceof EarthAssetError, String(error));
+    assert.equal(error.file, detailFiles[0]);
+    assert.ok(browser.bitmaps.every(({ closed }) => closed === 1));
+  }
+});
+
+test("G-21: the detail files are optional but belong together", () => {
+  /** Adds the named files with the given size to the package and its manifest. */
+  const add = (project: string, files: [string, number][]) => {
+    writePackage(project, (manifest) => {
+      for (const [path, bytes] of files) {
+        const data = Buffer.alloc(bytes, 3);
+        put(join(project, defaultPackage, path), data);
+        manifest.files.push({ path, bytes, sha256: sha256(data) });
+      }
+    });
+    const raw = readFileSync(join(project, defaultPackage, "manifest.json"));
+    put(
+      join(project, lockName),
+      JSON.stringify({ version: "v1.3.0", manifestSha256: sha256(raw) }),
+    );
+  };
+  withProject((project) => {
+    add(project, [
+      [detailFiles[0], detailBytes],
+      [detailFiles[1], 8],
+    ]);
+    assertPasses(check(project, ["--local"]));
+  });
+  withProject((project) => {
+    add(project, [[detailFiles[1], 8]]);
+    assertFails(check(project, ["--local"]), detailFiles[0]);
+  });
+  withProject((project) => {
+    add(project, [
+      [detailFiles[0], 100],
+      [detailFiles[1], 8],
+    ]);
+    assertFails(check(project, ["--local"]), detailFiles[0], detailBytes);
+  });
+});

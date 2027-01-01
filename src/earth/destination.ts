@@ -86,6 +86,16 @@ export function createDestination(scene: Scene, surfaceRadius: SurfaceRadius) {
   let selected: string | undefined;
   const listeners: (() => void)[] = [];
 
+  /** Puts the pin on the ground of the selected city. */
+  const place = ({ lat, lon }: City) => {
+    const direction = latLonToVector(
+      MathUtils.degToRad(lat),
+      MathUtils.degToRad(lon),
+    );
+    pin.quaternion.setFromUnitVectors(UP, direction);
+    pin.position.copy(direction).multiplyScalar(surfaceRadius(direction));
+  };
+
   return {
     /** The pin in the scene; visible while there is a destination. */
     pin,
@@ -115,6 +125,12 @@ export function createDestination(scene: Scene, surfaceRadius: SurfaceRadius) {
       listeners.push(listener);
     },
 
+    /** Puts the pin on the ground again after the terrain has changed. */
+    refresh() {
+      const city = selected === undefined ? undefined : cities.get(selected);
+      if (city) place(city);
+    },
+
     /**
      * Moves the destination to a city.
      * Input: the id of the city, or undefined to have no destination. Throws an Error and
@@ -124,12 +140,7 @@ export function createDestination(scene: Scene, surfaceRadius: SurfaceRadius) {
       if (id !== undefined) {
         const city = cities.get(id);
         if (!city) throw new Error(`No city has this id: ${id}`);
-        const direction = latLonToVector(
-          MathUtils.degToRad(city.lat),
-          MathUtils.degToRad(city.lon),
-        );
-        pin.quaternion.setFromUnitVectors(UP, direction);
-        pin.position.copy(direction).multiplyScalar(surfaceRadius(direction));
+        place(city);
       }
       selected = id;
       pin.visible = id !== undefined;

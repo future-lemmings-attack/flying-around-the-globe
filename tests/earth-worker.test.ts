@@ -180,6 +180,7 @@ test("every listed path reads its own key", async () => {
     ...["manifest.json", "terrain.bin", "wave-a.png", "wave-b.png"],
     ...["noise.png", "rivers/global.geojson", "rivers/danube.geojson"],
     ...["cities/cities.json", "night/lights.jpg", "LICENSE", "ATTRIBUTIONS.md"],
+    ...["terrain-1024x512.bin", "terrain-normal-4096x2048.webp"],
   ];
   const { env, reads } = setup();
   for (const name of names) await send(env, `/earth/v2.10.3/${name}`);

@@ -16,6 +16,11 @@ uniform vec2 shadowDirection;
 // Without a Sun: the sine and cosine of the angle between the light and straight up.
 uniform vec2 lightAngle;
 uniform float reliefStrength;
+// The normal map of the 4K terrain: the east and north parts of the normal, 128 / 255 is 0.
+// It replaces the normals of the mesh while its strength is above 0.
+uniform sampler2D terrainNormalMap;
+uniform float terrainNormalStrength;
+uniform float detailReliefStrength;
 varying vec2 vMapUv;
 varying vec3 vSlopeNormal;
 varying vec3 vPosition;
@@ -31,6 +36,17 @@ vec3 directionToShadow(vec3 up) {
   // A pole has no north. The direction fades out there instead of dividing by zero.
   north /= max(length(north), 0.001);
   return north * shadowDirection.x + cross(up, north) * shadowDirection.y;
+}
+
+// Returns the normal of the terrain from the normal map. Input: straight up.
+vec3 mappedNormal(vec3 up) {
+  vec2 slope = (texture2D(terrainNormalMap, vMapUv).rg * 255.0 - 128.0) / 127.0;
+  vec3 east = vec3(up.z, 0.0, -up.x);
+  // A pole has no east. The map is flat there, so any short vector will do.
+  east /= max(length(east), 0.001);
+  vec3 north = cross(up, east);
+  return east * slope.x + north * slope.y
+    + up * sqrt(max(1.0 - dot(slope, slope), 0.0));
 }
 
 void main() {
@@ -58,8 +74,11 @@ void main() {
   float dryLand = landCover * (1.0 - lakeCover);
   // How much the ground leans towards the light: 0 on flat ground, positive on the lit side
   // of a mountain and negative on the other side.
-  float slopeToLight = -dot(normalize(vSlopeNormal), toShadow);
-  color *= max(1.0 + reliefStrength * dryLand * slopeToLight, 0.0);
+  bool mapped = terrainNormalStrength > 0.0;
+  vec3 normal = mapped ? mappedNormal(up) : normalize(vSlopeNormal);
+  float slopeToLight = -dot(normal, toShadow);
+  float strength = mapped ? detailReliefStrength : reliefStrength;
+  color *= max(1.0 + strength * dryLand * slopeToLight, 0.0);
   // The lights shine by themselves, so neither the slope nor the Sun darkens them.
   color = addCityLights(color * sunlight(up), vMapUv, up, dryLand);
   gl_FragColor = vec4(color, 1.0);

@@ -1,6 +1,6 @@
 // The rivers: the check of their data, their lines on the terrain, and the layer that is
 // downloaded only when it is switched on. The drawing is in riverMesh.ts. See docs/rivers.md.
-import { Group, MathUtils, Vector3 } from "three";
+import { Group, MathUtils, Vector3, type Material, type Mesh } from "three";
 import { latLonToVector } from "../flight.ts";
 import { isWithin } from "./cities.ts";
 import { createRiverMesh } from "./riverMesh.ts";
@@ -11,6 +11,8 @@ import type { SurfaceRadius } from "./terrain.ts";
  * of the terrain. Longer steps would cut through the mountains.
  */
 const LONGEST_STEP = (2 * Math.PI) / 512 / 4;
+/** The same for the detail terrain, whose cells are half as wide. */
+const DETAIL_STEP = LONGEST_STEP / 2;
 
 /** A river of rivers/global.geojson. A long river consists of several of them. */
 export interface River {
@@ -68,13 +70,15 @@ export function parseRivers(data: unknown): River[] {
 
 /**
  * Puts the rivers on the ground.
- * Input: the rivers, and the surface as raiseTerrain() returns it.
+ * Input: the rivers, the surface as raiseTerrain() returns it, and the longest distance
+ * between two points of a line.
  * Returns one line for every river, in the same order. A line contains every point of the
  * source, and more points between them along the great circle, so that it follows the terrain.
  */
 export function projectRivers(
   rivers: readonly River[],
   surfaceRadius: SurfaceRadius,
+  longestStep = LONGEST_STEP,
 ): RiverLine[] {
   const direction = new Vector3();
   return rivers.map(({ id, name, width, coordinates }) => {
@@ -92,7 +96,7 @@ export function projectRivers(
     for (let i = 1; i < corners.length; i++) {
       const [from, to] = [corners[i - 1], corners[i]];
       // Two equal points still need one step.
-      const steps = Math.max(Math.ceil(from.angleTo(to) / LONGEST_STEP), 1);
+      const steps = Math.max(Math.ceil(from.angleTo(to) / longestStep), 1);
       for (let step = 1; step <= steps; step++) {
         direction.lerpVectors(from, to, step / steps).normalize();
         add();
@@ -121,12 +125,28 @@ export function createRiverLayer(
   /** The running or finished download; undefined before the first one and after a failure. */
   let loading: Promise<void> | undefined;
 
+  /** The downloaded rivers, from which the lines can be made again. */
+  let rivers: River[] = [];
+  let step = LONGEST_STEP;
+
+  /** Makes the lines and their mesh on the present ground, and removes the old mesh. */
+  const draw = () => {
+    const projected = projectRivers(rivers, surfaceRadius, step);
+    const mesh = createRiverMesh(projected, sunDirection);
+    for (const old of [...group.children] as Mesh[]) {
+      group.remove(old);
+      old.geometry.dispose();
+      (old.material as Material).dispose();
+    }
+    group.add(mesh);
+    lines = projected;
+  };
+
   /** Downloads and projects the rivers. Never rejects: the flight goes on without them. */
   const prepare = async () => {
     try {
-      const projected = projectRivers(await load(), surfaceRadius);
-      group.add(createRiverMesh(projected, sunDirection));
-      lines = projected;
+      rivers = await load();
+      draw();
     } catch (cause) {
       console.warn("The rivers are missing.", cause);
       loading = undefined;
@@ -140,6 +160,16 @@ export function createRiverLayer(
     /** The lines on the ground; empty while the layer is off or its data is not ready. */
     get lines(): readonly RiverLine[] {
       return enabled ? lines : [];
+    },
+
+    /**
+     * Puts the downloaded rivers on a changed ground; before the download it only notes
+     * which ground it is.
+     * Input: whether the ground is the detail terrain, which needs more points.
+     */
+    refresh(detail: boolean) {
+      step = detail ? DETAIL_STEP : LONGEST_STEP;
+      if (rivers.length > 0) draw();
     },
 
     /**

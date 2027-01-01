@@ -28,13 +28,23 @@ interface FakeLoad {
 }
 
 /** Creates a switch that starts at 1K. The uploads wait only if the test wants it. */
-function setUp(upload: (map: Texture) => Promise<void> = async () => {}) {
+function setUp(
+  upload: (map: Texture) => Promise<void> = async () => {},
+  onChanged?: (level: EarthResolution) => void,
+) {
   const first = newMaps("1k");
   const material = createEarthMaterial(first, 4);
   const loads: FakeLoad[] = [];
   const failure = new AbortController();
   const quality = createQualitySwitch({
-    ...{ material, maps: first, resolution: "1k", anisotropy: 4, upload },
+    ...{
+      material,
+      maps: first,
+      resolution: "1k",
+      anisotropy: 4,
+      upload,
+      onChanged,
+    },
     signal: failure.signal,
     load: (level, options) =>
       new Promise((resolve, reject) => {
@@ -163,4 +173,16 @@ test("a stopped game starts no download and stops the running one", async () => 
   assert.equal(await change, "cancelled");
   assert.equal(await quality.change("4k"), "cancelled");
   assert.equal(loads.length, 1);
+});
+
+test("G-21: every finished change is reported, a failed one is not", async () => {
+  const levels: EarthResolution[] = [];
+  const { quality, loads } = setUp(undefined, (level) => levels.push(level));
+  const up = quality.change("4k");
+  loads[0].succeed();
+  await up;
+  const down = quality.change("2k");
+  loads[1].fail(new Error("offline"));
+  await assert.rejects(down);
+  assert.deepEqual(levels, ["4k"]);
 });

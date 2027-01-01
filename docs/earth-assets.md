@@ -196,6 +196,11 @@ afterwards, so a retry is simply another `load()` call on the same loader. Reque
 `onProgress`. The game uses it to change the level
 [during the flight](graphics-quality.md#changing-during-the-flight).
 
+`loadTerrainDetail(options)` loads the optional terrain of 4K, `terrain-1024x512.bin` and
+`terrain-normal-4096x2048.webp`, both or none. It returns `samples` (1025 × 513), `normals`, a
+`NoColorSpace` texture, and `dispose()`. The game calls it only during the flight, see
+[Terrain](terrain.md#detail-terrain-of-4k). Packages such as v1.3.0 have neither file.
+
 `loadPicture(options)` loads `earth.png` from the application folder with the same rules.
 It returns `picture`, a texture whose first row is the south, and `dispose()`. It applies
 the colour profile of the file, unlike the maps. Only the builds without the package use it.
@@ -320,6 +325,8 @@ The check never updates the lock. Change it by hand:
   verified if the manifest lists them. The tests have their own copy of the list.
 - **Terrain size:** `terrain.bin` must be 513 × 257 × 2 = 263682 bytes. This value is
   fixed in `scripts/earth-package.ts`, so a package with another terrain size needs a code change.
+- **Detail terrain:** optional, but `terrain-1024x512.bin` (1025 × 513 × 2 = 1051650 bytes) and
+  `terrain-normal-4096x2048.webp` must be listed together.
 - **No writes, no network:** the check and the server must stay read-only and work
   offline. The server tests fail on any connection to another machine.
 - **Paths:** the server looks up the decoded URL in the manifest and then checks the

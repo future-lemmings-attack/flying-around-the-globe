@@ -59,6 +59,11 @@ const flightFiles = [
   "rivers/global.geojson",
   "cities/cities.json",
 ].map((name) => `/earth/v1.3.0/${name}`);
+/** The denser terrain of 4K, which the flight downloads after the water. */
+const detailFiles = [
+  "terrain-1024x512.bin",
+  "terrain-normal-4096x2048.webp",
+].map((file) => `/earth/v1.3.0/${file}`);
 
 /**
  * Opens the game with a clock that only the test moves, so the speed of the software
@@ -1439,7 +1444,11 @@ for (const name of levelNames)
   }) => {
     const errors: string[] = [];
     page.on("console", (message) => {
-      if (message.type() === "error") errors.push(message.text());
+      // The sample package has no detail terrain, and the browser logs its 404s.
+      const missing = detailFiles.some((file) =>
+        message.location().url.endsWith(file),
+      );
+      if (message.type() === "error" && !missing) errors.push(message.text());
     });
     page.on("pageerror", (error) => errors.push(error.message));
     await openGated(page);
@@ -1467,9 +1476,11 @@ for (const name of levelNames)
     );
     expect(globe).toBe(name.toLowerCase());
     expect(await magentaShare(page)).toBeGreaterThan(0.3);
+    // Only 4K asks for the denser terrain, and only after the first frame.
+    const later = name === "4K" ? detailFiles : [];
     await expect
       .poll(() => requests.sort())
-      .toEqual([...files, ...flightFiles].sort());
+      .toEqual([...files, ...flightFiles, ...later].sort());
     expect(errors).toEqual([]);
   });
 
@@ -1502,7 +1513,7 @@ for (const mode of ["auto", "1k", "2k"] as const)
       expect(
         requests
           .splice(0)
-          .filter((path) => !flightFiles.includes(path))
+          .filter((path) => ![...flightFiles, ...detailFiles].includes(path))
           .sort(),
       ).toEqual(startFiles(expected));
     }
