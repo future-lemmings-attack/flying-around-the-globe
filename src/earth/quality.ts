@@ -178,7 +178,8 @@ function rateFrameTimes(samples: readonly number[]): EarthResolution {
 }
 
 /**
- * Finds the highest level that the automatic mode may use, whatever the speed is.
+ * Caps automatic startup and in-flight upgrades. A capable device can use 4K on
+ * 3G and 4G, while data saving and slower reported connections still limit traffic.
  * Input: the signals of the device.
  * Returns the level, or undefined if the device does not support even 1K; throws an
  * error naming VITE_EARTH_RESOLUTION if its value is wrong.
@@ -198,7 +199,9 @@ export function highestRecommended(
     (cores !== undefined && cores < MIN_CORES) ||
     (memory !== undefined && memory < MIN_MEMORY) ||
     saveData === true ||
-    (effectiveType !== undefined && effectiveType !== "4g");
+    (effectiveType !== undefined &&
+      effectiveType !== "3g" &&
+      effectiveType !== "4g");
   const index = Math.min(
     configuredIndex,
     order.indexOf(limited ? "2k" : "4k"),

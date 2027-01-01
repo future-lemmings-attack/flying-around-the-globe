@@ -8,7 +8,12 @@ type Probe = typeof import("../src/earth/graphicsProbe.ts");
 interface TestWindow {
   /** Milliseconds between two frames; 0 stops the frames. */
   __pace: number;
-  __flightSmoke?: () => { frames: number; resolution: string; bank: number };
+  __flightSmoke?: () => {
+    frames: number;
+    resolution: string;
+    globe: string;
+    bank: number;
+  };
 }
 
 const auto = (page: Page) => page.getByRole("radio", { name: /Automatic/ });
@@ -58,12 +63,17 @@ const flightFiles = [
 /**
  * Opens the game with a clock that only the test moves, so the speed of the software
  * renderer does not matter.
- * Input: milliseconds between two frames (0: no frames) and MAX_TEXTURE_SIZE.
+ * Input: frame interval (0 pauses), texture limit and optional network for policy checks.
  */
-async function openWithClock(page: Page, pace: number, maxTextureSize = 4096) {
+async function openWithClock(
+  page: Page,
+  pace: number,
+  maxTextureSize = 4096,
+  network?: string,
+) {
   await page.clock.install({ time: 0 });
   await page.addInitScript(
-    ([initialPace, textureSize]) => {
+    ([initialPace, textureSize, effectiveType]) => {
       const testWindow = window as unknown as TestWindow;
       testWindow.__pace = Number(sessionStorage.getItem("pace") ?? initialPace);
       window.requestAnimationFrame = (callback) =>
@@ -78,7 +88,7 @@ async function openWithClock(page: Page, pace: number, maxTextureSize = 4096) {
       for (const [name, value] of [
         ["hardwareConcurrency", 8],
         ["deviceMemory", 8],
-        ["connection", undefined],
+        ["connection", effectiveType ? { effectiveType } : undefined],
       ])
         Object.defineProperty(navigator, name as string, { get: () => value });
       const original = WebGL2RenderingContext.prototype.getParameter;
@@ -88,7 +98,7 @@ async function openWithClock(page: Page, pace: number, maxTextureSize = 4096) {
           : original.call(this, name);
       };
     },
-    [pace, maxTextureSize],
+    [pace, maxTextureSize, network] as const,
   );
   await page.clock.pauseAt(1000);
   await page.goto("/");
@@ -1461,4 +1471,39 @@ for (const name of levelNames)
       .poll(() => requests.sort())
       .toEqual([...files, ...flightFiles].sort());
     expect(errors).toEqual([]);
+  });
+
+for (const mode of ["auto", "1k", "2k"] as const)
+  test(`G-18: 3G starts directly at ${mode} and respects saved lower choices`, async ({
+    page,
+  }) => {
+    const requests = earthRequests(page);
+    const expected = mode === "auto" ? "4k" : mode;
+    await openWithClock(page, 16, 4096, "3g");
+    await finishProbe(page);
+    await expect(auto(page)).toHaveAccessibleName(/recommended: 4K/, {
+      timeout: 3000,
+    });
+    if (mode !== "auto") {
+      await option(page, mode).check();
+      await remember(page).check();
+    }
+    await startButton(page).click();
+    await page.clock.resume();
+    for (let i = 0; i < (mode === "auto" ? 1 : 2); i++) {
+      if (i) await page.reload();
+      await expect(page.locator("#speed")).toBeVisible();
+      expect((await state(page))?.globe).toBe(expected);
+      await page.keyboard.down("a");
+      await expect
+        .poll(async () => (await state(page))?.bank ?? 0)
+        .toBeGreaterThan(0.2);
+      await page.keyboard.up("a");
+      expect(
+        requests
+          .splice(0)
+          .filter((path) => !flightFiles.includes(path))
+          .sort(),
+      ).toEqual(startFiles(expected));
+    }
   });

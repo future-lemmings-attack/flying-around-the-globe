@@ -16,8 +16,11 @@ import { EARTH_SIZES } from "../src/earth/quality.ts";
 import { startAfterProbe, waitForReport } from "./startupReport.ts";
 import { measuredPackage } from "./measuredPackage.ts";
 
-/** Largest total size of the five startup files. Only 2K has a target. */
-const TARGETS: Partial<Record<string, number>> = { "2k": 2 * 1024 ** 2 };
+/** Largest total size of the five startup files. Use the generator limits for the fallback and default levels. */
+const TARGETS: Partial<Record<string, number>> = {
+  "2k": 2 * 1024 ** 2,
+  "4k": 4_300_449,
+};
 
 const { folder, real, lockRoot } = measuredPackage();
 const { files } = readManifest(folder, readLock(lockRoot));
@@ -40,6 +43,8 @@ for (const level of ["1k", "2k", "4k"] as const)
       await startAfterProbe(page, level);
       const report = await waitForReport(page);
       reports.push(report);
+      if (real && level === "4k")
+        expect(describeTarget(report)).toContain("size target: met");
       console.log(
         `\n[${cache} cache, ${real ? "real" : "sample"} package]\n${formatReport(report)}\n  ${describeTarget(report)}`,
       );

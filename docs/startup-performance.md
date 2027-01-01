@@ -75,7 +75,7 @@ normal browser tests do not run it.
 - **Package:** it measures your own package. Without a valid one, as in CI, it uses the
   small sample, and the header of each report says so. The times and sizes of the sample
   say nothing about the real one.
-- **Size target:** the five files of 2K may have at most 2 MiB. 1K and 4K have no target.
+- **Size target:** the four maps and shared terrain may total at most 2 MiB for 2K or 4,300,449 bytes for 4K. The 4K limit matches the v1.3.0 package. 1K has no target.
   The real files must also have the sizes in `EARTH_SIZES`, see
   [Data sizes](graphics-quality.md#data-sizes).
 - **Times are never judged.** The test browser draws without a graphics card, so the
