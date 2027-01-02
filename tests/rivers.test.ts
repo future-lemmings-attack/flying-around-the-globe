@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, test, vi } from "vitest";
-import { MathUtils, Vector3 } from "three";
+import { MathUtils, Vector3, type Mesh } from "three";
 import { createEarthLoader } from "../src/earth/assets.ts";
 import {
   createRiverLayer,
@@ -17,6 +17,7 @@ import {
 } from "../src/earth/rivers.ts";
 import { createGlobeGeometry, raiseTerrain } from "../src/earth/terrain.ts";
 import { latLonToVector } from "../src/flight.ts";
+import { tileKeyAt } from "../src/earth/tiles.ts";
 import { RADIUS } from "../src/scale.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -270,3 +271,94 @@ test("AC7: switching off empties the layer, and switching on needs no request", 
   assert.deepEqual(layer.lines, []);
   assert.equal(load.mock.calls.length, 1);
 });
+
+/** The river mesh of a layer as the radius of each of its vertices. */
+const radii = (layer: ReturnType<typeof createRiverLayer>) => {
+  const mesh = layer.group.children[0] as Mesh;
+  const positions = mesh.geometry.getAttribute("position");
+  const point = new Vector3();
+  return Array.from({ length: positions.count }, (_, i) => ({
+    key: tileKeyAt(point.fromBufferAttribute(positions, i)),
+    radius: point.length(),
+  }));
+};
+
+test("G-24: only the points of the changed tiles move with the ground", async () => {
+  let lift = 0;
+  const layer = createRiverLayer(
+    async () => [
+      river([
+        [10, 10],
+        [80, 10],
+      ]),
+    ],
+    () => RADIUS + lift,
+  );
+  await layer.setEnabled(true);
+  const before = radii(layer);
+  const changed = before[0].key;
+  assert.ok(before.some(({ key }) => key !== changed));
+
+  lift = 0.1;
+  layer.follow(new Set([changed]), 0.01);
+  // Not yet: the points move at most every tenth of a second.
+  assert.deepEqual(radii(layer), before);
+  layer.follow(new Set([changed]), 0.1);
+  for (const [i, { key, radius }] of radii(layer).entries())
+    assert.ok(
+      Math.abs(radius - (key === changed ? RADIUS + 0.1 : RADIUS)) < 1e-5,
+      `${i} ${radius}`,
+    );
+
+  // A change that stops is drawn at once, whatever the time.
+  lift = 0.2;
+  layer.follow(new Set([changed]), 0.01);
+  layer.follow(new Set(), 0.01);
+  assert.ok(Math.abs(radii(layer)[0].radius - (RADIUS + 0.2)) < 1e-5);
+});
+
+test("G-24: the points are closer together above 16K tiles only", async () => {
+  const layer = createRiverLayer(
+    async () => [
+      river([
+        [10, 10],
+        [20, 10],
+      ]),
+    ],
+    () => RADIUS,
+  );
+  await layer.setEnabled(true);
+  layer.refresh(true);
+  const detail = radii(layer).length;
+  layer.setTileLevel("8k");
+  assert.equal(radii(layer).length, detail);
+  layer.setTileLevel("16k");
+  assert.ok(radii(layer).length > 1.8 * detail);
+  layer.setTileLevel(undefined);
+  assert.equal(radii(layer).length, detail);
+});
+
+test.skipIf(!hasPackage)(
+  "G-24: moving the real rivers of a tile takes a few milliseconds",
+  async () => {
+    const data = JSON.parse(
+      readFileSync(join(realPackage, "rivers/global.geojson"), "utf8"),
+    );
+    const layer = createRiverLayer(
+      async () => parseRivers(data),
+      () => RADIUS,
+    );
+    await layer.setEnabled(true);
+    layer.refresh(true);
+    layer.setTileLevel("16k");
+    // Central Europe, one of the tiles with the most rivers.
+    const key = tileKeyAt(place(47, 19));
+    const times = Array.from({ length: 20 }, () => {
+      const start = performance.now();
+      layer.follow(new Set([key]), 1);
+      return performance.now() - start;
+    }).sort((a, b) => a - b);
+    console.log(`G-24 river update: median ${times[10].toFixed(2)} ms`);
+    assert.ok(times[10] < 4, `${times[10]} ms`);
+  },
+);

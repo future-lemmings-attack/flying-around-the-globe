@@ -30,6 +30,7 @@ import {
   type Entry,
   type Manifest,
 } from "./earth-fixture.ts";
+import { tileFiles } from "../src/earth/availability.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const checker = join(root, "scripts/check-earth.mjs");
@@ -1256,6 +1257,68 @@ test("G-21: a missing or damaged detail file rejects and frees the other", async
     assert.equal(error.file, detailFiles[0]);
     assert.ok(browser.bitmaps.every(({ closed }) => closed === 1));
   }
+});
+
+test("G-24: the tiles of a level are optional but all belong together", () => {
+  /** Adds tile files to the package; `change` can leave one out or damage it. */
+  const add = (
+    project: string,
+    change?: (files: Map<string, Buffer>) => void,
+  ) => {
+    const files = new Map<string, Buffer>();
+    for (let row = 0; row < 8; row++)
+      for (let column = 0; column < 16; column++) {
+        const [grid, normal] = tileFiles("8k", row, column);
+        files.set(grid, Buffer.alloc(129 * 129 * 2, 3));
+        files.set(normal, Buffer.from(normal));
+      }
+    change?.(files);
+    writePackage(project, (manifest) => {
+      for (const [path, data] of files) {
+        put(join(project, defaultPackage, path), data);
+        manifest.files.push({ path, bytes: data.length, sha256: sha256(data) });
+      }
+    });
+  };
+  withProject((project) => {
+    add(project);
+    assertPasses(check(project, ["--local"]));
+  });
+  withProject((project) => {
+    add(project, (files) => files.delete("terrain-tiles/8k/4-2.webp"));
+    assertFails(check(project, ["--local"]), "terrain-tiles/8k/4-2.webp");
+  });
+  withProject((project) => {
+    add(project, (files) =>
+      files.set("terrain-tiles/8k/0-0.bin", Buffer.alloc(8, 1)),
+    );
+    assertFails(check(project, ["--local"]), "terrain-tiles/8k/0-0.bin", 33282);
+  });
+});
+
+test("G-24: a tile loads both files or none", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const loader = createEarthLoader({ source: "local" });
+  const files = tileFiles("16k", 2, 3);
+
+  const browser = fakeBrowser();
+  const loading = loader.loadTile("16k", 2, 3);
+  assert.deepEqual(browser.files(), files);
+  browser.find(files[0]).respond(200, new Uint8Array(257 * 257 * 2));
+  browser.find(files[1]).respond();
+  const { samples, normals, dispose } = await loading;
+  assert.equal(samples.length, 257 * 257);
+  assert.equal(normals.colorSpace, NoColorSpace);
+  dispose();
+  assert.ok(browser.bitmaps.every(({ closed }) => closed === 1));
+
+  const other = fakeBrowser();
+  const failure = rejection(loader.loadTile("8k", 0, 0));
+  other.find(tileFiles("8k", 0, 0)[1]).respond();
+  await settle();
+  other.find(tileFiles("8k", 0, 0)[0]).respond(200, "short");
+  assert.ok((await failure) instanceof Error);
+  assert.ok(other.bitmaps.every(({ closed }) => closed === 1));
 });
 
 test("G-21: the detail files are optional but belong together", () => {

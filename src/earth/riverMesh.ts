@@ -14,6 +14,7 @@ import { RIVER_DEPTH_LEAD, RIVER_WIDTH } from "../scale.ts";
 import { SUN_SHADER } from "./dayNight.ts";
 import { LAKE_COLOR } from "./material.ts";
 import type { RiverLine } from "./rivers.ts";
+import type { SurfaceRadius } from "./terrain.ts";
 import fragmentShader from "./shaders/river.frag.glsl?raw";
 import vertexShader from "./shaders/river.vert.glsl?raw";
 
@@ -21,6 +22,48 @@ import vertexShader from "./shaders/river.vert.glsl?raw";
 export const MIN_PIXELS = 1;
 /** Longest side at a sharp bend, in half widths; without a limit it would be a spike. */
 const LONGEST_SIDE = 2;
+
+/**
+ * Prepares moving single points of the rivers with the ground, so that a change of one
+ * terrain tile does not rebuild the whole mesh.
+ * Input: a mesh of createRiverMesh(), and the numbers of the tiles of a direction.
+ * Returns a function that puts the points of the given tiles on the ground again. A point
+ * is the pair of vertices of both sides of a strip.
+ */
+export function createRiverFollower(
+  mesh: Mesh,
+  tileOf: (direction: Vector3) => number,
+) {
+  const positions = mesh.geometry.getAttribute("position") as BufferAttribute;
+  /** The first vertex of every point, by the tile of the point. */
+  const byTile = new Map<number, number[]>();
+  const direction = new Vector3();
+  for (let i = 0; i < positions.count; i += 2) {
+    const tile = tileOf(direction.fromBufferAttribute(positions, i));
+    const points = byTile.get(tile);
+    if (points) points.push(i);
+    else byTile.set(tile, [i]);
+  }
+
+  return (tiles: Iterable<number>, surfaceRadius: SurfaceRadius) => {
+    positions.clearUpdateRanges();
+    for (const tile of tiles) {
+      const points = byTile.get(tile);
+      if (!points) continue;
+      for (const i of points) {
+        direction.fromBufferAttribute(positions, i).normalize();
+        const radius = surfaceRadius(direction);
+        direction.multiplyScalar(radius);
+        positions.setXYZ(i, direction.x, direction.y, direction.z);
+        positions.setXYZ(i + 1, direction.x, direction.y, direction.z);
+      }
+      // The points of a tile lie close together in the buffer.
+      const first = points[0] * 3;
+      positions.addUpdateRange(first, (points.at(-1)! + 2) * 3 - first);
+      positions.needsUpdate = true;
+    }
+  };
+}
 
 /** Returns the points of a line without the ones that repeat the previous one. */
 function distinctPoints({ points }: RiverLine): Vector3[] {

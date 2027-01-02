@@ -24,7 +24,7 @@ const LIMIT_PERIOD = 60;
 
 /** The readable object keys: the files of a package in any released version. */
 const ALLOWED_KEY =
-  /^earth\/v\d+\.\d+\.\d+\/(?:(?:1k|2k|4k|8k)\/(?:land\.webp|ocean\.webp|surface\.png|lakes\.png)|16k\/(?:land-(?:west|east)\.webp|(?:surface|lakes)-(?:west|east)\.png)|manifest\.json|terrain\.bin|terrain-1024x512\.bin|terrain-normal-4096x2048\.webp|wave-a\.png|wave-b\.png|noise\.png|rivers\/(?:global|danube)\.geojson|cities\/cities\.json|night\/lights(?:-8k|-16k)?\.jpg|LICENSE|ATTRIBUTIONS\.md)$/;
+  /^earth\/v\d+\.\d+\.\d+\/(?:(?:1k|2k|4k|8k)\/(?:land\.webp|ocean\.webp|surface\.png|lakes\.png)|16k\/(?:land-(?:west|east)\.webp|(?:surface|lakes)-(?:west|east)\.png)|manifest\.json|terrain\.bin|terrain-1024x512\.bin|terrain-normal-4096x2048\.webp|wave-a\.png|wave-b\.png|noise\.png|rivers\/(?:global|danube)\.geojson|cities\/cities\.json|night\/lights(?:-8k|-16k)?\.jpg|terrain-tiles\/(?:8k|16k)\/[0-7]-(?:1[0-5]|[0-9])\.(?:bin|webp)|LICENSE|ATTRIBUTIONS\.md)$/;
 
 /**
  * Creates a refusal that the browser must not keep.

@@ -13,12 +13,14 @@ import {
   NIGHT_FILES,
   NO_AVAILABILITY,
   parseAvailability,
+  tileFiles,
   type Availability,
   type NightFile,
 } from "./availability.ts";
 import { parseCities, type City } from "./cities.ts";
 import { parseRivers, type River } from "./rivers.ts";
 import { BASE_GRID, DETAIL_GRID, sampleCount } from "./terrain.ts";
+import { TILE_CELLS, type TileLevel } from "./tiles.ts";
 import { version } from "../../earth-assets.lock.json";
 
 /** Number of height samples in terrain.bin: 513 columns and 257 rows. */
@@ -26,6 +28,8 @@ const TERRAIN_SAMPLES = sampleCount(BASE_GRID);
 /** The optional height grid and normal map of 4K, downloaded only during the flight. */
 const DETAIL_FILE = "terrain-1024x512.bin";
 const NORMAL_FILE = "terrain-normal-4096x2048.webp";
+/** The height grid of a terrain tile; its first group is the level. */
+const TILE_HEIGHT_FILE = /^terrain-tiles\/(8k|16k)\/\d-\d+\.bin$/;
 
 /** Longest time without new data of a file, in seconds. A slow download may go on. */
 export const STALL_LIMIT = 20;
@@ -308,7 +312,11 @@ async function loadFiles(
           await body.arrayBuffer(),
           sampleCount(DETAIL_GRID),
         );
-      else if (file === CITIES_FILE)
+      else if (TILE_HEIGHT_FILE.test(file)) {
+        const level = TILE_HEIGHT_FILE.exec(file)![1] as TileLevel;
+        const side = TILE_CELLS[level] + 1;
+        layer = decodeTerrain(await body.arrayBuffer(), side * side);
+      } else if (file === CITIES_FILE)
         layer = parseCities(JSON.parse(await body.text()));
       else if (file === RIVERS_FILE)
         layer = parseRivers(JSON.parse(await body.text()));
@@ -412,6 +420,27 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
           [DETAIL_FILE, NoColorSpace],
           [NORMAL_FILE, NoColorSpace],
         ],
+        options,
+      );
+      const [samples, normals] = layers as [Uint16Array, Texture];
+      return { samples, normals, dispose };
+    },
+
+    /**
+     * Loads one terrain tile of 8K or 16K: its height grid and its normal map, both or
+     * none. The tiles are loaded only around the aircraft, during the flight.
+     * Input: the level, row and column, the progress callback and the cancel signal.
+     * Returns the samples, the normal map, whose pixels are data, and dispose().
+     */
+    async loadTile(
+      level: TileLevel,
+      row: number,
+      column: number,
+      options: EarthLoadOptions = {},
+    ) {
+      const { layers, dispose } = await loadFiles(
+        folder,
+        tileFiles(level, row, column).map((file) => [file, NoColorSpace]),
         options,
       );
       const [samples, normals] = layers as [Uint16Array, Texture];

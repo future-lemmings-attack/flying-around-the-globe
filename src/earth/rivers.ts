@@ -3,7 +3,8 @@
 import { Group, MathUtils, Vector3, type Material, type Mesh } from "three";
 import { latLonToVector } from "../flight.ts";
 import { isWithin } from "./cities.ts";
-import { createRiverMesh } from "./riverMesh.ts";
+import { createRiverFollower, createRiverMesh } from "./riverMesh.ts";
+import { tileKeyAt, type TileLevel } from "./tiles.ts";
 import type { SurfaceRadius } from "./terrain.ts";
 
 /**
@@ -13,6 +14,10 @@ import type { SurfaceRadius } from "./terrain.ts";
 const LONGEST_STEP = (2 * Math.PI) / 512 / 4;
 /** The same for the detail terrain, whose cells are half as wide. */
 const DETAIL_STEP = LONGEST_STEP / 2;
+/** Above 16K tiles, whose cells are as long as DETAIL_STEP. */
+const TILE_STEP = DETAIL_STEP / 2;
+/** Shortest time between two moves of the points while tiles blend, in seconds. */
+const FOLLOW_INTERVAL = 0.1;
 
 /** A river of rivers/global.geojson. A long river consists of several of them. */
 export interface River {
@@ -127,11 +132,20 @@ export function createRiverLayer(
 
   /** The downloaded rivers, from which the lines can be made again. */
   let rivers: River[] = [];
-  let step = LONGEST_STEP;
+  let onDetail = false;
+  let tileLevel: TileLevel | undefined;
+  /** The distance of the points for the ground that is drawn. */
+  const step = () =>
+    tileLevel === "16k" ? TILE_STEP : onDetail ? DETAIL_STEP : LONGEST_STEP;
+  /** Moves the points of some tiles of the present mesh. */
+  let follower: ReturnType<typeof createRiverFollower> | undefined;
+  /** The tiles whose points wait for the next move, and the time since the last one. */
+  const waiting = new Set<number>();
+  let since = 0;
 
   /** Makes the lines and their mesh on the present ground, and removes the old mesh. */
   const draw = () => {
-    const projected = projectRivers(rivers, surfaceRadius, step);
+    const projected = projectRivers(rivers, surfaceRadius, step());
     const mesh = createRiverMesh(projected, sunDirection);
     for (const old of [...group.children] as Mesh[]) {
       group.remove(old);
@@ -140,6 +154,7 @@ export function createRiverLayer(
     }
     group.add(mesh);
     lines = projected;
+    follower = createRiverFollower(mesh, tileKeyAt);
   };
 
   /** Downloads and projects the rivers. Never rejects: the flight goes on without them. */
@@ -168,8 +183,35 @@ export function createRiverLayer(
      * Input: whether the ground is the detail terrain, which needs more points.
      */
     refresh(detail: boolean) {
-      step = detail ? DETAIL_STEP : LONGEST_STEP;
+      onDetail = detail;
       if (rivers.length > 0) draw();
+    },
+
+    /**
+     * Notes which terrain tiles are shown; the rivers are made again only if their points
+     * need another distance.
+     * Input: the level of the tiles, or undefined without tiles.
+     */
+    setTileLevel(level: TileLevel | undefined) {
+      const before = step();
+      tileLevel = level;
+      if (step() !== before && rivers.length > 0) draw();
+    },
+
+    /**
+     * Moves the points of changed terrain tiles onto the ground, at most every
+     * FOLLOW_INTERVAL while the changes go on. The points of `lines` are not changed.
+     * Input: the numbers of the tiles that have changed in this frame, which may be none,
+     * and the seconds of the frame.
+     */
+    follow(places: ReadonlySet<number>, delta: number) {
+      for (const place of places) waiting.add(place);
+      since += delta;
+      if (waiting.size === 0) return;
+      if (places.size > 0 && since < FOLLOW_INTERVAL) return;
+      follower?.(waiting, surfaceRadius);
+      waiting.clear();
+      since = 0;
     },
 
     /**
