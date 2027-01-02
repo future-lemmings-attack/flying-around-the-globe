@@ -43,9 +43,19 @@ vec3 directionToShadow(vec3 up) {
   return north * shadowDirection.x + cross(up, north) * shadowDirection.y;
 }
 
-// Returns the normal of the terrain from the normal map. Input: straight up.
-vec3 mappedNormal(vec3 up) {
-  vec2 slope = (texture2D(terrainNormalMap, vMapUv).rg * 255.0 - 128.0) / 127.0;
+#ifdef TERRAIN_TILE
+// The normal map of the tile, with a gutter of its neighbours around it.
+uniform sampler2D tileNormalMap;
+// The share of the map that the tile itself covers, and where it starts.
+uniform vec2 tileNormalPlace;
+varying float vTileWeight;
+varying vec2 vTileLocal;
+#endif
+
+// Returns the normal of the terrain from a normal map. Input: the map, the place on it and
+// straight up.
+vec3 mappedNormal(sampler2D map, vec2 place, vec3 up) {
+  vec2 slope = (texture2D(map, place).rg * 255.0 - 128.0) / 127.0;
   vec3 east = vec3(up.z, 0.0, -up.x);
   // A pole has no east. The map is flat there, so any short vector will do.
   east /= max(length(east), 0.001);
@@ -89,7 +99,15 @@ void main() {
   // How much the ground leans towards the light: 0 on flat ground, positive on the lit side
   // of a mountain and negative on the other side.
   bool mapped = terrainNormalStrength > 0.0;
-  vec3 normal = mapped ? mappedNormal(up) : normalize(vSlopeNormal);
+  vec3 normal = mapped
+    ? mappedNormal(terrainNormalMap, vMapUv, up)
+    : normalize(vSlopeNormal);
+#ifdef TERRAIN_TILE
+  // The first row of the map is the northern edge, which is at v = 1.
+  vec2 onTile = tileNormalPlace.y + vTileLocal * tileNormalPlace.x;
+  vec3 fine = mappedNormal(tileNormalMap, vec2(onTile.x, 1.0 - onTile.y), up);
+  normal = normalize(mix(normal, fine, vTileWeight));
+#endif
   float slopeToLight = -dot(normal, toShadow);
   float strength = mapped ? detailReliefStrength : reliefStrength;
   color *= max(1.0 + strength * dryLand * slopeToLight, 0.0);

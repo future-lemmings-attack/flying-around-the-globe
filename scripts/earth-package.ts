@@ -6,7 +6,8 @@ import { readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import process from "node:process";
 import { parseEnv } from "node:util";
-import { levelFiles } from "../src/earth/availability.ts";
+import { levelFiles, levelTileFiles } from "../src/earth/availability.ts";
+import { TILE_CELLS } from "../src/earth/tiles.ts";
 
 export const lockName = "earth-assets.lock.json";
 const envName = ".env.development.local";
@@ -163,6 +164,31 @@ function validateEntries(files: unknown[]) {
   }
   validateDetail(entries);
   validateHighLevels(entries);
+  validateTiles(entries);
+}
+
+/**
+ * Checks the optional terrain tiles of 8K and 16K: the game uses a level only with all of
+ * them, and refuses a height grid of another size.
+ * Input: the entries of the manifest by path.
+ * Returns nothing; throws an error naming the first missing or wrong file.
+ */
+function validateTiles(entries: Map<string, Entry>) {
+  for (const level of ["8k", "16k"] as const) {
+    const files = levelTileFiles(level);
+    if (!files.some((path) => entries.has(path))) continue;
+    const missing = files.find((path) => !entries.has(path));
+    if (missing)
+      throw new Error(`Required files missing from manifest.json: ${missing}`);
+    const bytes = (TILE_CELLS[level] + 1) ** 2 * 2;
+    for (const path of files) {
+      const found = entries.get(path)!.bytes;
+      if (path.endsWith(".bin") && found !== bytes)
+        throw new Error(
+          `Invalid bytes for ${path} in manifest.json: expected ${bytes}, received ${found}`,
+        );
+    }
+  }
 }
 
 /**

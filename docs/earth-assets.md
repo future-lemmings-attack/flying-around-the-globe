@@ -204,6 +204,10 @@ texture for the next set. The files of every level are listed by `levelFiles()` 
 `NoColorSpace` texture, and `dispose()`. The game calls it only during the flight, see
 [Terrain](terrain.md#detail-terrain-of-4k). Packages such as v1.3.0 have neither file.
 
+`loadTile(level, row, column, options)` loads one [terrain tile](terrain.md#terrain-tiles-of-8k-and-16k)
+of 8K or 16K, both files or none. It returns `samples` (129 × 129 or 257 × 257), `normals` and
+`dispose()`.
+
 `loadPicture(options)` loads `earth.png` from the application folder with the same rules.
 It returns `picture`, a texture whose first row is the south, and `dispose()`. It applies
 the colour profile of the file, unlike the maps. Only the builds without the package use it.
@@ -338,6 +342,8 @@ The check never updates the lock. Change it by hand:
   fixed in `scripts/earth-package.ts`, so a package with another terrain size needs a code change.
 - **Detail terrain:** optional, but `terrain-1024x512.bin` (1025 × 513 × 2 = 1051650 bytes) and
   `terrain-normal-4096x2048.webp` must be listed together.
+- **Terrain tiles:** optional, but a level that lists one file of `terrain-tiles/8k/` or
+  `terrain-tiles/16k/` must list all 256, and every `.bin` has 33282 or 132098 bytes.
 - **No writes, no network:** the check and the server must stay read-only and work
   offline. The server tests fail on any connection to another machine.
 - **Paths:** the server looks up the decoded URL in the manifest and then checks the

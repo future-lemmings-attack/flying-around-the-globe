@@ -8,12 +8,18 @@ import { smoothSurface, type SurfaceRadius } from "./terrain.ts";
 export const TERRAIN_BLEND_SECONDS = 3;
 
 /**
+ * Tells the radius where something lies above the ground, and asks the ground elsewhere.
+ * Input: the direction and the ground below.
+ */
+export type Overlay = (direction: Vector3, ground: SurfaceRadius) => number;
+
+/**
  * Wraps the ground of the start so that another one can take its place. The shadows, the
  * rivers and the cities must follow the drawn mesh at once, but the plane must not jump,
  * so only its smoothed height changes gradually.
  * Input: the surface of the base terrain.
- * Returns the stable surfaceRadius and flightRadius, use() to replace the ground and
- * update() to move the flight height on.
+ * Returns the stable surfaceRadius and flightRadius, use() to replace the ground,
+ * overlay() for the terrain tiles and update() to move the flight height on.
  */
 export function createSwappableSurface(base: SurfaceRadius) {
   const smoothBase = smoothSurface(base);
@@ -23,11 +29,22 @@ export function createSwappableSurface(base: SurfaceRadius) {
   /** Share of the detail ground in the flight height, and the value it moves to. */
   let share = 0;
   let target = 0;
+  /** The terrain tiles above the ground; they do not move the plane. */
+  let tiles: Overlay | undefined;
+  const ground: SurfaceRadius = (direction) => current(direction);
 
   return {
     /** The radius of the drawn ground in a direction, see SurfaceRadius. */
     surfaceRadius: ((direction: Vector3) =>
-      current(direction)) as SurfaceRadius,
+      tiles ? tiles(direction, ground) : current(direction)) as SurfaceRadius,
+
+    /** The drawn ground without the terrain tiles, on which they are built. */
+    ground,
+
+    /** Puts the terrain tiles above the ground, or removes them with undefined. */
+    overlay(next: Overlay | undefined) {
+      tiles = next;
+    },
 
     /** The smoothed radius that the plane follows. It allocates nothing. */
     flightRadius: ((direction: Vector3) => {

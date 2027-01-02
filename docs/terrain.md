@@ -116,6 +116,37 @@ east and north parts of the normals (128 is 0). They are swapped in together.
 - **Failure:** the base terrain stays. The download is tried again at the next change to 4K;
   there is no timed retry.
 
+## Terrain tiles of 8K and 16K
+
+At 8K and 16K the globe is split into 16 × 8 tiles of 22.5°. The tiles near the place the
+camera looks at are drawn above the detail terrain of 4K with more cells and a finer normal
+map. They need that terrain, and a package that lists all 256 files of the level,
+`terrain-tiles/{8k|16k}/{row}-{column}.bin` and `.webp`.
+
+| File                        | Role                                                            |
+| --------------------------- | --------------------------------------------------------------- |
+| `src/earth/tiles.ts`        | Layout, the choice of tiles and the blend of their borders      |
+| `src/earth/tileMesh.ts`     | Meshes, the height query, hiding the globe below, the materials |
+| `src/earth/terrainTiles.ts` | Downloads, blending, release and retry                          |
+
+- **Which:** `selectTiles()` takes the tiles within 22° of a point 5° ahead of the plane, at
+  most 16. A tile is released beyond 30°. Two tiles are downloaded at a time.
+- **Blend:** a new tile starts on the High ground and reaches its heights in
+  `TILE_BLEND_SECONDS`. The vertex shader and `vertexWeight()` have the same rule.
+- **Borders:** an edge has the smaller blend of its two tiles, a corner the smallest of four,
+  and a pole the smallest of its row. A neighbour of another level counts as missing. So there
+  is no gap.
+- **Globe:** `groupByTile()` orders its triangles by tile, and `showTiles()` leaves out the
+  covered ones. The material of the globe is a list while something is hidden.
+- **Height:** `overlay()` of the surface gives shadows, rivers, names and the pin the tile
+  ground. The flight height stays on the High surface.
+- **Rivers:** only the points in changed tiles are moved, at most every 0.1 s. Above 16K tiles
+  the points are closer together.
+- **Failure:** the place stays on the High ground. The tile is tried again after 30 s, then
+  after twice as long, up to 5 minutes.
+- **Leaving 8K and 16K** blends the tiles out and frees them. Removing the detail terrain
+  frees them at once.
+
 ## Tuning
 
 - **`TERRAIN_HEIGHT`:** the plane reaches 0.2 units below its middle in a roll. While the

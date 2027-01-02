@@ -65,6 +65,17 @@ const config = () =>
     readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"),
   ).config;
 
+test("G-24: only the tiles of the grid are readable", async () => {
+  const { env, reads } = setup();
+  const path = "/earth/v1.3.0/terrain-tiles/";
+  for (const file of ["8k/0-0.bin", "16k/7-15.webp", "8k/3-9.webp"])
+    await send(env, path + file);
+  assert.equal(reads.length, 3);
+  for (const file of ["8k/8-0.bin", "8k/0-16.bin", "4k/0-0.bin", "8k/0-0.png"])
+    assert.equal((await send(env, path + file)).status, 404, file);
+  assert.equal(reads.length, 3);
+});
+
 test("AC1: the Worker runs first only for /earth/* and keeps the game", async () => {
   assert.equal(config().main, "worker/index.ts");
   assert.deepEqual(config().assets.run_worker_first, ["/earth/*"]);

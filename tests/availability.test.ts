@@ -6,6 +6,7 @@ import {
   levelFiles,
   NIGHT_FILES,
   parseAvailability,
+  tileFiles,
 } from "../src/earth/availability.ts";
 
 const halves = ["land", "surface", "lakes"].flatMap((name) => {
@@ -69,4 +70,28 @@ test("G-23: an old or wrong manifest offers nothing", () => {
     assert.deepEqual(result.levels, {}, JSON.stringify(value));
     assert.equal(result.nights.size, 0);
   }
+});
+
+/** Every tile file of a level, as the package lists them. */
+const tiles = (level: "8k" | "16k") =>
+  [0, 1, 2, 3, 4, 5, 6, 7].flatMap((row) =>
+    Array.from({ length: 16 }, (_, column) =>
+      tileFiles(level, row, column),
+    ).flat(),
+  );
+
+test("G-24: the files of a tile", () => {
+  assert.deepEqual(tileFiles("8k", 0, 15), [
+    "terrain-tiles/8k/0-15.bin",
+    "terrain-tiles/8k/0-15.webp",
+  ]);
+});
+
+test("G-24: a level has tiles only if all of them are listed", () => {
+  assert.equal(parse(manifest([])).tiles.size, 0);
+  assert.equal(parse(null).tiles.size, 0);
+  assert.deepEqual(
+    [...parse(manifest([...tiles("8k"), ...tiles("16k").slice(1)])).tiles],
+    ["8k"],
+  );
 });

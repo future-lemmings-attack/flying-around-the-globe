@@ -2,6 +2,7 @@
 // manifest after the first frame, so that one build works with old packages too. This file
 // has no DOM and no network. See docs/earth-assets.md.
 import type { EarthResolution, HighResolution } from "./assets.ts";
+import { TILE_COLUMNS, TILE_ROWS, type TileLevel } from "./tiles.ts";
 
 /** The maps of the city lights, from the smallest to the largest. */
 export const NIGHT_FILES = [
@@ -17,10 +18,16 @@ export interface Availability {
   levels: Partial<Record<HighResolution, number>>;
   /** The night maps that the package lists. */
   nights: ReadonlySet<NightFile>;
+  /** The levels whose terrain tiles are all listed. */
+  tiles: ReadonlySet<TileLevel>;
 }
 
 /** Used until the manifest arrives, and when it cannot be read. */
-export const NO_AVAILABILITY: Availability = { levels: {}, nights: new Set() };
+export const NO_AVAILABILITY: Availability = {
+  levels: {},
+  nights: new Set(),
+  tiles: new Set(),
+};
 
 /**
  * Lists the maps of a level, so that the loader and the availability agree. 8K and 16K
@@ -44,6 +51,28 @@ export function levelFiles(level: EarthResolution): string[] {
     `${level}/surface${east}.png`,
     `${level}/lakes${east}.png`,
   ];
+}
+
+/**
+ * Lists the two files of a terrain tile, so that the loader, the availability and the
+ * package check agree.
+ * Input: the level, and the row and column of the tile.
+ * Returns the height grid and the normal map.
+ */
+export function tileFiles(
+  level: TileLevel,
+  row: number,
+  column: number,
+): [height: string, normal: string] {
+  const name = `terrain-tiles/${level}/${row}-${column}`;
+  return [`${name}.bin`, `${name}.webp`];
+}
+
+/** Lists the files of all tiles of a level, which the game needs together. */
+export function levelTileFiles(level: TileLevel): string[] {
+  return Array.from({ length: TILE_ROWS * TILE_COLUMNS }, (_, i) =>
+    tileFiles(level, Math.floor(i / TILE_COLUMNS), i % TILE_COLUMNS),
+  ).flat();
 }
 
 /**
@@ -71,5 +100,10 @@ export function parseAvailability(
   return {
     levels,
     nights: new Set(NIGHT_FILES.filter((path) => sizes.has(path))),
+    tiles: new Set(
+      (["8k", "16k"] as const).filter((level) =>
+        levelTileFiles(level).every((path) => sizes.has(path)),
+      ),
+    ),
   };
 }

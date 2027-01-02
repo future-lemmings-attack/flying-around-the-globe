@@ -66,6 +66,9 @@ import {
   type SurfaceRadius,
 } from "./earth/terrain.ts";
 import { createTerrainDetail } from "./earth/terrainDetail.ts";
+import { createTerrainTiles, tileLevelFor } from "./earth/terrainTiles.ts";
+import { groupByTile, showTiles, type TileRange } from "./earth/tileMesh.ts";
+import type { TileLevel } from "./earth/tiles.ts";
 import { createRiverSwitch } from "./riverSwitch.ts";
 import { createLoadingScreen } from "./loadingScreen.ts";
 import { createQualityPanel } from "./qualityPanel.ts";
@@ -459,6 +462,14 @@ async function start() {
   let automatic: ReturnType<typeof startAutomaticQuality> | undefined;
   // Created after the ground, because it changes the ground.
   let terrainDetail: ReturnType<typeof createTerrainDetail> | undefined;
+  /** The terrain tiles of 8K and 16K, and the levels that the package has them for. */
+  let terrainTiles: ReturnType<typeof createTerrainTiles> | undefined;
+  let tiledLevels: ReadonlySet<TileLevel> = new Set();
+  /** The parts of the High globe that can be hidden below the tiles. */
+  let tileRanges: TileRange[] = [];
+  /** The tiles that are on screen, and whether the pin and the names wait for them. */
+  let tileLevel: TileLevel | undefined;
+  let groundMoved = false;
   if ("picture" in loaded) {
     earth = createPictureEarth(loaded.picture, anisotropy, dayNight.direction);
     loaded.dispose();
@@ -588,11 +599,15 @@ async function start() {
         );
         // Only the copy on the graphics card is freed; it returns with the next drawing.
         baseGeometry.dispose();
+        tileRanges = groupByTile(geometry, DETAIL_GRID);
         earth.geometry = geometry;
         setTerrainNormals(material, normals);
         followGround(true);
       },
       restore: () => {
+        // The tiles are built on the High ground, so they leave with it at once.
+        terrainTiles?.reset();
+        showTiles(earth, tileRanges, new Set());
         earth.geometry.dispose();
         earth.geometry = baseGeometry;
         setTerrainNormals(material, undefined);
@@ -601,7 +616,41 @@ async function start() {
       },
       signal: failure.signal,
     });
+    terrainTiles = createTerrainTiles({
+      load: loader.loadTile,
+      upload,
+      ground: surface.ground,
+      material,
+      signal: failure.signal,
+    });
+    scene.add(terrainTiles.group);
+    surface.overlay(terrainTiles.surface);
   }
+
+  /**
+   * Loads and blends the terrain tiles around the aircraft, and moves what stands on a
+   * changed part of the ground.
+   * Input: the seconds of the frame.
+   */
+  const updateTiles = (delta: number) => {
+    if (!terrainTiles || !quality) return;
+    const level = tileLevelFor(
+      quality.resolution,
+      terrainDetail?.state === "on",
+      tiledLevels,
+    );
+    const changed = terrainTiles.update(level, flight, delta);
+    if (level !== tileLevel) rivers.setTileLevel((tileLevel = level));
+    rivers.follow(changed, delta);
+    if (changed.size > 0) {
+      showTiles(earth, tileRanges, terrainTiles.covered);
+      groundMoved = true;
+    } else if (groundMoved) {
+      groundMoved = false;
+      destination.refresh();
+      cityNames.refresh();
+    }
+  };
   const cameraPosition = new THREE.Vector3();
   const right = new THREE.Vector3();
   const basis = new THREE.Matrix4();
@@ -632,6 +681,8 @@ async function start() {
         automatic: automatic?.active ?? false,
         // "off", "loading", "on" or "failed": the denser terrain of 4K.
         terrainDetail: terrainDetail?.state ?? "off",
+        // The terrain tiles of 8K and 16K around the aircraft.
+        terrainTiles: terrainTiles?.state ?? { resident: 0, loading: 0 },
         // "joystick" or "keyboard", detected at startup.
         controlScheme,
         controls: { ...controls },
@@ -712,6 +763,15 @@ async function start() {
         solarTime.hold();
       },
     });
+  // Lets a test fly to a place, heading north, which would take minutes by itself.
+  if (import.meta.env.MODE === "smoke")
+    Object.assign(window, {
+      __setFlight: (lat: number, lon: number) => {
+        const [north, east] = [lat, lon].map(THREE.MathUtils.degToRad);
+        flight.position.copy(latLonToVector(north, east));
+        flight.heading.copy(latLonToVector(north + Math.PI / 2, east));
+      },
+    });
 
   /**
    * Moves the game to the given time and draws it. The first call only draws the
@@ -722,6 +782,7 @@ async function start() {
     const delta = frameClock.next(time);
     stepFlight(flight, maneuvers, controls, delta);
     surface.update(delta);
+    updateTiles(delta);
     compass.update(flight, delta);
     speedometer.update(flight.speed);
     plane.group.position
@@ -820,7 +881,8 @@ async function start() {
         automatic?.stop();
       },
     );
-    void availability.then(({ levels }) => {
+    void availability.then(({ levels, tiles }) => {
+      tiledLevels = tiles;
       panel.offer(levels);
       const { upgrade } = chosen;
       if (
