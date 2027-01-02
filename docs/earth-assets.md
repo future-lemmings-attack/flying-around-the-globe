@@ -192,8 +192,11 @@ afterwards, so a retry is simply another `load()` call on the same loader. Reque
 
 `onProgress` is called once per file, after it is decoded, in the order of completion.
 
-`loadMaps(resolution, options)` loads only the four maps, with the same rules and four events of
-`onProgress`. The game uses it to change the level
+`loadMaps(resolution, options)` loads only the maps of a level, with the same rules and one event of
+`onProgress` for every file. For 16K it also returns `landEast`, `surfaceEast` and `lakesEast`. An
+`ocean` given in the options is used instead of a request, and `dispose(keep)` leaves that one
+texture for the next set. The files of every level are listed by `levelFiles()` of
+`src/earth/availability.ts`. The game uses it to change the level
 [during the flight](graphics-quality.md#changing-during-the-flight).
 
 `loadTerrainDetail(options)` loads the optional terrain of 4K, `terrain-1024x512.bin` and
@@ -238,11 +241,19 @@ the first frame, because the rivers are on by default.
 
 ### City lights
 
-`loadLights(options)` loads `night/lights.jpg` and returns `lights` and `dispose()`. The texture has one
+`loadLights(options)` loads `night/lights.jpg`, or another night map given as its second argument, and returns `lights` and `dispose()`. The texture has one
 channel (`RedFormat`, `NoColorSpace`), because the picture is grey; this takes a quarter of the graphics
 memory of a colour map. The game calls it only when the player switches on the
 [city lights](day-night.md#the-city-lights). It can be called again after a failure, needs neither
 `loadCities()` nor `markFirstFrame()`, and the sample package of the smoke mode does not have the file.
+
+### Optional levels
+
+`loadAvailability(options)` reads `manifest.json` after `markFirstFrame()` and returns what the
+package has beyond the start: the complete 8K and 16K levels with their sizes, and the night maps.
+It returns nothing for a manifest that is missing, wrong or of another version.
+`npm run check:earth` accepts a package with or without these files, but rejects a level of which
+only a part is listed. The Worker allows their names.
 
 ### Water layers
 

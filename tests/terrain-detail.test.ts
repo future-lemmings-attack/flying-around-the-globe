@@ -139,6 +139,19 @@ function controller() {
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+test("G-23: 8K and 16K keep the detail of 4K without loading it again", async () => {
+  const { detail, downloads, events } = controller();
+  detail.setLevel("8k");
+  downloads[0].finish();
+  await settle();
+  detail.setLevel("16k");
+  detail.setLevel("4k");
+  assert.equal(downloads.length, 1);
+  assert.deepEqual(events, ["apply"]);
+  detail.setLevel("2k");
+  assert.deepEqual(events, ["apply", "restore"]);
+});
+
 test("only 4K downloads the detail, and leaving it restores the base", async () => {
   const { detail, downloads, events } = controller();
   detail.setLevel("1k");

@@ -1293,3 +1293,124 @@ test("G-21: the detail files are optional but belong together", () => {
     assertFails(check(project, ["--local"]), detailFiles[0], detailBytes);
   });
 });
+
+test("G-23: a higher level is optional but must be complete", () => {
+  const eight = ["8k/land.webp", "8k/surface.png", "8k/lakes.png"];
+  const sixteen = ["land", "surface", "lakes"].flatMap((name) => {
+    const type = name === "land" ? "webp" : "png";
+    return [`16k/${name}-west.${type}`, `16k/${name}-east.${type}`];
+  });
+  const ocean = "8k/ocean.webp";
+  /** Checks a package that also lists the given files. */
+  const checkWith = (paths: string[], verify: (result: never) => void) =>
+    withProject((project) => {
+      writePackage(project, (manifest) => {
+        for (const path of paths) {
+          const data = Buffer.from(path);
+          put(join(project, defaultPackage, path), data);
+          manifest.files.push({
+            ...{ path, bytes: data.length, sha256: sha256(data) },
+          });
+        }
+      });
+      const raw = readFileSync(join(project, defaultPackage, "manifest.json"));
+      put(
+        join(project, lockName),
+        JSON.stringify({ version: "v1.3.0", manifestSha256: sha256(raw) }),
+      );
+      verify(check(project, ["--local"]) as never);
+    });
+  checkWith([...eight, ocean], assertPasses);
+  checkWith([...sixteen, ocean], assertPasses);
+  checkWith([...eight, ...sixteen, ocean], assertPasses);
+  checkWith(eight, (result) => assertFails(result, ocean));
+  checkWith([...sixteen.slice(1), ocean], (result) =>
+    assertFails(result, sixteen[0]),
+  );
+});
+
+test("G-23: 8K and 16K request their files; a held ocean is not requested again", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const loader = createEarthLoader({ source: "local" });
+
+  const eight = fakeBrowser();
+  const progress: number[] = [];
+  const first = loader.loadMaps("8k", {
+    onProgress: ({ total }) => progress.push(total),
+  });
+  eight.respondAll();
+  const maps8 = await first;
+  assert.deepEqual(eight.files(), [
+    ...["8k/lakes.png", "8k/land.webp", "8k/ocean.webp", "8k/surface.png"],
+  ]);
+  assert.deepEqual(progress, [4, 4, 4, 4]);
+  assert.equal(maps8.landEast, undefined);
+
+  const sixteen = fakeBrowser();
+  const second = loader.loadMaps("16k", { ocean: maps8.ocean });
+  sixteen.respondAll();
+  const maps16 = await second;
+  assert.deepEqual(sixteen.files(), [
+    ...["16k/lakes-east.png", "16k/lakes-west.png", "16k/land-east.webp"],
+    ...["16k/land-west.webp", "16k/surface-east.png", "16k/surface-west.png"],
+  ]);
+  assert.equal(maps16.ocean, maps8.ocean);
+  const file = (map?: Texture) => (map?.image as { file: string }).file;
+  assert.equal(file(maps16.land), "16k/land-west.webp");
+  assert.equal(file(maps16.landEast), "16k/land-east.webp");
+  assert.equal(file(maps16.surfaceEast), "16k/surface-east.png");
+  assert.equal(file(maps16.lakesEast), "16k/lakes-east.png");
+
+  // The old set leaves the shared ocean to the new one, which frees it at the end.
+  const closed = (name: string) =>
+    [...eight.bitmaps, ...sixteen.bitmaps]
+      .filter((bitmap) => bitmap.file === name)
+      .reduce((sum, bitmap) => sum + bitmap.closed, 0);
+  maps8.dispose(maps8.ocean);
+  assert.equal(closed("8k/land.webp"), 1);
+  assert.equal(closed("8k/ocean.webp"), 0);
+  maps16.dispose();
+  assert.equal(closed("8k/ocean.webp"), 1);
+  assert.equal(closed("16k/lakes-east.png"), 1);
+});
+
+test("G-23: the manifest is read after the first frame, and a failure offers nothing", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const loader = createEarthLoader({ source: "local" });
+  await assert.rejects(loader.loadAvailability(), /first frame/);
+  loader.markFirstFrame();
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  const good = fakeBrowser();
+  const reading = loader.loadAvailability();
+  good.find("manifest.json").respond(
+    200,
+    JSON.stringify({
+      version: "v1.3.0",
+      files: [{ path: "night/lights-8k.jpg", bytes: 5 }],
+    }),
+  );
+  assert.deepEqual([...(await reading).nights], ["night/lights-8k.jpg"]);
+
+  for (const [status, body] of [
+    [404, ""],
+    [200, "not JSON"],
+  ] as const) {
+    const bad = fakeBrowser();
+    const failed = loader.loadAvailability();
+    bad.find("manifest.json").respond(status, body);
+    assert.equal((await failed).nights.size, 0);
+  }
+});
+
+test("G-23: the night map to load can be chosen", async () => {
+  const { createEarthLoader } = await loaderModule();
+  const browser = fakeBrowser();
+  const loading = createEarthLoader({ source: "local" }).loadLights(
+    {},
+    "night/lights-8k.jpg",
+  );
+  browser.respondAll();
+  await loading;
+  assert.deepEqual(browser.files(), ["night/lights-8k.jpg"]);
+});

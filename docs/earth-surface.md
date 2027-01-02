@@ -55,6 +55,14 @@ masks are data (`NoColorSpace`) and are read unchanged. The mixing is therefore 
 linear light, and `#include <colorspace_fragment>` converts the result for the screen.
 Without this line the globe would be too dark.
 
+## Two halves at 16K
+
+A texture 16384 pixels wide is too large for many devices, and WebP cannot store it. The land, the
+surface and the lakes of 16K therefore come as a western and an eastern half, split at longitude 0.
+`sampleMap()` of the shader reads both for every pixel and picks one with `step()`, so that the
+choice of the mip level does not break at the join. The halves are clamped at their edges, while
+the shared 8K ocean repeats.
+
 ## The date line
 
 The left and the right edge of the maps meet at 180°. `RepeatWrapping` in the horizontal

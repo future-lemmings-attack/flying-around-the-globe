@@ -2,7 +2,7 @@
 // picture are checked by e2e/quality-switch.e2e.ts. See docs/graphics-quality.md.
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { RepeatWrapping, Texture } from "three";
+import { ClampToEdgeWrapping, RepeatWrapping, Texture } from "three";
 import type { EarthLoadOptions, EarthResolution } from "../src/earth/assets.ts";
 import { createEarthMaterial } from "../src/earth/material.ts";
 import { createQualitySwitch } from "../src/earth/qualitySwitch.ts";
@@ -185,4 +185,120 @@ test("G-21: every finished change is reported, a failed one is not", async () =>
   loads[1].fail(new Error("offline"));
   await assert.rejects(down);
   assert.deepEqual(levels, ["4k"]);
+});
+
+/** A switch whose maps follow the real loader: 16K has halves, and an ocean can be held. */
+function setUpHigh() {
+  const disposed: string[] = [];
+  const requests: { level: string; ocean?: Texture }[] = [];
+  const uploads: string[] = [];
+  let fail = false;
+  const create = (level: EarthResolution, held?: Texture) => {
+    const map = (name: string) => {
+      const texture = Object.assign(new Texture(), {
+        name: `${level}/${name}`,
+      });
+      texture.addEventListener("dispose", () => disposed.push(texture.name));
+      return texture;
+    };
+    const maps = {
+      ...{ land: map("land"), ocean: held ?? map("ocean") },
+      ...{ surface: map("surface"), lakes: map("lakes") },
+      ...(level === "16k" && {
+        landEast: map("landEast"),
+        surfaceEast: map("surfaceEast"),
+        lakesEast: map("lakesEast"),
+      }),
+    };
+    return {
+      ...maps,
+      dispose: (keep?: Texture) =>
+        Object.values(maps)
+          .filter((texture) => texture !== keep)
+          .forEach((texture) => texture.dispose()),
+    };
+  };
+  const first = create("4k");
+  const material = createEarthMaterial(first, 4);
+  const quality = createQualitySwitch({
+    ...{ material, maps: first, resolution: "4k", anisotropy: 4 },
+    signal: new AbortController().signal,
+    upload: async (map) => {
+      if (fail) throw new Error("out of memory");
+      uploads.push(map.name);
+    },
+    load: async (level, { ocean }) => {
+      requests.push({ level, ocean });
+      return create(level, ocean);
+    },
+  });
+  return {
+    ...{ material, quality, disposed, requests, uploads },
+    failUploads: () => (fail = true),
+    texture: (name: string) => material.uniforms[name].value as Texture,
+  };
+}
+
+test("G-23: 8K and 16K share the ocean, and every other old map is freed once", async () => {
+  const game = setUpHigh();
+  await game.quality.change("8k");
+  assert.equal(game.requests[0].ocean, undefined);
+  const ocean = game.texture("oceanMap");
+  game.disposed.length = 0;
+
+  await game.quality.change("16k");
+  assert.equal(game.requests[1].ocean, ocean);
+  assert.equal(game.texture("oceanMap"), ocean);
+  assert.deepEqual(game.disposed, ["8k/land", "8k/surface", "8k/lakes"]);
+
+  game.disposed.length = 0;
+  await game.quality.change("4k");
+  assert.equal(game.requests[2].ocean, undefined);
+  assert.equal(game.disposed.length, 7);
+  assert.ok(game.disposed.includes("8k/ocean"));
+});
+
+test("G-23: 16K uploads all halves and switches the shader to them", async () => {
+  const game = setUpHigh();
+  const { uniforms } = game.material;
+  assert.equal(uniforms.splitMaps.value, false);
+  await game.quality.change("16k");
+  assert.equal(game.uploads.length, 7);
+  assert.equal(uniforms.splitMaps.value, true);
+  for (const name of ["land", "surface", "lakes"]) {
+    const west = game.texture(`${name}Map`);
+    const east = game.texture(`${name}MapEast`);
+    assert.equal(east.name, `16k/${name}East`);
+    // A half must not repeat into its own other edge.
+    assert.equal(west.wrapS, ClampToEdgeWrapping);
+    assert.equal(east.wrapS, ClampToEdgeWrapping);
+    assert.equal(east.anisotropy, 4);
+  }
+  assert.equal(game.texture("oceanMap").wrapS, RepeatWrapping);
+
+  await game.quality.change("4k");
+  assert.equal(uniforms.splitMaps.value, false);
+  assert.equal(game.texture("landMap").wrapS, RepeatWrapping);
+  assert.doesNotMatch(game.texture("landMapEast").name, /16k/);
+});
+
+test("G-23: a failed change keeps the old maps and the shared ocean", async () => {
+  const game = setUpHigh();
+  await game.quality.change("8k");
+  game.disposed.length = 0;
+  game.failUploads();
+  await assert.rejects(game.quality.change("16k"), /out of memory/);
+  assert.equal(game.quality.resolution, "8k");
+  assert.ok(game.disposed.length === 6, String(game.disposed));
+  assert.ok(game.disposed.every((name) => name.startsWith("16k/")));
+});
+
+test("G-23: the level that is being loaded is known until it ends", async () => {
+  const game = setUp();
+  assert.equal(game.quality.pending, undefined);
+  const change = game.quality.change("4k");
+  assert.equal(game.quality.pending, "4k");
+  game.loads[0].succeed();
+  await change;
+  assert.equal(game.quality.pending, undefined);
 });

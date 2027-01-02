@@ -31,12 +31,16 @@ import { createCloudShadows } from "./cloudShadow.ts";
 import {
   createEarthLoader,
   EarthAssetError,
-  type EarthResolution,
+  type BaseResolution,
 } from "./earth/assets.ts";
 import { createCityNameLayer } from "./cityNameLayer.ts";
 import { createDestinationGuide } from "./destinationGuide.ts";
 import { createDestinationPanel } from "./destinationPanel.ts";
 import { createDayNightPanel } from "./dayNightPanel.ts";
+import type { Availability } from "./earth/availability.ts";
+import { createContextRecovery } from "./earth/contextRecovery.ts";
+import { nightFile } from "./earth/nightLevel.ts";
+import { createUpload } from "./earth/textureUpload.ts";
 import { createCityLightSwitch } from "./cityLightSwitch.ts";
 import { createCityLights } from "./earth/cityLights.ts";
 import { createEarth } from "./earth/createEarth.ts";
@@ -47,6 +51,7 @@ import { createPictureMaterial, setTerrainNormals } from "./earth/material.ts";
 import { createOcean } from "./earth/ocean.ts";
 import {
   highestRecommended,
+  isHighResolution,
   recommendResolution,
   supportedResolutions,
   type GraphicsSignals,
@@ -65,7 +70,7 @@ import { createRiverSwitch } from "./riverSwitch.ts";
 import { createLoadingScreen } from "./loadingScreen.ts";
 import { createQualityPanel } from "./qualityPanel.ts";
 import { chooseResolution, type ChosenQuality } from "./qualityScreen.ts";
-import { readQualityMode } from "./qualityStorage.ts";
+import { readQualityMode, saveQualityMode } from "./qualityStorage.ts";
 import { createAircraftShadow } from "./shadows.ts";
 
 function requiredElement(selector: string): HTMLElement {
@@ -137,6 +142,9 @@ function readGraphicsSignals(maxTextureSize: number): GraphicsSignals {
   };
 }
 
+/** Shown when the graphics stop and the flight cannot continue. */
+const CONTEXT_LOST = "A grafikus megjelenítés megszakadt. Frissítsd az oldalt.";
+
 /** At the end of the address it asks for the quality screen, whatever is saved. */
 const CHOOSE_QUALITY = "#choose-quality";
 
@@ -198,7 +206,10 @@ async function selectResolution(
   changeButton.addEventListener("click", restartWithChooser);
   changeButton.hidden = !skipChooser;
   if (skipChooser && saved !== "auto")
-    return { resolution: saved, automatic: false };
+    // 8K and 16K start at 4K and are loaded during the flight.
+    return isHighResolution(saved)
+      ? { resolution: "4k", automatic: false, upgrade: saved }
+      : { resolution: saved, automatic: false };
 
   const probe = new AbortController();
   const stop = () => probe.abort();
@@ -250,7 +261,7 @@ type EarthLoader = ReturnType<typeof createEarthLoader>;
  */
 async function loadStartupFiles(
   loader: EarthLoader,
-  resolution: EarthResolution,
+  resolution: BaseResolution,
 ) {
   const { signal } = failure;
   if (!hasEarthPackage) return loader.loadPicture({ signal });
@@ -269,10 +280,7 @@ async function loadStartupFiles(
  * Returns the maps or the picture, or undefined if showError() stopped the start.
  * Rejects if anything else fails, because a new attempt would not help.
  */
-async function loadUntilReady(
-  loader: EarthLoader,
-  resolution: EarthResolution,
-) {
+async function loadUntilReady(loader: EarthLoader, resolution: BaseResolution) {
   while (!hasFailed()) {
     loading.show("load");
     recorder?.loadStarted();
@@ -386,13 +394,17 @@ async function start() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   app.appendChild(renderer.domElement);
+  // Set when the flight starts; it saves a flight that 8K or 16K was too much for.
+  let recovery: ReturnType<typeof createContextRecovery> | undefined;
   renderer.domElement.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
-    showError(
-      "A grafikus megjelenítés megszakadt. Frissítsd az oldalt.",
-      event,
-    );
+    if (recovery?.lost()) return;
+    showError(CONTEXT_LOST, event);
   });
+  renderer.domElement.addEventListener(
+    "webglcontextrestored",
+    () => void recovery?.restored(),
+  );
 
   const scene = new THREE.Scene();
   // The Sun, the lamps and the colour of the sky.
@@ -428,6 +440,12 @@ async function start() {
   if (!loaded || hasFailed()) return;
 
   loading.show("surface");
+  const upload = createUpload(renderer);
+  // What the package has beyond the start is read only after the first frame.
+  let announce: (found: Availability) => void = () => {};
+  const availability = new Promise<Availability>(
+    (resolve) => (announce = resolve),
+  );
   const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
   // The maps stay in the memory while the globe draws them; the quality switch frees them.
   let earth: THREE.Mesh;
@@ -448,19 +466,37 @@ async function start() {
     earth = createEarth(loaded, anisotropy, dayNight.direction);
     const material = earth.material as THREE.ShaderMaterial;
     ocean = createOcean(material);
-    cityLights = createCityLights(material, anisotropy, () =>
-      loader.loadLights({ signal: failure.signal }),
+    const { maxTextureSize } = renderer.capabilities;
+    cityLights = createCityLights(
+      material,
+      anisotropy,
+      async (file) => {
+        const data = await loader.loadLights({ signal: failure.signal }, file);
+        // The settings of a texture are fixed when it is copied to the card.
+        data.lights.wrapS = THREE.RepeatWrapping;
+        data.lights.anisotropy = anisotropy;
+        try {
+          await upload(data.lights);
+        } catch (cause) {
+          data.dispose();
+          throw cause;
+        }
+        return data;
+      },
+      async (level) =>
+        nightFile(level, (await availability).nights, maxTextureSize),
+      resolution,
     );
     quality = createQualitySwitch({
       ...{ material, maps: loaded, resolution, anisotropy },
       load: loader.loadMaps,
-      // One map in a frame, so the flight does not stop for the four of them together.
-      upload: async (map) => {
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-        renderer.initTexture(map);
-      },
+      // One map in a frame, so the flight does not stop for all of them together.
+      upload,
       signal: failure.signal,
-      onChanged: (level) => terrainDetail?.setLevel(level),
+      onChanged: (level) => {
+        terrainDetail?.setLevel(level);
+        cityLights?.setLevel(level);
+      },
     });
   }
 
@@ -544,10 +580,7 @@ async function start() {
     };
     terrainDetail = createTerrainDetail({
       load: loader.loadTerrainDetail,
-      upload: async (map) => {
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-        renderer.initTexture(map);
-      },
+      upload,
       apply: ({ samples, normals }) => {
         const geometry = createGlobeGeometry(DETAIL_GRID);
         surface.use(
@@ -776,12 +809,45 @@ async function start() {
     const changeButton = requiredElement("#change-quality");
     changeButton.removeEventListener("click", restartWithChooser);
     const { maxTextureSize } = renderer.capabilities;
+    // After a choice of the player, a saved 8K or 16K is not forced on the flight.
+    let chose = false;
     const panel = createQualityPanel(
       quality,
       maxTextureSize,
       restartWithChooser,
-      () => automatic?.stop(),
+      () => {
+        chose = true;
+        automatic?.stop();
+      },
     );
+    void availability.then(({ levels }) => {
+      panel.offer(levels);
+      const { upgrade } = chosen;
+      if (
+        upgrade &&
+        !chose &&
+        levels[upgrade] !== undefined &&
+        supportedResolutions(maxTextureSize).includes(upgrade)
+      )
+        panel.choose(upgrade);
+    });
+    const shownQuality = quality;
+    recovery = createContextRecovery({
+      quality: shownQuality,
+      pause: () => renderer.setAnimationLoop(null),
+      resume: () => {
+        frameClock.reset();
+        renderer.setAnimationLoop(drawFrame);
+        panel.markCurrent();
+      },
+      giveUp: () => {
+        // The next start must not run into the same wall.
+        const saved = readQualityMode();
+        if (saved && saved !== "auto" && isHighResolution(saved))
+          saveQualityMode("4k");
+        showError(CONTEXT_LOST, "The WebGL context was not restored.");
+      },
+    });
     if (chosen.automatic)
       automatic = startAutomaticQuality({
         quality,
@@ -811,6 +877,11 @@ async function start() {
   // The plane can already be controlled, so these delay nothing.
   if (ocean) {
     loader.markFirstFrame();
+    // It rejects only if the game stops meanwhile.
+    loader
+      .loadAvailability({ signal: failure.signal })
+      .then(announce)
+      .catch(() => {});
     const water = Promise.all([
       loadWaves(loader, ocean),
       loadFoam(loader, ocean),

@@ -1,7 +1,7 @@
 # Graphics quality
 
 Before the flight the game measures the device and recommends a detail level for the
-Earth: 1K, 2K or 4K. The player accepts it or picks another level, and sees the data size
+Earth: 1K, 2K or 4K; 8K and 16K can be chosen [during the flight](#8k-and-16k). The player accepts it or picks another level, and sees the data size
 of the choice and the guide of the detected [controls](controls.md). No picture of the
 Earth is requested before the start button is pressed. A returning player can skip this
 screen, see [The saved mode](#the-saved-mode). The level can also be changed
@@ -167,19 +167,20 @@ At the next start the first matching row decides:
 Until the first frame, and always in the builds without the Earth package, it reloads the page with
 the quality screen. After the first frame it opens the panel `#quality-panel`, and the flight goes on.
 
-`createQualityPanel(quality, maxTextureSize, restart, onChoice)` connects the panel. It shows the three
-levels with the size of their four maps (`mapBytes()`, without the shared terrain), marks the
-visible one, and disables the unsupported ones. Every choice calls `onChoice()` first, which ends the
-automatic mode. It returns `markCurrent()`, for changes from outside, and `close()`;
+`createQualityPanel(quality, maxTextureSize, restart, onChoice)` connects the panel. It shows the
+levels up to 4K with the size of their four maps (`mapBytes()`, without the shared terrain), marks the
+visible one, and disables the unsupported ones. `offer()` adds [8K and 16K](#8k-and-16k). Every choice calls `onChoice()` first, which ends the
+automatic mode. It returns `markCurrent()`, for changes from outside, `choose()`, which changes the level like a
+button, and `close()`;
 `start()` uses the latter so that this panel and the [destination](destination.md#the-panel) are not open together.
 
 `createQualitySwitch()` replaces the maps. `change(level, onProgress)` works like this:
 
-1. `loadMaps()` downloads the four new maps, see [Earth assets](earth-assets.md#loading-and-progress).
+1. `loadMaps()` downloads the new maps, see [Earth assets](earth-assets.md#loading-and-progress).
    The old globe stays visible.
 2. The new maps are copied to the graphics card, one in a frame, so the flight does not stop for all
    of them together.
-3. `setMaps()` changes the four uniforms in one step, so no frame mixes two levels. The terrain, the
+3. `setMaps()` changes the uniforms of the maps in one step, so no frame mixes two levels. The terrain, the
    waves and the foam are not touched.
 4. The old maps are disposed, with their pictures in the memory.
 
@@ -195,6 +196,29 @@ automatic mode. It returns `markCurrent()`, for changes from outside, and `close
   retried by itself.
 - **The memory:** until step 4 both sets are in the memory. This is the price of keeping the old
   globe after a failure.
+
+## 8K and 16K
+
+The two highest levels are large downloads, so only the player chooses them. The automatic mode
+never starts at, offers or switches to them.
+
+- **Offer:** `loadAvailability()` reads `manifest.json` after the first frame. The panel shows a
+  level only if all its files are listed, with its download size. With a package such as v1.3.0
+  neither button appears.
+- **Device:** both need a maximum texture size of 8192, because 16K is loaded as two halves, see
+  [Earth surface](earth-surface.md#two-halves-at-16k). 16K also warns that it needs very much
+  graphics memory: about 2.2 GiB if nothing is compressed.
+- **Shared ocean:** 8K and 16K use the same `8k/ocean.webp`, which is not downloaded again.
+- **Saved mode:** a saved 8K or 16K starts at 4K and changes to it when the manifest has arrived,
+  unless the player chose a level meanwhile. The quality screen has no option for them and keeps
+  "Automatic" selected. A failure keeps the saved value.
+- **Full graphics memory:** `createUpload()` of `src/earth/textureUpload.ts` asks WebGL for its
+  error after every map. The change then fails like a failed download.
+- **Lost context:** if 8K or 16K is visible or loading, `createContextRecovery()` of
+  `src/earth/contextRecovery.ts` pauses the flight, goes down to 4K when the browser restores the
+  context, and continues. If it is not restored in 10 seconds, the game shows its usual message,
+  and a saved 8K or 16K becomes 4K, so that the next start does not fail the same way. At lower
+  levels a lost context ends the flight as before.
 
 ## The automatic mode during the flight
 

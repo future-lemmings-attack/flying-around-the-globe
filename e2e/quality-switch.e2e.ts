@@ -56,7 +56,7 @@ async function fly(page: Page) {
   });
   await startGame(page);
   await expect(page.locator("#speed")).toBeVisible();
-  await expect.poll(() => requests.length).toBe(10);
+  await expect.poll(() => requests.length).toBe(11);
   await expect
     .poll(async () => {
       const { waterTime, foamTime } = await state(page);

@@ -109,17 +109,30 @@ light = CITY_LIGHT_COLOR * night * dryLand * map * map
   map itself has lights on about 1% of the ocean, for example ships and oil rigs.
 - **`map`** is squared, so the centre of a city stands out from the glow around it.
 
-`createCityLights(material, anisotropy, load)` is off when it is created and requests nothing.
+The map follows the [detail level](graphics-quality.md), chosen by `nightFile()` of
+`src/earth/nightLevel.ts`:
+
+| Level      | Night map                    |
+| ---------- | ---------------------------- |
+| 1K and 2K  | `night/lights.jpg` (4K)      |
+| 4K         | `night/lights-8k.jpg`        |
+| 8K and 16K | `night/lights-16k.jpg` (16K) |
+
+If the package lacks a map, or it is wider than the device allows, the next smaller one is used.
+
+`createCityLights(material, anisotropy, load, choose, level)` is off when it is created and requests nothing.
 
 - `setEnabled(true)` downloads the map the first time and writes the uniforms. It resolves to whether the
   map is ready, and never rejects. Later calls send no request.
 - `setEnabled(false)` hides the lights at once, also during a download. The map is kept.
-- `visible` tells whether the lights are on and the map has arrived.
+- `setLevel(level)` takes the map of another level in the background. The old map stays until the new
+  one has arrived, also after a failure. While the lights are off, it only frees a map of another size.
+- `visible` tells whether the lights are on and a map has arrived.
 - After a failure the flight goes on, the switch turns off and the text under it says so. Switching it
   on again is the retry.
 
-The map does not depend on the list of the cities: each can fail alone. It is the same for every
-[detail level](graphics-quality.md), so a change of the level keeps it. The builds without the Earth
+The map does not depend on the list of the cities: each can fail alone. 8K and 16K share one map,
+which a change between them keeps. The builds without the Earth
 package have no map, so they hide the switch.
 
 While the lights are off, the shader does not read the map. [`suite=lights`](performance.md#comparing-the-city-lights)

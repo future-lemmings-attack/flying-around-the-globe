@@ -2,6 +2,7 @@
 // DOM and no WebGL, so Vitest can test it. See docs/terrain.md.
 import type { Texture } from "three";
 import type { EarthLoadOptions, EarthResolution } from "./assets.ts";
+import { textureWidth } from "./quality.ts";
 
 /** The two layers of the detail terrain with the function that frees them. */
 export interface TerrainDetailData {
@@ -24,7 +25,7 @@ export interface TerrainDetailOptions {
 }
 
 /**
- * Creates the controller of the detail terrain, which belongs to the 4K level only.
+ * Creates the controller of the detail terrain, which belongs to 4K and the higher levels.
  * Input: see TerrainDetailOptions.
  * Returns setLevel(), to be called with the visible level, and the state for the tests.
  */
@@ -73,10 +74,10 @@ export function createTerrainDetail({
       return state;
     },
 
-    /** Loads the detail for 4K and removes it on any other level. */
+    /** Loads the detail for 4K and above, and removes it on a lower level. */
     setLevel(level: EarthResolution) {
       if (signal.aborted) return;
-      if (level === "4k") {
+      if (textureWidth(level) >= textureWidth("4k")) {
         if (!applied && !running) void start();
         return;
       }

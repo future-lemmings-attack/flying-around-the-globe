@@ -90,3 +90,84 @@ test("a change of the quality keeps the lights", async () => {
   assert.equal(map(), lights);
   assert.equal(strength(), 1);
 });
+
+/** A layer whose night map depends on the level; 8K and 16K share one. */
+function setUpLevels() {
+  const requests: string[] = [];
+  const freed: string[] = [];
+  let failing = false;
+  const material = createEarthMaterial(newMaps(), 1);
+  const empty = material.uniforms.cityLightMap.value as Texture;
+  const layer = createCityLights(
+    material,
+    4,
+    async (file) => {
+      requests.push(file);
+      if (failing) throw new Error("offline");
+      return {
+        lights: Object.assign(new Texture(), { name: file }),
+        dispose: () => freed.push(file),
+      };
+    },
+    async (level) =>
+      level === "4k"
+        ? "night/lights-8k.jpg"
+        : level === "2k"
+          ? "night/lights.jpg"
+          : "night/lights-16k.jpg",
+    "4k",
+  );
+  return {
+    ...{ layer, requests, freed, empty },
+    fail: (value: boolean) => (failing = value),
+    map: () => material.uniforms.cityLightMap.value as Texture,
+  };
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("G-23: a level change loads its night map only while the lights are on", async () => {
+  const game = setUpLevels();
+  game.layer.setLevel("8k");
+  await settle();
+  assert.deepEqual(game.requests, []);
+
+  await game.layer.setEnabled(true);
+  assert.deepEqual(game.requests, ["night/lights-16k.jpg"]);
+
+  // 16K uses the map of 8K, which is not downloaded again.
+  game.layer.setLevel("16k");
+  await settle();
+  assert.equal(game.requests.length, 1);
+
+  game.layer.setLevel("4k");
+  await settle();
+  assert.equal(game.map().name, "night/lights-8k.jpg");
+  assert.deepEqual(game.freed, ["night/lights-16k.jpg"]);
+});
+
+test("G-23: a failed night map keeps the old one", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const game = setUpLevels();
+  await game.layer.setEnabled(true);
+  game.fail(true);
+  game.layer.setLevel("2k");
+  await settle();
+  assert.equal(game.map().name, "night/lights-8k.jpg");
+  assert.equal(game.layer.visible, true);
+  assert.deepEqual(game.freed, []);
+
+  game.fail(false);
+  await game.layer.setEnabled(true);
+  assert.equal(game.map().name, "night/lights.jpg");
+});
+
+test("G-23: switched off, a map of another level is only freed", async () => {
+  const game = setUpLevels();
+  await game.layer.setEnabled(true);
+  await game.layer.setEnabled(false);
+  game.layer.setLevel("16k");
+  await settle();
+  assert.deepEqual(game.freed, ["night/lights-8k.jpg"]);
+  assert.equal(game.map(), game.empty);
+  assert.equal(game.requests.length, 1);
+});
