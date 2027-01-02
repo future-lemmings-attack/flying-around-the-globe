@@ -6,6 +6,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import process from "node:process";
 import { parseEnv } from "node:util";
+import { levelFiles } from "../src/earth/availability.ts";
 
 export const lockName = "earth-assets.lock.json";
 const envName = ".env.development.local";
@@ -161,6 +162,30 @@ function validateEntries(files: unknown[]) {
     );
   }
   validateDetail(entries);
+  validateHighLevels(entries);
+}
+
+/**
+ * Checks the optional 8K and 16K levels: each one needs all of its files, because the game
+ * does not offer a part of a level.
+ * Input: the entries of the manifest by path.
+ * Returns nothing; throws an error naming the missing files.
+ */
+function validateHighLevels(entries: Map<string, Entry>) {
+  for (const level of ["8k", "16k"] as const) {
+    const files = levelFiles(level);
+    // The ocean of 8K is shared, so it alone does not announce a level.
+    const listed = files.some(
+      (path) => path !== "8k/ocean.webp" && entries.has(path),
+    );
+    if (!listed) continue;
+    const missing = files.filter((path) => !entries.has(path));
+    if (missing.length > 0) {
+      throw new Error(
+        `Required files missing from manifest.json: ${missing.join(", ")}`,
+      );
+    }
+  }
 }
 
 /**

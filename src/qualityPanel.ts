@@ -1,7 +1,14 @@
 // The panel that changes the detail level during the flight. The screen before the flight is
 // in qualityScreen.ts. See docs/graphics-quality.md.
 import { EarthAssetError, type EarthResolution } from "./earth/assets.ts";
-import { formatSize, mapBytes, supportedResolutions } from "./earth/quality.ts";
+import { levelFiles, type Availability } from "./earth/availability.ts";
+import {
+  formatSize,
+  isHighResolution,
+  mapBytes,
+  supportedResolutions,
+  textureWidth,
+} from "./earth/quality.ts";
 import type { createQualitySwitch } from "./earth/qualitySwitch.ts";
 import { readQualityMode, saveQualityMode } from "./qualityStorage.ts";
 
@@ -18,16 +25,22 @@ function element<T extends HTMLElement>(selector: string): T {
  * Input: the switch of the maps; MAX_TEXTURE_SIZE in pixels; the function that reloads
  * the page with the quality screen; and the function to call before a choice of the player,
  * which ends the automatic mode.
- * Returns the function that closes the panel without moving the focus, and the one that marks
- * the visible level again after a change from outside. The listeners stay for the lifetime
- * of the page.
+ * Returns the function that closes the panel without moving the focus; the one that marks
+ * the visible level again after a change from outside; offer(), which shows the optional
+ * levels of the package; and choose(), which changes the level as a button does. The
+ * listeners stay for the lifetime of the page.
  */
 export function createQualityPanel(
   quality: ReturnType<typeof createQualitySwitch>,
   maxTextureSize: number,
   restart: () => void,
   onChoice: () => void,
-): { close: () => void; markCurrent: () => void } {
+): {
+  close: () => void;
+  markCurrent: () => void;
+  offer: (levels: Availability["levels"]) => void;
+  choose: (level: EarthResolution) => void;
+} {
   const openButton = element<HTMLButtonElement>("#change-quality");
   const panel = element("#quality-panel");
   const status = element("#quality-panel-status");
@@ -64,8 +77,12 @@ export function createQualityPanel(
   const change = async (level: EarthResolution) => {
     onChoice();
     const name = level.toUpperCase();
+    // 8K and 16K share the ocean, which is then not downloaded again.
+    const total =
+      levelFiles(level).length -
+      (isHighResolution(level) && isHighResolution(quality.resolution) ? 1 : 0);
     const showFiles = (completed: number) => {
-      status.textContent = `Loading ${name}… ${completed} of 4 files ready`;
+      status.textContent = `Loading ${name}… ${completed} of ${total} files ready`;
     };
     // The visible level only stops a running change.
     if (level === quality.resolution) status.textContent = "";
@@ -94,16 +111,42 @@ export function createQualityPanel(
   };
 
   const supported = supportedResolutions(maxTextureSize);
+  /** Writes the size, or why it cannot be chosen, below the name of a level. */
+  const describe = (button: HTMLButtonElement, text: string) => {
+    const detail = document.createElement("small");
+    detail.textContent = text;
+    button.append(" ", detail);
+  };
   for (const button of buttons) {
     const level = levelOf(button);
     button.disabled = !supported.includes(level);
-    const detail = document.createElement("small");
-    detail.textContent = button.disabled
-      ? "not supported"
-      : formatSize(mapBytes(level));
-    button.append(" ", detail);
     button.addEventListener("click", () => void change(level));
+    // The optional levels get their text when the package is known.
+    if (isHighResolution(level)) continue;
+    describe(
+      button,
+      button.disabled ? "not supported" : formatSize(mapBytes(level)),
+    );
   }
+
+  /** Shows the buttons of the optional levels that the package has. */
+  const offer = (levels: Availability["levels"]) => {
+    for (const button of buttons) {
+      const level = levelOf(button);
+      if (!isHighResolution(level)) continue;
+      const bytes = levels[level];
+      if (bytes === undefined) continue;
+      button.hidden = false;
+      const warning =
+        level === "16k" ? " · needs very much graphics memory" : "";
+      describe(
+        button,
+        button.disabled
+          ? `not supported: needs ${textureWidth(level)}-pixel textures`
+          : formatSize(bytes) + warning,
+      );
+    }
+  };
   markCurrent();
   element("#quality-restart").addEventListener("click", restart);
   openButton.setAttribute("aria-controls", panel.id);
@@ -116,5 +159,6 @@ export function createQualityPanel(
         openButton.focus();
       }
     });
-  return { close, markCurrent };
+  const choose = (level: EarthResolution) => void change(level);
+  return { close, markCurrent, offer, choose };
 }

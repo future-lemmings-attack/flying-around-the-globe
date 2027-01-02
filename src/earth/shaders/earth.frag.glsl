@@ -10,6 +10,11 @@ uniform sampler2D landMap;
 uniform sampler2D oceanMap;
 uniform sampler2D surfaceMap;
 uniform sampler2D lakesMap;
+// At 16K the maps above cover the western half of the world, and these the eastern one.
+uniform sampler2D landMapEast;
+uniform sampler2D surfaceMapEast;
+uniform sampler2D lakesMapEast;
+uniform bool splitMaps;
 uniform vec3 lakeColor;
 // The two parts of the direction of the shadows: along north and along up x north.
 uniform vec2 shadowDirection;
@@ -49,15 +54,24 @@ vec3 mappedNormal(vec3 up) {
     + up * sqrt(max(1.0 - dot(slope, slope), 0.0));
 }
 
+// Reads a map that may be split at longitude 0. Both halves are read for every pixel, so
+// that the choice of the mip level does not break at the join.
+vec4 sampleMap(sampler2D west, sampler2D east, vec2 place) {
+  if (!splitMaps) return texture2D(west, place);
+  vec4 western = texture2D(west, vec2(place.x * 2.0, place.y));
+  vec4 eastern = texture2D(east, vec2(place.x * 2.0 - 1.0, place.y));
+  return mix(western, eastern, step(0.5, place.x));
+}
+
 void main() {
-  vec3 land = texture2D(landMap, vMapUv).rgb;
+  vec3 land = sampleMap(landMap, landMapEast, vMapUv).rgb;
   vec3 ocean = texture2D(oceanMap, vMapUv).rgb;
   // Red: 0 is ocean, 1 is land. Green: the distance from the shore on the ocean; 1 is open
   // water. Lakes count as land in both.
-  vec2 surface = texture2D(surfaceMap, vMapUv).rg;
+  vec2 surface = sampleMap(surfaceMap, surfaceMapEast, vMapUv).rg;
   float landCover = surface.r;
   // A partial cover is a small lake or a shore, so there is no threshold.
-  float lakeCover = texture2D(lakesMap, vMapUv).r;
+  float lakeCover = sampleMap(lakesMap, lakesMapEast, vMapUv).r;
 
   vec3 up = normalize(vPosition);
   vec3 toShadow = directionToShadow(up);

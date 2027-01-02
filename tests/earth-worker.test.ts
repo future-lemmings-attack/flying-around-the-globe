@@ -181,6 +181,10 @@ test("every listed path reads its own key", async () => {
     ...["noise.png", "rivers/global.geojson", "rivers/danube.geojson"],
     ...["cities/cities.json", "night/lights.jpg", "LICENSE", "ATTRIBUTIONS.md"],
     ...["terrain-1024x512.bin", "terrain-normal-4096x2048.webp"],
+    ...["8k/land.webp", "8k/ocean.webp", "8k/surface.png", "8k/lakes.png"],
+    ...["16k/land-west.webp", "16k/land-east.webp", "16k/surface-west.png"],
+    ...["16k/surface-east.png", "16k/lakes-west.png", "16k/lakes-east.png"],
+    ...["night/lights-8k.jpg", "night/lights-16k.jpg"],
   ];
   const { env, reads } = setup();
   for (const name of names) await send(env, `/earth/v2.10.3/${name}`);
@@ -201,7 +205,11 @@ test("a changed or encoded name is 404 without a read", async () => {
   for (const path of [
     "/earth/v1.3.0/4k/Land.webp",
     "/earth/v1.3.0/4k/%6Cand.webp",
-    "/earth/v1.3.0/8k/land.webp",
+    "/earth/v1.3.0/32k/land.webp",
+    "/earth/v1.3.0/16k/land.webp",
+    "/earth/v1.3.0/8k/land-west.webp",
+    "/earth/v1.3.0/16k/ocean.webp",
+    "/earth/v1.3.0/night/lights-4k.jpg",
     "/earth/1.3.0/terrain.bin",
     "/earth/v1.3.0/terrain.bin/x",
   ])

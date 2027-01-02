@@ -36,7 +36,11 @@ and `src/main.ts` creates the Three.js scene and runs the animation loop.
 | `src/automaticQuality.ts`            | Automatic mode: frame times, messages and the offer      | [Graphics quality](graphics-quality.md#the-automatic-mode-during-the-flight) |
 | `src/earth/adaptiveQuality.ts`       | Decisions of the automatic mode                          | [Graphics quality](graphics-quality.md#the-automatic-mode-during-the-flight) |
 | `src/earth/quality.ts`               | Recommendation of the detail level                       | [Graphics quality](graphics-quality.md)                                      |
-| `src/earth/qualitySwitch.ts`         | Replacement of the four maps during the flight           | [Graphics quality](graphics-quality.md#changing-during-the-flight)           |
+| `src/earth/qualitySwitch.ts`         | Replacement of the maps during the flight                | [Graphics quality](graphics-quality.md#changing-during-the-flight)           |
+| `src/earth/availability.ts`          | Files of the levels and of the package                   | [Earth assets](earth-assets.md#optional-levels)                              |
+| `src/earth/textureUpload.ts`         | Copy of a map to the graphics card                       | [Graphics quality](graphics-quality.md#8k-and-16k)                           |
+| `src/earth/contextRecovery.ts`       | Return from a lost WebGL context                         | [Graphics quality](graphics-quality.md#8k-and-16k)                           |
+| `src/earth/nightLevel.ts`            | Night map of a level                                     | [Day and night](day-night.md#the-city-lights)                                |
 | `src/earth/graphicsProbe.ts`         | Measurement of the frame times                           | [Graphics quality](graphics-quality.md)                                      |
 | `src/earth/assets.ts`                | Loader of the Earth package                              | [Earth assets](earth-assets.md)                                              |
 | `src/earth/createEarth.ts`           | The globe made of the maps                               | [Earth surface](earth-surface.md)                                            |

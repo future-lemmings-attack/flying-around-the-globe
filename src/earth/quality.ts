@@ -1,7 +1,11 @@
 // Decides which detail level of the Earth maps suits the device. It works only with
 // numbers and settings, without DOM or WebGL. The frame times come from
 // graphicsProbe.ts. The rules are described in docs/graphics-quality.md.
-import type { EarthResolution } from "./assets.ts";
+import type {
+  BaseResolution,
+  EarthResolution,
+  HighResolution,
+} from "./assets.ts";
 
 // The limits below agree with the measurements of a computer and a phone in
 // docs/performance-baseline.md. The limits of 1K are not proven yet by a slow device.
@@ -30,12 +34,23 @@ const MIN_SHORTER_SIDE = 600;
 const MIN_CORES = 3;
 const MIN_MEMORY = 4;
 
-/** The detail levels in ascending order, with the width of their maps in pixels. */
+/**
+ * The detail levels in ascending order, with the texture size they need in pixels. 16K is
+ * loaded as two halves, so it needs no larger textures than 8K.
+ */
 const LEVELS: readonly [level: EarthResolution, width: number][] = [
   ["1k", 1024],
   ["2k", 2048],
   ["4k", 4096],
+  ["8k", 8192],
+  ["16k", 8192],
 ];
+
+/**
+ * The levels that the game may choose by itself. The higher ones are large downloads, so
+ * only the player selects them.
+ */
+const AUTOMATIC: readonly BaseResolution[] = ["1k", "2k", "4k"];
 
 /**
  * Download size of each level in bytes: land.webp, ocean.webp, surface.png and
@@ -46,7 +61,7 @@ const LEVELS: readonly [level: EarthResolution, width: number][] = [
  */
 export const EARTH_SIZES: {
   version: string;
-  bytes: Record<EarthResolution, number>;
+  bytes: Record<BaseResolution, number>;
 } = {
   version: "v1.3.0",
   bytes: { "1k": 662_042, "2k": 1_519_264, "4k": 4_300_449 },
@@ -57,11 +72,23 @@ const TERRAIN_BYTES = 263_682;
 
 /**
  * Tells how much a change of the level downloads during the flight.
- * Input: the new level.
+ * Input: the new level. The sizes of 8K and 16K come from availability.ts instead.
  * Returns the size of its four maps in bytes.
  */
-export function mapBytes(level: EarthResolution): number {
+export function mapBytes(level: BaseResolution): number {
   return EARTH_SIZES.bytes[level] - TERRAIN_BYTES;
+}
+
+/**
+ * Tells the optional levels apart: they are not part of the start, and their files and
+ * sizes depend on the package.
+ * Input: a detail level.
+ * Returns true for 8K and 16K.
+ */
+export function isHighResolution(
+  level: EarthResolution,
+): level is HighResolution {
+  return level === "8k" || level === "16k";
 }
 
 /** What the player can select: the recommended level or a fixed one. */
@@ -129,15 +156,17 @@ export function formatSize(bytes: number): string {
 }
 
 /**
- * Finds the next level.
+ * Finds the next level of the automatic mode.
  * Input: a level, and 1 for the higher or -1 for the lower one.
- * Returns the level, or undefined if there is none in that direction.
+ * Returns the level, or undefined if there is none in that direction or the level is one
+ * that only the player selects.
  */
 export function neighbourLevel(
   level: EarthResolution,
   step: 1 | -1,
-): EarthResolution | undefined {
-  return LEVELS[LEVELS.findIndex(([name]) => name === level) + step]?.[0];
+): BaseResolution | undefined {
+  const index = (AUTOMATIC as readonly EarthResolution[]).indexOf(level);
+  return index < 0 ? undefined : AUTOMATIC[index + step];
 }
 
 /**
@@ -162,7 +191,7 @@ export function frameStatistics(samples: readonly number[]) {
  * Input: the frame times in milliseconds, in any order; may be empty.
  * Returns the level that the speed allows; 2K if there are too few samples.
  */
-function rateFrameTimes(samples: readonly number[]): EarthResolution {
+function rateFrameTimes(samples: readonly number[]): BaseResolution {
   const count = samples.length;
   const { median, percentile } = frameStatistics(samples);
   if (count >= SLOW_MEDIAN_SAMPLES && median > SLOW_MEDIAN) return "1k";
@@ -186,9 +215,9 @@ function rateFrameTimes(samples: readonly number[]): EarthResolution {
  */
 export function highestRecommended(
   signals: GraphicsSignals,
-): EarthResolution | undefined {
+): BaseResolution | undefined {
   const { configured, cores, memory, saveData, effectiveType } = signals;
-  const order = LEVELS.map(([level]) => level as string);
+  const order: readonly string[] = AUTOMATIC;
   const configuredIndex = order.indexOf(configured || "4k");
   if (configuredIndex < 0)
     throw new Error(
@@ -207,7 +236,7 @@ export function highestRecommended(
     order.indexOf(limited ? "2k" : "4k"),
     supportedResolutions(signals.maxTextureSize).length - 1,
   );
-  return LEVELS[index]?.[0];
+  return AUTOMATIC[index];
 }
 
 /**
@@ -220,7 +249,7 @@ export function highestRecommended(
 export function recommendResolution(
   samples: readonly number[],
   signals: GraphicsSignals,
-): EarthResolution | undefined {
+): BaseResolution | undefined {
   const highest = highestRecommended(signals);
   const measured = rateFrameTimes(samples);
   return highest && textureWidth(measured) < textureWidth(highest)

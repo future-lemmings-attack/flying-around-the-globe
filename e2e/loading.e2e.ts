@@ -58,6 +58,8 @@ const flightFiles = [
   "noise.png",
   "rivers/global.geojson",
   "cities/cities.json",
+  // Which higher levels and night maps the package has.
+  "manifest.json",
 ].map((name) => `/earth/v1.3.0/${name}`);
 /** The denser terrain of 4K, which the flight downloads after the water. */
 const detailFiles = [
@@ -1199,7 +1201,7 @@ test("KAN-34 AC3: a missing or wrong value brings back the screen", async ({
 }) => {
   const requests = earthRequests(page);
   await openSaved(page, null);
-  for (const value of [null, "8k", "4K", "", '{"mode":"4k"}']) {
+  for (const value of [null, "32k", "4K", "", '{"mode":"4k"}']) {
     await page.evaluate((saved) => {
       if (saved !== null) localStorage.setItem("earth-quality", saved);
     }, value);
@@ -1338,7 +1340,7 @@ test("KAN-34 AC6: clearing the checkbox removes the saved mode at once", async (
 test("KAN-34 AC6: starting without the checkbox removes a wrong value", async ({
   page,
 }) => {
-  await openSaved(page, "8k");
+  await openSaved(page, "32k");
   await level(page, "1K").check();
   await expect(remember(page)).not.toBeChecked();
   await startButton(page).click();

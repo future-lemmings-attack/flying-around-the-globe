@@ -8,6 +8,14 @@ import {
   Texture,
   type ColorSpace,
 } from "three";
+import {
+  levelFiles,
+  NIGHT_FILES,
+  NO_AVAILABILITY,
+  parseAvailability,
+  type Availability,
+  type NightFile,
+} from "./availability.ts";
 import { parseCities, type City } from "./cities.ts";
 import { parseRivers, type River } from "./rivers.ts";
 import { BASE_GRID, DETAIL_GRID, sampleCount } from "./terrain.ts";
@@ -26,8 +34,12 @@ export const STALL_LIMIT = 20;
 const DEFAULT_WAIT = 30;
 const LONGEST_WAIT = 300;
 
+/** The levels of every package: the flight can start with them. */
+export type BaseResolution = "1k" | "2k" | "4k";
+/** The optional levels, which are only loaded during the flight when the player asks. */
+export type HighResolution = "8k" | "16k";
 /** The detail level of the four maps. */
-export type EarthResolution = "1k" | "2k" | "4k";
+export type EarthResolution = BaseResolution | HighResolution;
 
 /** Sent once for every file that is downloaded and decoded. */
 export interface EarthProgress {
@@ -55,15 +67,18 @@ export interface EarthLoaderSettings {
   appBase?: string;
 }
 
-/** A prepared file: a texture, the height samples of the terrain, the cities or the rivers. */
-type Layer = Texture | Uint16Array | City[] | River[];
+/**
+ * A prepared file: a texture, the height samples of the terrain, the cities, the rivers or
+ * the content of the manifest.
+ */
+type Layer = Texture | Uint16Array | City[] | River[] | Availability;
 
 /** The path of the optional city list in the package. */
 const CITIES_FILE = "cities/cities.json";
 /** The path of the optional rivers in the package, one file for the whole world. */
 const RIVERS_FILE = "rivers/global.geojson";
-/** The path of the optional map of the city lights in the package, the same for every level. */
-const LIGHTS_FILE = "night/lights.jpg";
+/** The list of the files of the package, read for the optional levels and night maps. */
+const MANIFEST_FILE = "manifest.json";
 
 /**
  * A file, the colour space of its texture, and whether the browser applies the colour
@@ -75,13 +90,15 @@ type LayerFile = [
   conversion?: ColorSpaceConversion,
 ];
 
-/** Returns the files of the four maps of a level, in the order land, ocean, surface, lakes. */
-const mapFiles = (resolution: EarthResolution): LayerFile[] => [
-  [`${resolution}/land.webp`, SRGBColorSpace],
-  [`${resolution}/ocean.webp`, SRGBColorSpace],
-  [`${resolution}/surface.png`, NoColorSpace],
-  [`${resolution}/lakes.png`, NoColorSpace],
-];
+/**
+ * Returns the files of the maps of a level, in the order of levelFiles(). The land and the
+ * ocean are colours; the surface and the lakes are data.
+ */
+const mapFiles = (resolution: EarthResolution): LayerFile[] =>
+  levelFiles(resolution).map((file) => [
+    file,
+    /\/(land|ocean)[^/]*$/.test(file) ? SRGBColorSpace : NoColorSpace,
+  ]);
 
 /** Tells which file could not be loaded, and the HTTP status if there was one. */
 export class EarthAssetError extends Error {
@@ -295,6 +312,8 @@ async function loadFiles(
         layer = parseCities(JSON.parse(await body.text()));
       else if (file === RIVERS_FILE)
         layer = parseRivers(JSON.parse(await body.text()));
+      else if (file === MANIFEST_FILE)
+        layer = parseAvailability(JSON.parse(await body.text()), version);
       else layer = await decodeTexture(body, colorSpace, conversion);
     } catch (cause) {
       // After the first failure this has no effect: the first reason is kept.
@@ -337,7 +356,7 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
      * Input: the detail level, the progress callback and the cancel signal.
      * Returns four textures, the height samples and dispose(), which frees them.
      */
-    async load(resolution: EarthResolution, options: EarthLoadOptions = {}) {
+    async load(resolution: BaseResolution, options: EarthLoadOptions = {}) {
       const { layers, dispose } = await loadFiles(
         folder,
         [...mapFiles(resolution), ["terrain.bin", NoColorSpace]],
@@ -351,22 +370,33 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
     },
 
     /**
-     * Loads only the four maps of a level, for a change during the flight. The terrain is
-     * the same on every level.
-     * Input: the detail level, the progress callback and the cancel signal.
-     * Returns the four textures and dispose(), which frees them.
+     * Loads only the maps of a level, for a change during the flight. The terrain is the
+     * same on every level.
+     * Input: the detail level; the progress callback and the cancel signal; and the ocean
+     * that the visible level shares with the new one, which is then not requested.
+     * Returns the textures, for 16K with the eastern halves, and dispose(), which frees all
+     * of them except the given one.
      */
     async loadMaps(
       resolution: EarthResolution,
-      options: EarthLoadOptions = {},
+      { ocean, ...options }: EarthLoadOptions & { ocean?: Texture } = {},
     ) {
-      const { layers, dispose } = await loadFiles(
-        folder,
-        mapFiles(resolution),
-        options,
-      );
-      const [land, ocean, surface, lakes] = layers as Texture[];
-      return { land, ocean, surface, lakes, dispose };
+      const all = mapFiles(resolution);
+      const oceanFile = all[1][0];
+      const files = ocean ? all.filter(([file]) => file !== oceanFile) : all;
+      const { layers } = await loadFiles(folder, files, options);
+      const textures = layers as Texture[];
+      if (ocean) textures.splice(1, 0, ocean);
+      const [land, sea, surface, lakes, landEast, surfaceEast, lakesEast] =
+        textures;
+      return {
+        ...{ land, ocean: sea, surface, lakes },
+        ...{ landEast, surfaceEast, lakesEast },
+        /** Frees the textures. Input: the one that another set goes on using. */
+        dispose(keep?: Texture) {
+          textures.filter((texture) => texture !== keep).forEach(freeLayer);
+        },
+      };
     },
 
     /**
@@ -436,13 +466,16 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
     /**
      * Loads the optional map of the city lights. Call it only when the lights are switched on;
      * call it again to retry. It is independent of loadCities().
-     * Input: the progress callback and the cancel signal.
+     * Input: the progress callback and the cancel signal, and the map of the wanted size.
      * Returns the texture and dispose(). Its only channel is the brightness, which is data.
      */
-    async loadLights(options: EarthLoadOptions = {}) {
+    async loadLights(
+      options: EarthLoadOptions = {},
+      file: NightFile = NIGHT_FILES[0],
+    ) {
       const { layers, dispose } = await loadFiles(
         folder,
-        [[LIGHTS_FILE, NoColorSpace]],
+        [[file, NoColorSpace]],
         options,
       );
       const lights = layers[0] as Texture;
@@ -454,6 +487,32 @@ export function createEarthLoader(settings: EarthLoaderSettings = {}) {
     /** Allows loadWater() and loadNoise(). Call it after the first playable frame is drawn. */
     markFirstFrame() {
       firstFrame = true;
+    },
+
+    /**
+     * Reads which optional levels and night maps the package has. Call it after the first
+     * playable frame, so that the start does not wait for it.
+     * Input: the cancel signal.
+     * Returns what can be offered; nothing if the manifest cannot be read. Rejects only if
+     * it was cancelled or called too early.
+     */
+    async loadAvailability(
+      options: EarthLoadOptions = {},
+    ): Promise<Availability> {
+      if (!firstFrame)
+        throw new Error("The manifest must wait for the first frame.");
+      try {
+        const { layers } = await loadFiles(
+          folder,
+          [[MANIFEST_FILE, NoColorSpace]],
+          options,
+        );
+        return layers[0] as Availability;
+      } catch (cause) {
+        options.signal?.throwIfAborted();
+        console.warn("Only the levels up to 4K are offered.", cause);
+        return NO_AVAILABILITY;
+      }
     },
 
     /**

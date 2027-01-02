@@ -419,3 +419,17 @@ server, manual 4K, three 10-second runs each. The startup did not change.
 
 The G-18 limit of 17 ms for each frame statistic holds. The swap stops the picture for about
 0.3 s once per change to 4K. Slower devices were not measured.
+
+## 8K and 16K (G-23)
+
+One run with the city lights off and one with them on, 2 January 2027: headless Chromium, AMD Radeon
+680M, 1280 × 720, local dev server with a locally built package.
+
+| Level      | Switch time | Longest frame | Frame time, median / p95 | GPU memory, off / on |
+| ---------- | ----------- | ------------- | ------------------------ | -------------------- |
+| 8K         | 1.4–2.3 s   | 0.3–0.9 s     | 16.7 / 16.8 ms           | 0.8 / 1.0 GiB        |
+| 16K        | 5.0–7.1 s   | 0.6–1.3 s     | 16.7 / 16.7 ms           | 2.3 / 2.7 GiB        |
+| back to 4K | 0.5–1.2 s   | 0.2–1.1 s     | 16.7 / 16.8 ms           | 0.3–0.5 GiB          |
+
+All runs were limited by the 60 Hz frame rate, so they say nothing about slower devices. The GPU
+memory is the growth of the system-wide counters.

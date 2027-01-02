@@ -108,7 +108,7 @@ test("AC6: the lower of the hardware and VITE_EARTH_RESOLUTION wins", async () =
 test("AC7, AC8: MAX_TEXTURE_SIZE excludes the levels that do not fit", async () => {
   const { recommendResolution, supportedResolutions } = await quality();
   for (const [size, levels, expected] of [
-    [16384, ["1k", "2k", "4k"], "4k"],
+    [16384, ["1k", "2k", "4k", "8k", "16k"], "4k"],
     [4096, ["1k", "2k", "4k"], "4k"],
     [4095, ["1k", "2k"], "2k"],
     [2048, ["1k", "2k"], "2k"],
@@ -193,11 +193,11 @@ test("KAN-33 AC12: the documents cover the sizes and the control guides", () => 
   assert.doesNotMatch(read("controls.md"), /no visible effect yet/);
 });
 
-test("KAN-34 AC3: only the four exact modes are valid", async () => {
+test("KAN-34 AC3: only the six exact modes are valid", async () => {
   const { parseQualityMode } = await quality();
-  for (const mode of ["auto", "1k", "2k", "4k"])
+  for (const mode of ["auto", "1k", "2k", "4k", "8k", "16k"])
     assert.equal(parseQualityMode(mode), mode);
-  for (const value of [null, "", "8k", "4K", " 4k", "Auto", '{"mode":"4k"}'])
+  for (const value of [null, "", "32k", "4K", " 4k", "Auto", '{"mode":"4k"}'])
     assert.equal(parseQualityMode(value), undefined, String(value));
 });
 
@@ -260,4 +260,30 @@ test("G-18: 3G permits automatic 4K within device and probe limits", async () =>
     { shorterSide: 599 },
   ])
     assert.equal(highestRecommended({ ...mobile, ...limit }), "2k");
+});
+
+test("G-23: 8K and 16K need 8192-pixel textures", async () => {
+  const { supportedResolutions, textureWidth } = await quality();
+  assert.equal(textureWidth("8k"), 8192);
+  // 16K is loaded as two halves of 8192 pixels.
+  assert.equal(textureWidth("16k"), 8192);
+  assert.deepEqual(supportedResolutions(8191), ["1k", "2k", "4k"]);
+  assert.deepEqual(supportedResolutions(8192), [
+    ...["1k", "2k", "4k", "8k", "16k"],
+  ]);
+});
+
+test("G-23: the automatic mode never goes above 4K", async () => {
+  const { highestRecommended, recommendResolution, neighbourLevel } =
+    await quality();
+  const strong = { ...desktop, maxTextureSize: 16384 };
+  assert.equal(highestRecommended(strong), "4k");
+  assert.equal(recommendResolution(fast, strong), "4k");
+  assert.throws(
+    () => highestRecommended({ ...strong, configured: "8k" }),
+    /VITE_EARTH_RESOLUTION/,
+  );
+  assert.equal(neighbourLevel("4k", 1), undefined);
+  assert.equal(neighbourLevel("8k", 1), undefined);
+  assert.equal(neighbourLevel("16k", -1), undefined);
 });

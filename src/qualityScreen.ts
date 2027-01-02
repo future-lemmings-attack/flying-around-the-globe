@@ -3,10 +3,11 @@
 // plane. Its elements are in index.html. Details: docs/graphics-quality.md and
 // docs/controls.md.
 import type { ControlScheme } from "./controls/deviceDetection.ts";
-import type { EarthResolution } from "./earth/assets.ts";
+import type { BaseResolution, HighResolution } from "./earth/assets.ts";
 import {
   EARTH_SIZES,
   formatSize,
+  isHighResolution,
   supportedResolutions,
   textureWidth,
   type QualityMode,
@@ -15,7 +16,9 @@ import { clearQualityMode, saveQualityMode } from "./qualityStorage.ts";
 
 /** What the flight starts with. */
 export interface ChosenQuality {
-  resolution: EarthResolution;
+  resolution: BaseResolution;
+  /** A saved 8K or 16K, which is loaded after the start. */
+  upgrade?: HighResolution;
   /** Whether the game may change the level during the flight. */
   automatic: boolean;
 }
@@ -67,7 +70,7 @@ export function chooseResolution(
   form: HTMLFormElement,
   maxTextureSize: number,
   controlScheme: ControlScheme,
-  recommendation: Promise<EarthResolution>,
+  recommendation: Promise<BaseResolution>,
   saved: QualityMode | undefined,
 ): Promise<ChosenQuality> {
   const status = part(form, "[role=status]");
@@ -75,14 +78,15 @@ export function chooseResolution(
   const size = part(form, "#quality-size");
   const remember = part<HTMLInputElement>(form, "#quality-remember");
   const button = part<HTMLButtonElement>(form, "button");
-  let recommended: EarthResolution | undefined;
+  let recommended: BaseResolution | undefined;
 
   /** Returns the selected option; one of them is always selected. */
   const selectedMode = () => new FormData(form).get("quality") as QualityMode;
   /** Returns the level of the selected option; undefined while it is not known. */
   const selected = () => {
     const mode = selectedMode();
-    return mode === "auto" ? recommended : mode;
+    // The screen has no option for 8K and 16K.
+    return mode === "auto" ? recommended : (mode as BaseResolution);
   };
   /** Shows the size, and enables the button only if there is a level to start with. */
   const update = () => {
@@ -97,7 +101,8 @@ export function chooseResolution(
   describeLevels(form, maxTextureSize);
   part(form, `[data-scheme="${controlScheme}"]`).hidden = false;
   remember.checked = saved !== undefined;
-  if (saved) {
+  // 8K and 16K have no option here, so Automatic stays selected for them.
+  if (saved && (saved === "auto" || !isHighResolution(saved))) {
     const option = part<HTMLInputElement>(form, `input[value="${saved}"]`);
     option.checked = !option.disabled;
   }

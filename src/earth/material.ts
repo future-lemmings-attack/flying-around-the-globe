@@ -1,6 +1,7 @@
 // Material of the globe made of the Earth maps. It sets up the textures and connects them
 // to the shaders. The mixing is described in docs/earth-surface.md.
 import {
+  ClampToEdgeWrapping,
   Color,
   DataTexture,
   MathUtils,
@@ -94,7 +95,10 @@ export function setTerrainNormals(
   uniforms.terrainNormalStrength.value = normals ? 1 : 0;
 }
 
-/** The four maps of one detail level, as the loader returns them. */
+/**
+ * The maps of one detail level, as the loader returns them. At 16K land, surface and lakes
+ * are the western halves, and the eastern ones are set too.
+ */
 export interface EarthMaps {
   /** Daytime colours of the land, sRGB. */
   land: Texture;
@@ -107,37 +111,62 @@ export interface EarthMaps {
   surface: Texture;
   /** Data, not colour: the share of the lakes. */
   lakes: Texture;
+  /** The eastern halves of a split level; west of longitude 0 are the maps above. */
+  landEast?: Texture;
+  surfaceEast?: Texture;
+  lakesEast?: Texture;
+}
+
+/**
+ * Lists the textures of a level, so that they can be set up and copied to the graphics card.
+ * Input: the maps. Returns those that the level has.
+ */
+export function mapList({
+  land,
+  ocean,
+  surface,
+  lakes,
+  landEast,
+  surfaceEast,
+  lakesEast,
+}: EarthMaps): Texture[] {
+  return [land, ocean, surface, lakes, landEast, surfaceEast, lakesEast].filter(
+    (map) => map !== undefined,
+  );
 }
 
 /**
  * Sets up the maps of a level for the globe.
  * Input: the maps, which must not have been drawn yet, and the anisotropy, at most what the
- * renderer supports.
+ * renderer supports. A shared ocean may have been drawn already; its settings do not change.
  */
-export function prepareMaps(
-  { land, ocean, surface, lakes }: EarthMaps,
-  anisotropy: number,
-): void {
-  for (const map of [land, ocean, surface, lakes]) {
-    // The two edges of the maps meet at the date line; without this a seam is visible.
-    map.wrapS = RepeatWrapping;
+export function prepareMaps(maps: EarthMaps, anisotropy: number): void {
+  const split = maps.landEast !== undefined;
+  for (const map of mapList(maps)) {
+    // The two edges of the maps meet at the date line; without this a seam is visible. A
+    // half of a split map ends at longitude 0, where its other edge must not appear.
+    map.wrapS =
+      split && map !== maps.ocean ? ClampToEdgeWrapping : RepeatWrapping;
     map.anisotropy = anisotropy;
   }
 }
 
 /**
- * Replaces the four maps together. The water keeps its state.
+ * Replaces the maps together. The water keeps its state.
  * Input: the material of createEarthMaterial() and the maps after prepareMaps(). The old
  * maps are not freed here.
  */
-export function setMaps(
-  { uniforms }: ShaderMaterial,
-  { land, ocean, surface, lakes }: EarthMaps,
-): void {
-  uniforms.landMap.value = land;
-  uniforms.oceanMap.value = ocean;
-  uniforms.surfaceMap.value = surface;
-  uniforms.lakesMap.value = lakes;
+export function setMaps(material: ShaderMaterial, maps: EarthMaps): void {
+  const { uniforms } = material;
+  const empty = placeholders.get(material);
+  uniforms.landMap.value = maps.land;
+  uniforms.oceanMap.value = maps.ocean;
+  uniforms.surfaceMap.value = maps.surface;
+  uniforms.lakesMap.value = maps.lakes;
+  uniforms.landMapEast.value = maps.landEast ?? empty;
+  uniforms.surfaceMapEast.value = maps.surfaceEast ?? empty;
+  uniforms.lakesMapEast.value = maps.lakesEast ?? empty;
+  uniforms.splitMaps.value = maps.landEast !== undefined;
 }
 
 /**
@@ -171,6 +200,11 @@ export function createEarthMaterial(
       oceanMap: { value: ocean },
       surfaceMap: { value: surface },
       lakesMap: { value: lakes },
+      // Changed by setMaps(); the eastern halves are not read while splitMaps is false.
+      landMapEast: { value: flatWater },
+      surfaceMapEast: { value: flatWater },
+      lakesMapEast: { value: flatWater },
+      splitMaps: { value: false },
       // Color converts the sRGB value to linear.
       lakeColor: { value: new Color(LAKE_COLOR) },
       // The parts of the direction of the shadows, as in calculateShadowOffset().

@@ -6,7 +6,7 @@ import {
   type AdaptiveQualityOptions,
   type QualityNotice,
 } from "./earth/adaptiveQuality.ts";
-import { EarthAssetError } from "./earth/assets.ts";
+import { EarthAssetError, type BaseResolution } from "./earth/assets.ts";
 import { formatSize, mapBytes } from "./earth/quality.ts";
 
 /** How long a message without a question stays, in milliseconds. */
@@ -42,12 +42,13 @@ export function startAutomaticQuality({
   const acceptButton = element<HTMLButtonElement>("#quality-accept");
   let timer = 0;
 
+  // The automatic mode offers only the levels up to 4K, so mapBytes() knows them.
   /** Returns the text of a notice; empty if the player does not have to know about it. */
   const describe = (notice: QualityNotice) => {
     const name = notice.level.toUpperCase();
     switch (notice.kind) {
       case "offer":
-        return `The flight is smooth. Switch to ${name} (${formatSize(mapBytes(notice.level))})?`;
+        return `The flight is smooth. Switch to ${name} (${formatSize(mapBytes(notice.level as BaseResolution))})?`;
       case "loading":
         return `Loading ${name}…`;
       case "lowered":

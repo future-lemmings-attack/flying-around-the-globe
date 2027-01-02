@@ -75,7 +75,7 @@ async function fly(page: Page, mode: string, on3g = false) {
     await page.clock.resume();
   }
   await expect(page.locator("#speed")).toBeVisible();
-  await expect.poll(() => requests.length).toBe(10);
+  await expect.poll(() => requests.length).toBe(11);
   requests.length = 0;
   return requests;
 }

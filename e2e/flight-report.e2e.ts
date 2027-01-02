@@ -171,9 +171,9 @@ test.describe("KAN-48 in benchmark mode", () => {
     }
     // The resources after a retry are those of a straight start.
     expect(text).toMatch(/\| 2K \| (\d+ \/ \d+) \| \1 \| yes \|/);
-    // Five files, five again after the failure, three of the water, the rivers and the city
-    // list.
-    expect(text).toMatch(/\| 15 \| \d+ \| \d+ \| 15 \|/);
+    // Five files, five again after the failure, three of the water, the rivers, the city
+    // list and the manifest.
+    expect(text).toMatch(/\| 16 \| \d+ \| \d+ \| 16 \|/);
     expect(text).toMatch(/\| 2 \| \d+ \| [\d.]+ \| [\d.]+ \| \d+ \| [124]K \|/);
     // The saved quality of the developer is untouched.
     expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({});

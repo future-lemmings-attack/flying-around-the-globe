@@ -41,7 +41,7 @@ test("KAN-34 AC1, AC6: a mode is saved, read and removed under one key", async (
 
 test("KAN-34 AC3: a wrong saved value counts as missing", async () => {
   const { readQualityMode } = await storage();
-  useStorage({ "earth-quality": "8k" });
+  useStorage({ "earth-quality": "32k" });
   assert.equal(readQualityMode(), undefined);
 });
 
